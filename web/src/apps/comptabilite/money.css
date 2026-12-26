@@ -47,12 +47,6 @@
   color: var(--o-color-danger);
 }
 
-.o-money__partners {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* FIN-01: paying more than the open amount: the excess is said before the payment is created */
 .o-money__warning {
   margin: 8px 0 0;

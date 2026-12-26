@@ -5,11 +5,11 @@ import { control, local, op, signInFixture, webHeaders } from './browser';
 // Literal release expectations are independent from the deployed translations and access calculation.
 const copy = {
   fr: {
-    weekBeforeEdit: 'Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.',
-    tomorrowEdit: 'Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.',
-    readOnly: 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.',
-    weekBeforeBlock: 'Dans 7 jours, l’accès à vos documents sera bloqué.',
-    tomorrowBlock: 'Demain, l’accès à vos documents sera bloqué.',
+    weekBeforeEdit: 'Lecture seule dans 7 jours : vous pourrez consulter vos documents, sans les modifier.',
+    tomorrowEdit: 'Lecture seule dès demain : vous pourrez consulter vos documents, sans les modifier.',
+    readOnly: 'Essai terminé : vos documents sont en lecture seule.',
+    weekBeforeBlock: 'Accès bloqué dans 7 jours.',
+    tomorrowBlock: 'Accès bloqué dès demain.',
     blocked: 'Votre essai est terminé. Vos données sont conservées.',
     method: 'Paiement par virement bancaire', missing: 'Contactez Mosaid pour obtenir le RIB de paiement.',
     proof: 'Après le virement, envoyez la preuve de paiement à votre interlocuteur Mosaid.',
@@ -17,9 +17,9 @@ const copy = {
   ar: {
     weekBeforeEdit: 'بعد 7 أيام، سيصبح حسابك للقراءة فقط. ستتمكن من الاطلاع على مستنداتك دون تعديلها.',
     tomorrowEdit: 'غداً، سيصبح حسابك للقراءة فقط. ستتمكن من الاطلاع على مستنداتك دون تعديلها.',
-    readOnly: 'انتهت فترة التجربة. يمكنك معاينة وثائقك وطباعتها، لكن لا يمكنك إضافة أي شيء جديد.',
-    weekBeforeBlock: 'بعد 7 أيام، سيتوقف وصولك إلى مستنداتك.',
-    tomorrowBlock: 'غداً، سيتوقف وصولك إلى مستنداتك.',
+    readOnly: 'انتهت التجربة: وثائقك للقراءة فقط.',
+    weekBeforeBlock: 'بعد 7 أيام، يتوقف وصولك.',
+    tomorrowBlock: 'غداً، يتوقف وصولك.',
     blocked: 'انتهت فترة تجربتك. بياناتك محفوظة بأمان.',
     method: 'الدفع بالتحويل البنكي', missing: 'تواصل مع Mosaid للحصول على رقم الحساب البنكي المخصص للدفع.',
     proof: 'بعد التحويل، أرسل إثبات الدفع إلى ممثل Mosaid.',

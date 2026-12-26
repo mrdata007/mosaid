@@ -21,6 +21,7 @@ import { i18n } from '../../i18n';
 import { badDateIn } from '../../lib/bad-date';
 import { isKept, keptText, refreshKept } from '../../offline/kept';
 import { useLabel, usePermissions } from '../../shell/context';
+import MissingRecord from '../../shell/MissingRecord';
 import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
 import { ReadOnlyNote, useReadOnly, writes } from '../read-only';
@@ -82,18 +83,11 @@ const isMissing = (e: unknown, id: string) => e instanceof ApiFailure && (e.stat
 function NotFound() {
   const a = useAction();
   const location = useLocation();
-  const { t } = useTranslation('views');
-  const { t: tc } = useTranslation();
   // the replica keeps the reference's empty page
   if (showStubs()) return <div className="o-form-view"><ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} /><div className="o-content"><Empty /></div></div>;
   return (
     <div className="o-form-view">
-      <div className="o-content">
-        <div className="o-state o-state--empty">
-          <h1 className="o-state__title">{tc('errors.notFound')}</h1>
-          <Link className="o-btn o-btn--outline" to={(location.state as { from?: string } | null)?.from ?? `/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link>
-        </div>
-      </div>
+      <MissingRecord to={(location.state as { from?: string } | null)?.from ?? `/a/${a.app.id}/${a.actionId}`} />
     </div>
   );
 }
@@ -491,10 +485,13 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
   const [asPage] = useState(() => !!rec && !def.canEdit(rec));
   const readDocument = bureau && !!def.document && !details && !!rec && (phone ? listed : asPage)
     && (def.document.canReviewLines?.(rec) ?? true);
+  // "Actions" has one look on a computer; a phone keeps the gear unless the menu holds more than the usual
+  const namedActions = taskMenu || overflow.length > 0 || (!showStubs() && !phone);
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
-  // the state marks of a sheet: the same on the full form and on the reading page
+  // the state marks of a sheet: the same on the full form and on the reading page. The customer build draws the
+  // payment (or won) mark as a status tag beside the title; the replica keeps the reference's corner ribbon.
   const corner = (<>
-    {ribbon && (
+    {!bureau && ribbon && (
       <div className="o-ribbon" data-tone={ribbon.tone}>
         <span>
           {ribbon.tone === 'warning' && <Shape s="warn" />}
@@ -510,12 +507,16 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
       </span>
     )}
   </>);
-  const chip = titleChip && (
+  const paid = bureau && ribbon ? { ...ribbon, s: ribbon.s ?? (ribbon.tone === 'success' ? 'ok' as const : 'info' as const) } : null;
+  const marks = [paid, titleChip].filter((m) => !!m);
+  const chip = marks.length > 0 && (
     <div className="o-sheet__title-chip">
-      <span className="o-badge" data-tone={titleChip.tone} data-s={titleChip.s}>
-        {titleChip.s && <Shape s={titleChip.s} />}
-        {label(titleChip.labelKey)}
-      </span>
+      {marks.map((m) => (
+        <span key={m.labelKey} className={m === paid ? 'o-badge o-ribbon' : 'o-badge'} data-tone={m.tone} data-s={m.s}>
+          {m.s && <Shape s={m.s} />}
+          {label(m.labelKey)}
+        </span>
+      ))}
     </div>
   );
   const titleLabel = def.titleLabelKey ? label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey) : null;
@@ -593,7 +594,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
                   {breadcrumb}
                 </span>
                 {menuActions.length > 0 && (
-                  <Dropdown label={t('actions')} button={taskMenu || overflow.length > 0 ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={taskMenu || overflow.length > 0 ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
+                  <Dropdown label={t('actions')} button={namedActions ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={namedActions ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
                     {(close) => <>
                       {dirty && menuActions.some((x) => x.requiresClean) && (
                         // Said in the menu itself: a phone shows no title on a disabled entry. First in line for the keyboard and

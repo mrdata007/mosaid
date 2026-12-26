@@ -276,7 +276,7 @@ export function RunOverviewPage() {
     return <RunOverview run={q.data} />;
   };
   return (
-    <div className="o-fab-page" data-bureau={showStubs() ? undefined : 'page'}>
+    <div className="o-fab-page" data-bureau={showStubs() ? undefined : 'page'} data-back-beside="">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
       <div className="o-content o-fab-content">{body()}</div>
     </div>

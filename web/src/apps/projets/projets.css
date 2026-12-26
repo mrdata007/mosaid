@@ -9,8 +9,8 @@
 }
 
 [data-customer] [data-form="projet.task.form"] :is(.o-cp__gear, .o-menu__item, .o-form-dirty > .o-btn) {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-hit, 44px);
+  min-inline-size: var(--design-hit, 44px);
 }
 
 .o-pj-col__head {

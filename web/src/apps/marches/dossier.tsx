@@ -324,7 +324,7 @@ export function DossierPage() {
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else body = <DossierBody d={q.data} />;
   return (
-    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'} data-back-beside="">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={!q.data} />} />
       <div className="o-content">{body}</div>
     </div>

@@ -395,9 +395,6 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
   .o-desk[data-framed] .o-desk-queue button + button::before { display: none; }
 }
 .o-desk-sheet > .o-sheet__badge { position: absolute; inset-block-start: var(--mo-s-4); inset-inline-end: var(--mo-s-4); }
-/* the form's ribbon as a flat tag in the same corner: the diagonal band would cover the command and the totals */
-.o-desk-sheet > .o-ribbon { inset-block-start: var(--mo-s-3); inset-inline-end: var(--mo-s-4); inline-size: auto; block-size: auto; overflow: visible; }
-.o-desk-sheet > .o-ribbon span, [dir="rtl"] .o-desk-sheet > .o-ribbon span { position: static; display: block; inline-size: auto; transform: none; border-radius: var(--mo-s-2); padding: var(--mo-s-1) var(--mo-s-4); font-size: var(--mo-text-sm); }
 .o-desk-more svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
 .o-desk[data-framed] .o-desk-lines { overflow: visible; }
 .o-desk-heading { font: 800 var(--mo-text-lg)/1.3 var(--mo-font-display); padding-inline: var(--mo-s-4); }

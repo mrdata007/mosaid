@@ -24,6 +24,7 @@ import { StatusBadge } from './StatusBadge';
 import '../../views/status-tabs.css';
 import '../../views/bureau/bureau.css';
 import './verification.css';
+import MissingRecord from '../../shell/MissingRecord';
 
 const CheckReview = lazy(() => import('./review').then(m => ({ default: m.CheckReview })));
 
@@ -49,6 +50,7 @@ function ReviewScreen({ checkId, asked, pageLoaded }: { checkId: string; asked?:
   const crumbs = useCrumbs(asked?.partnerName ?? (q.data ? t(`subject.${subjectOf(q.data.subjectType)}`) : t('review.back')));
   // the sheet of CheckReview draws the review's own H1 (FW4: one H1 per view); a check that is not found has no sheet,
   // so the header keeps the title
+  if (q.isSuccess && !q.data) return <div className="o-form-view o-verif" data-bureau="form"><MissingRecord to={crumbs[0]!.to!} message={t('review.notFound')} /></div>;
   return <div className="o-form-view o-verif" data-bureau="form"><ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={q.isError} />} />
     <div className="o-content"><Suspense fallback={<Loading rows={6} />}><CheckReview key={checkId} checkId={checkId} asked={asked ?? legacy.data?.find(r => r.id === checkId)} /></Suspense></div></div>;
 }

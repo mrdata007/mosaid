@@ -35,7 +35,7 @@ function readFigure(widget: 'number' | 'money', value: string, display: ReactNod
   return <bdi dir="ltr">{shown}</bdi>;
 }
 
-export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext }) {
+export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx, sameAs }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext; sameAs?: LineColumn<L> | undefined }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const cellId = useId();
@@ -44,6 +44,7 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
   const own = (col.useLineOptions ?? noLineOptions)(line);
   const options = own ?? shared;
   const display = col.useDisplay?.(line);
+  const named = sameAs?.useDisplay?.(line);
   const enterText = (col.useEnterText ?? noEnter)();
   const [said, setSaid] = useState<string | null>(null);
   const v = col.get(line, ctx);
@@ -97,6 +98,8 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
     }
     default: {
       const s = typeof v === 'string' ? v : '';
+      // a read line whose description only repeats the product's name says it once
+      if (ro && sameAs && s.trim() === String((typeof named === 'string' && named) || (sameAs.get(line) as Option | null)?.label || '').trim()) return null;
       if (ro) return col.widget === 'number' || col.widget === 'money' ? readFigure(col.widget, s, display) : <span>{display ?? s}</span>;
       const entered = s.trim() !== '';
       const invalidQty = col.positive && entered && (parseQty(s) ?? 0) <= 0;
@@ -163,6 +166,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
   const columns = def.columns.filter((c) => (!c.optional || shown.has(c.id)) && !gone.includes(c.id));
   const toggle = (id: string) => setChosen((m) => new Map([...m, [id, !shown.has(id)]]));
   const Extra = def.extra;
+  const product = showStubs() ? undefined : def.columns.find((c) => c.id === 'product');
   // given rows (no add link, no trash): always, or for this record only (e.g. an invoice made from delivery notes)
   const fixed = typeof def.fixed === 'function' ? def.fixed(draft) : (def.fixed ?? false);
 
@@ -212,7 +216,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
                 <td className="o-lines__handle" role="cell" />
                 {columns.map((c) => (
                   <Td key={c.id} col={c} line={l}>
-                    <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} />
+                    <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} sameAs={c.id === 'description' ? (product as never) : undefined} />
                   </Td>
                 ))}
                 <td className="o-lines__trash" role="cell">

@@ -134,6 +134,7 @@ const CaptureDisabled = lazy(() => import('../apps/capture/disabled').then((m) =
 const ImportRoute = lazy(loadImportRoute);
 /** A screen that needs a right this person does not hold, or a feature that is off. */
 const NoAccess = lazy(() => import('./NoAccess'));
+const MissingRecord = lazy(() => import('./MissingRecord'));
 
 function ActionBody() {
   const { t } = useTranslation('shell');
@@ -160,6 +161,8 @@ function ActionBody() {
   }
   if (!a.recordId && a.action.settings && views.settings) return <>{views.settings({ app: a.app, actionId: a.actionId, action: a.action })}</>;
   const render = a.view ? views[a.view] : undefined;
+  // a list with no record pages: an address with an id names nothing
+  if (a.recordId && !a.action.form) return <MissingRecord to={`/a/${a.app.id}/${a.actionId}`} />;
   if (!render || a.recordId) {
     void import('../views/controlpanel.css'); // the one page title, also on a direct link
     return (

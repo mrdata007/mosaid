@@ -394,8 +394,9 @@ export interface FormDef<R, D, L = unknown> {
    * (e.g. W5-3d late-payer warning banner on a new quote as soon as a customer is chosen).
    */
   draftNotice?: ComponentType<{ draft: D; rec: R | null }>;
-  /** The ribbon across the sheet's top end corner (catalogue C-11: PARTIEL, EN PAIEMENT, PAYÉ), or null. */
-  ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' | 'warning' } | null;
+  /** The payment (or won) mark, or null: a status tag beside the title (`s` its shape, else the tone's); the replica
+   * draws it as the ribbon across the sheet's top end corner (catalogue C-11: PARTIEL, EN PAIEMENT, PAYÉ). */
+  ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' | 'warning' | 'neutral'; s?: 'ok' | 'warn' | 'danger' | 'info' | 'draft' } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */
   smartButtons?: (rec: R) => SmartButton[];
   /** The "Plus" dropdown after the smart buttons (catalogue V-11-plus-menu); stubs only today (replica build). */

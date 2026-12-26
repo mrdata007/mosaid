@@ -191,3 +191,9 @@ html[data-customer] .o-list__expand {
   html[data-customer] .o-cp .o-searchview__box :is(.o-searchview__input, .o-facet) { margin-block: calc(-1 * var(--o-hairline)); }
   html[data-customer] .o-cp .o-searchview .o-searchview__toggle { block-size: auto; min-block-size: var(--design-target); }
 }
+
+/* a page reached from another one (round 4, item 16): its title starts where every title does, the way back beside it */
+@media (width >= 48em) {
+  html[data-customer] [data-back-beside] > .o-cp.o-cp .o-breadcrumbs:has(> li + li) { flex-wrap: nowrap; align-items: baseline; }
+  html[data-customer] [data-back-beside] > .o-cp.o-cp .o-breadcrumbs .o-breadcrumbs__item:not(:last-child) { flex: 0 1 auto; order: 1; }
+}

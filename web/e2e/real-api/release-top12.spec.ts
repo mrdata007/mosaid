@@ -364,7 +364,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Libellé 1', 'البيان 1')).fill('Fourniture atelier');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1'), { exact: true }).fill('1');
     await owner.getByLabel(words('Hors taxes 1', 'دون ضريبة (HT) 1'), { exact: true }).fill('3000,00');
-    await owner.getByLabel(words('Taux de TVA 1', 'الضرائب 1'), { exact: true }).selectOption('2000');
+    await owner.getByLabel(words('Taux de TVA 1', 'نسبة TVA 1'), { exact: true }).selectOption('2000');
 
     await documentTotals(owner, '3000,00', '600,00', '3600,00');
 

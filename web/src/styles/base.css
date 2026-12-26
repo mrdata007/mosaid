@@ -141,7 +141,7 @@ html[data-customer] :is(a.o-field__text--link, a.o-cell__link, a.o-summary-contr
 }
 
 /* A cell's link keeps a 24 px high box; a form's own box, a 24 px hit area around its drawing. */
-html[data-customer] a.o-cell__link {
+html[data-customer] :is(a.o-cell__link, td > a.o-link) {
   display: inline-block;
   min-block-size: var(--mo-s-7);
 }

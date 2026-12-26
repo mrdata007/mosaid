@@ -552,10 +552,10 @@ describe('V5 screens', () => {
   it('posted with payments.view: ribbon, payment line, Montant dû; without it (nulls): nothing drawn, never 0', async () => {
     const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
     await fullForm(user);
-    // still owed: the warning ribbon with its triangle, never the "done" green
-    const ribbon = (await screen.findByText('PARTIEL')).closest('.o-ribbon') as HTMLElement;
+    // still owed: the list's own chip (its words, colour and shape), never the "done" green
+    const ribbon = (await screen.findByText('Partiellement réglée')).closest('.o-ribbon') as HTMLElement;
     expect(ribbon.dataset.tone).toBe('warning');
-    expect(ribbon.querySelector('.mo-shape[data-s="warn"]')).not.toBeNull();
+    expect(ribbon.querySelector('.mo-shape[data-s="info"]')).not.toBeNull();
     expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Montant dû', { selector: 'dt' }).closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
     // the top strip: amount due from the same figures, amount in a bdi
@@ -565,7 +565,7 @@ describe('V5 screens', () => {
     document.body.innerHTML = '';
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view'], invoicing: { paymentsView: false } });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
-    expect(screen.queryByText('PARTIEL')).toBeNull();
+    expect(screen.queryByText('Partiellement réglée')).toBeNull();
     expect(document.querySelector('.mo-due-strip')).toBeNull();
     expect(screen.queryByText('Montant dû')).toBeNull();
     expect(screen.queryByText(/Payé le/)).toBeNull();

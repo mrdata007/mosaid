@@ -3,6 +3,7 @@
 import { customersList, suppliersList } from '@erp/contract';
 import { useId, type ReactNode } from 'react';
 import { useOp } from '../api/query';
+import './partner-pick.css';
 
 export interface Partner {
   id: string;

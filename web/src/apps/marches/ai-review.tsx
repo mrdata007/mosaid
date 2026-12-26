@@ -48,7 +48,7 @@ export function AiProposalPage() {
   else if (!t.data) body = <Empty help={label(mk('ai.review.notFound'))} />;
   else body = <ProposalBody key={q.data.id} p={q.data} tender={t.data} />;
   return (
-    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'} data-back-beside="">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
       <div className="o-content">{body}</div>
     </div>

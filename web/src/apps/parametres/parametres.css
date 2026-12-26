@@ -977,3 +977,11 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-pending { box-
 @media (width >= 48em) {
   html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) { --settings-card: 0 0 0 var(--o-hairline) var(--settings-edge); }
 }
+
+/* Nouvelle personne: its path reads as a record's does ("Utilisateurs / Nouvelle personne", the same size) */
+html[data-customer] .mo-new-person .o-cp .o-breadcrumbs {
+  font-size: var(--mo-text-md);
+  font-weight: var(--o-font-weight-strong);
+  .o-breadcrumbs__sep { display: none; }
+  .o-breadcrumbs__item + .o-breadcrumbs__item::before { content: "/"; color: var(--o-color-muted); }
+}

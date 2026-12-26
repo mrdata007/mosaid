@@ -23,6 +23,7 @@ import { ArrowRightIcon, CalendarViewIcon, PlusIcon } from '../../views/icons';
 import { Dialog } from '../../views/dialog/Dialog';
 import { MonthInput } from '../../views/form/MonthInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import MissingRecord from '../../shell/MissingRecord';
 import { InfoHint } from '../../views/info/InfoHint';
 import { AckExcludedDialog, FillDialog, useEventFor, usePartialMonthText, useTimeReadText, useWrite } from './fill';
 import {
@@ -658,12 +659,19 @@ function RunPage({ runId }: { runId: string }) {
       </div>
     );
   }
+  if (q.isError && q.error instanceof ApiFailure && q.error.code === 'not_found') {
+    return (
+      <div className="o-list-view o-pa" data-bureau="payroll">
+        <MissingRecord to={base} message={t(`errors.${refusalOf(q.error)}`)} />
+      </div>
+    );
+  }
   if (q.isError) {
     return (
       <div className="o-list-view o-pa" data-bureau="payroll">
         <ControlPanel start={<Breadcrumbs crumbs={[{ label: title, to: base }]} />} />
         <div className="o-content">
-          <ErrorState error={q.error} message={t(`errors.${refusalOf(q.error)}`)} onRetry={q.error instanceof ApiFailure && q.error.code === 'not_found' ? undefined : () => void q.refetch()} />
+          <ErrorState error={q.error} message={t(`errors.${refusalOf(q.error)}`)} onRetry={() => void q.refetch()} />
         </div>
       </div>
     );

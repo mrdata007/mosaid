@@ -107,6 +107,20 @@ describe('form: read and states', () => {
     }
   });
 
+  it('a locked line does not print the product name a second time as its description', async () => {
+    const quote = demoQuote('sent');
+    const lines = quote.lines.map((l, i) => (i === 0 ? { ...l, description: 'Table en noyer' } : l));
+    const { user } = renderForm(path(), [{ ...quote, lines }]);
+    await user.click(await screen.findByRole('button', { name: 'Détails et historique' }));
+    await waitFor(() => expect(lineRows()[0]).toHaveTextContent('Table en noyer'));
+    expect(lineRows()[0]!.textContent!.split('Table en noyer')).toHaveLength(2);
+  });
+
+  it('a record address on a screen without a form says it does not exist, with a way back', async () => {
+    renderForm('/a/inventaire/lots/00000000-0000-4000-8000-000000000000', [], {}, ['stock.view_movements']);
+    expect(await screen.findByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/a/inventaire/lots');
+  });
+
   it('a quote that does not exist -> empty state', async () => {
     renderForm(path('00000000-0000-4000-8000-000000000999'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cet enregistrement n\'existe pas ou n\'est plus disponible.' })).toBeInTheDocument();

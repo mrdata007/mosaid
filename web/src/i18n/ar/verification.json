@@ -166,7 +166,7 @@
     "askedLines": "السطور وقت تقديم الطلب",
     "description": "الوصف",
     "qty": "الكمية",
-    "unitPrice": "الثمن الوحدوي",
+    "unitPrice": "ثمن الوحدة",
     "vatRate": "TVA",
     "lineTotal": "المجموع",
     "creditReason": "سبب الإشعار الدائن",

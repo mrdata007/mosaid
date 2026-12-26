@@ -125,7 +125,7 @@ export const LOCATION_FORM: FormDef<Location, LocationDraft> = {
   useRecord: useLocation,
   recordId: (l) => l.id,
   titleLabelKey: c('nameLabel'),
-  titleField: { id: 'name', labelKey: c('columns.name'), widget: 'char', required: true, get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) } satisfies LF,
+  titleField: { id: 'name', labelKey: c('columns.name'), widget: 'char', required: true, get: (d, l) => (l?.kind === 'site' ? locationLabel(d.name) : d.name), set: (d, v) => ({ ...d, name: String(v) }) } satisfies LF,
   title: (l) => (l ? locationLabel(l.name, l.isDefault) : null),
   toDraft: locationDraft,
   validate: (d) => {

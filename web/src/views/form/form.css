@@ -56,6 +56,12 @@
   gap: var(--mo-s-1);
   block-size: var(--o-breadcrumb-current-line); /* the gear and the save / discard icons never make the line taller */
 }
+/* the name has the title's own weight (800, Arabic 600), not the body's */
+.o-form-view[data-bureau] .o-sheet__title-input { font-weight: inherit; }
+/* one gap between the record's name and what follows it (Actions, Enregistrer), on every form */
+.o-form-view[data-bureau] .o-form-crumbs__row { gap: var(--mo-s-3); }
+/* a line table's long heading takes a second line, never cut (Arabic "Total HT") */
+.o-form-view[data-bureau] .o-lines__table th { white-space: normal; }
 
 /* UI sweep A (2026-12-11): a form with a labelled button in its crumbs row (Enregistrer on a new record) without the
    data-action-labels switch (fabrication, chantiers, projets, marchés) must not squeeze it onto the breadcrumb */
@@ -1153,8 +1159,9 @@
   block-size: var(--o-icon-sm);
 }
 
-/* C-11 ribbon across the sheet's end corner (PARTIEL / EN PAIEMENT / PAYÉ): white on the success green */
-.o-ribbon {
+/* C-11 ribbon across the sheet's end corner (PARTIEL / EN PAIEMENT / PAYÉ), replica only: the customer build shows
+   the same state as a status tag beside the title */
+div.o-ribbon {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
@@ -1164,7 +1171,7 @@
   pointer-events: none;
 }
 
-.o-ribbon span {
+div.o-ribbon span {
   position: absolute;
   inset-block-start: var(--o-ribbon-shift);
   inset-inline-end: calc(-1 * var(--o-ribbon-shift));
@@ -1179,19 +1186,19 @@
 }
 
 /* still owed: the warning pair and the watch triangle, green is for done only */
-.o-ribbon[data-tone="warning"] span {
+div.o-ribbon[data-tone="warning"] span {
   background: var(--o-color-badge-warning);
   color: var(--o-color-badge-warning-text);
 }
 
-.o-ribbon .mo-shape {
+div.o-ribbon .mo-shape {
   inline-size: 1em;
   block-size: 1em;
   margin-inline-end: var(--mo-s-2);
   vertical-align: -0.125em;
 }
 
-[dir="rtl"] .o-ribbon span {
+[dir="rtl"] div.o-ribbon span {
   transform: rotate(-45deg);
 }
 

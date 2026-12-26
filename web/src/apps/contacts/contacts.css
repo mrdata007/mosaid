@@ -461,18 +461,6 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   .o-sheet { border-block-start: none; }
   .o-form-crumbs__parent { display: inline-flex; align-items: center; }
   .o-form-crumbs__current { overflow-wrap: anywhere; }
-  .o-smart-buttons .o-smart__text {
-    flex-direction: row;
-    align-items: baseline;
-    gap: var(--mo-s-3);
-    font-size: var(--mo-text-sm);
-  }
-  .o-smart-buttons .o-smart__value {
-    color: var(--bureau-link);
-    font-variant-numeric: tabular-nums;
-    font-weight: var(--mo-weight-display);
-  }
-  .o-smart-buttons .o-smart__label { font-weight: var(--mo-weight-bold); }
   @media (width >= 48em) {
     .o-sheet > .o-sheet__groups > .o-sheet__group:first-child { padding-block-start: var(--mo-s-5); }
     .o-smart-buttons .o-smart { inline-size: auto; padding-inline: var(--mo-s-4); }
@@ -506,7 +494,9 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
       border-radius: var(--mo-r-md);
       border: var(--o-hairline) solid transparent;
       padding-inline: 0;
-      &:not(:focus, [aria-invalid="true"]) { border-color: transparent; }
+      &:not(:focus, [aria-invalid="true"], :placeholder-shown) { border-color: transparent; }
+      /* an empty name is a box to type in; once filled it reads as the title */
+      &:placeholder-shown { border-color: var(--design-edge); padding-inline: var(--mo-s-4); }
       &:hover:not([aria-invalid="true"]) { border-color: var(--mo-line-strong); }
       &:focus-visible { box-shadow: var(--mo-focus); }
     }
@@ -561,17 +551,6 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     .o-field__input { font-variant-numeric: tabular-nums; }
   }
   .o-smart-buttons .o-smart[aria-disabled="true"] { display: none; }
-  .o-smart-buttons {
-    gap: var(--mo-s-2);
-    .o-smart {
-      border: none;
-      background: var(--bureau-tint);
-      border-radius: var(--mo-r-md);
-      color: var(--bureau-link);
-      min-block-size: var(--bureau-hit);
-      &:hover { background: var(--bureau-selection); }
-    }
-  }
   @media (width >= 64em) {
     .o-sheet > .o-sheet__groups {
       grid-template-columns: minmax(0,2fr) minmax(0,1fr);

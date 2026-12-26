@@ -55,6 +55,8 @@ import { CreditPaymentDialog } from './credit-payment';
 import { InvoiceDueStrip } from './factures.due';
 import { InvoiceEntries, InvoiceInformation } from './InvoiceSources';
 import { InvoiceScan } from './InvoiceScan';
+import { PAYMENT_PILL } from './invoice-columns';
+import { showStubs } from '../../views/replica';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { InvoiceDraftNeeds } from './customer-needs';
 import { lineAmountOf, netOf, percentText } from './wholesale/pricing';
@@ -429,10 +431,13 @@ export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
 
 const preview = a('preview', { opens: 'preview' });
 
-/** Ribbon of a posted invoice from the server's payment state (none when not paid or not visible). */
-function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' | 'warning' } | null {
+/** Payment mark of a posted invoice from the server's payment state (none when not paid or not visible). */
+function ribbonOf(r: Invoice): ReturnType<NonNullable<FormDef<Invoice, InvoiceDraft, InvoiceLine>['ribbon']>> {
   if (r.status !== 'posted' || r.paymentState === null || r.paymentState === 'not_paid') return null;
-  return { labelKey: k(`ribbon.${r.paymentState}`), tone: r.paymentState === 'partial' ? 'warning' : 'success' };
+  // the customer build says it with the list's own chip: same words, colour and shape
+  const chip = showStubs() ? undefined : PAYMENT_PILL[r.paymentState];
+  return chip ? { labelKey: chip.labelKey, tone: chip.tone as 'success' | 'warning' | 'neutral', s: chip.s }
+    : { labelKey: k(`ribbon.${r.paymentState}`), tone: r.paymentState === 'partial' ? 'warning' : 'success' };
 }
 
 type TotalRow = ReturnType<NonNullable<FormDef<Invoice, InvoiceDraft, InvoiceLine>['totals']>>[number];

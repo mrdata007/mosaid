@@ -339,6 +339,8 @@ html[data-customer] [data-bureau="form"] .o-statusbar__step {
   &[aria-current] { color: var(--bureau-link); font-weight: 700; }
   &[aria-current]::after { background: currentColor; border-color: currentColor; }
 }
+/* a clickable stage name sits on the same line as a plain one, above the stage line (a button centres its text) */
+html[data-customer] [data-bureau="form"] .o-statusbar__step-btn { display: flex; justify-content: center; align-items: flex-start; }
 html[data-customer] [data-bureau="form"] .o-notebook__tabs { gap: var(--mo-s-3); border-block-end: var(--bureau-border); }
 html[data-customer] [data-bureau="form"] .o-notebook__tab { color: var(--mo-muted); background: transparent; border-color: transparent; }
 html[data-customer] [data-bureau="form"] .o-notebook__tab[aria-selected="true"] { color: var(--bureau-link); box-shadow: inset 0 calc(-1 * var(--mo-s-1)) currentColor; }

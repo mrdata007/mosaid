@@ -157,6 +157,7 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
 
   :is(.o-field__input, .o-m2o__option) { min-block-size: var(--po-target); }
   a.o-field__text, .o-form-crumbs__parent { display: inline-flex; align-items: center; min-block-size: var(--po-target); }
+  a.o-field__text { align-items: flex-start; } /* a linked value starts level with the values beside it */
   .o-lines__row .o-field__input { min-inline-size: var(--po-target); }
   .o-field { grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-2); }
   .o-field__label { font-weight: var(--mo-weight-bold); color: var(--design-muted); }

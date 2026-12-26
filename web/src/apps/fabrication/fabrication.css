@@ -372,8 +372,8 @@
 }
 
 [data-customer] [data-form="fabrication.run.form"] .o-form-dirty:has(> .o-btn--primary) > button {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-hit, 44px);
+  min-inline-size: var(--design-hit, 44px);
 }
 
 /* Bureau design system for Fabrication (direction C, shared tokens from #612). */
