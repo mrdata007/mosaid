@@ -125,7 +125,6 @@
 .o-mp-price__zone--low {
   inset-inline-start: 0;
   background: var(--o-mp-red-bg);
-  border-inline-end: 2px solid var(--o-mp-red-line);
 }
 
 .o-mp-price__zone--safe {
@@ -134,7 +133,6 @@
 
 .o-mp-price__zone--high {
   background: var(--o-mp-red-bg);
-  border-inline-start: 2px solid var(--o-mp-red-line);
 }
 
 .o-mp-price__past {

@@ -1,4 +1,5 @@
 // Pure helpers for Capture Slice 1B: validation, digit normalization, formatting, file checks, canvas resize.
+import { GROUP } from '../../i18n/format';
 import { LOW_CONFIDENCE_THRESHOLD, normalizeWesternDigits, type CaptureMode } from './ops';
 
 export { LOW_CONFIDENCE_THRESHOLD, normalizeWesternDigits };
@@ -154,9 +155,9 @@ export function centimesToEditable(centimes: number): string {
 /** Format integer centimes with thousands grouping and Western digits (e.g. "14 400,00 DH"). */
 export function formatCaptureMoney(centimes: number): string {
   const safe = Number.isSafeInteger(centimes) && centimes >= 0 ? centimes : 0;
-  const whole = String(Math.floor(safe / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const whole = String(Math.floor(safe / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
   const frac = String(safe % 100).padStart(2, '0');
-  return `${whole},${frac} DH`;
+  return `${whole},${frac}${GROUP}DH`;
 }
 
 /** Parse a non-negative integer from user input (normalizing Arabic-Indic digits). Empty returns null. */

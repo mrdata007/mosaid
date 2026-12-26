@@ -90,9 +90,12 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   const dimLabel = useDimensionLabel(def);
   const [mode, setMode] = useState<Mode>(def.graph?.mode ?? 'bar');
   const [stacked, setStacked] = useState(true);
-  const [order, setOrder] = useState<'asc' | 'desc' | null>(def.graph?.order ?? null);
+  // undefined = nothing chosen yet: the screen's own order
+  const [picked, setOrder] = useState<'asc' | 'desc' | null>();
   const [measure, setMeasure] = useState<MeasureId>(def.defaultMeasure);
   const dim = a.state.groupBy.map((g) => def.groupByDimension[g]).find((d) => d !== undefined) ?? def.defaultRows;
+  // names come largest first; dates keep the calendar's order (the replica build keeps the server's)
+  const order = picked !== undefined ? picked : (def.graph?.order ?? (showStubs() || /month|year|date/i.test(dim) ? null : 'desc'));
   const { unapplied, ...input } = aggregateQuery(def, a.state);
   const q = useOp(def.op, { rows: dim, cols: null, ...input } as OpInput<typeof def.op>, { keepPrevious: true, enabled: !def.stub });
   const answer = q.data as { cells: Cell[]; truncated: boolean } | undefined;

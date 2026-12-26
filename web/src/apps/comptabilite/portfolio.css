@@ -176,8 +176,9 @@
 .o-pf-legal {
   margin: 0 0 var(--mo-s-5);
   padding: var(--mo-s-3) var(--mo-s-4);
-  border-inline-start: 3px solid var(--o-color-badge-warning);
-  background: var(--o-color-surface-2);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
   font-size: var(--mo-text-sm);
 }
 
@@ -556,24 +557,22 @@
 .o-cheque-alert {
   padding: var(--mo-s-3) var(--mo-s-4);
   border: 1px solid var(--o-color-border);
-  border-inline-start-width: 4px;
   border-radius: var(--o-sheet-radius);
   background: var(--o-color-surface);
   font-size: var(--mo-text-sm);
 }
 
 .o-cheque-alert--danger {
-  border-inline-start-color: var(--o-color-text-danger);
+  border-color: var(--o-color-text-danger);
   background: color-mix(in srgb, var(--o-color-text-danger) 10%, var(--o-color-surface));
 }
 
 .o-cheque-alert--warning {
-  border-inline-start-color: var(--o-color-badge-warning);
+  border-color: var(--o-color-badge-warning);
   background: color-mix(in srgb, var(--o-color-badge-warning) 14%, var(--o-color-surface));
 }
 
 .o-cheque-alert--info {
-  border-inline-start-color: var(--o-color-action);
   background: var(--o-color-surface-2);
 }
 

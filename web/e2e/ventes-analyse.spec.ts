@@ -13,7 +13,7 @@ const sql = (toInvoiceOnly = false) => {
   const rows = ORDERS.filter((r) => r.status !== 'cancelled' && r.orderDate >= '2025-11-18' && r.orderDate <= '2026-11-18' && (!toInvoiceOnly || r.invoiceStatus === 'to_invoice'));
   return { ht: rows.reduce((n, r) => n + r.htCentimes, 0), ttc: rows.reduce((n, r) => n + r.ttcCentimes, 0) };
 };
-/** "377 786,93 DH" with plain spaces (the screen's narrow no-break spaces compared as spaces). */
+/** "377 786,93 DH" with plain spaces (the screen's no-break spaces compared as spaces). */
 const fr = (centimes: number) =>
   new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     .formatToParts(centimes / 100)

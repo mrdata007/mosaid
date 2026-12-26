@@ -131,18 +131,22 @@ describe('pivot (W14)', () => {
 });
 
 describe('graph (W14)', () => {
-  it('bars by Client, measure Total, values from the server; line mode and descending order', async () => {
+  it('bars by Client, measure Total, values from the server, largest first; line mode keeps the order', async () => {
     const { user } = renderView('/a/ventes/devis?view=graph&f=');
     const figure = await screen.findByRole('figure');
     const sums = answerAggregate(QUOTES, { rows: 'customer', filters: [] });
+    const cells = [...sums.cells].sort((a, b) => b.ttcCentimes - a.ttcCentimes);
     expect(figure.querySelector('figcaption')).toHaveTextContent('Total');
     const bars = within(figure).getAllByRole('listitem');
-    expect(bars.map(bar => bar.querySelector('bdi')?.textContent)).toEqual(sums.cells.map(c => c.rowLabel));
-    sums.cells.forEach((c, i) => expect(bars[i]).toHaveTextContent(cellText(c.ttcCentimes)));
+    expect(bars.map(bar => bar.querySelector('bdi')?.textContent)).toEqual(cells.map(c => c.rowLabel));
+    cells.forEach((c, i) => expect(bars[i]).toHaveTextContent(cellText(c.ttcCentimes)));
+    expect(screen.getByRole('button', { name: 'Décroissant' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Graphique linéaire' }));
     await waitFor(() => expect(charts.at(-1)?.type).toBe('line'));
+    await waitFor(() => expect(charts.at(-1)!.values).toEqual(cells.map((c) => c.ttcCentimes)));
+    // pressing the chosen order again gives the server's own order back
     await user.click(screen.getByRole('button', { name: 'Décroissant' }));
-    await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes).sort((a, b) => b - a)));
+    await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes)));
   });
 
   it('on a phone the chart options are one worded menu, not icon buttons', async () => {

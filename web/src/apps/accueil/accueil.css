@@ -175,8 +175,8 @@ a.o-accueil__tile:focus-visible {
 }
 
 .o-accueil__chip[data-chip="green"] {
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
 }
 
 .o-accueil__chip[data-chip="orange"] {
@@ -185,8 +185,8 @@ a.o-accueil__tile:focus-visible {
 }
 
 .o-accueil__chip[data-chip="red"] {
-  background: var(--o-color-badge-danger);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
 }
 
 .o-accueil__none {
@@ -354,7 +354,7 @@ html[data-customer][data-theme='dark'] .o-accueil:has(.o-homepage) { background:
   gap: var(--mo-s-7);
   inline-size: 100%;
   min-inline-size: 0;
-  max-inline-size: 72rem;
+  max-inline-size: 100rem;
   margin-inline: auto;
 }
 
@@ -399,7 +399,10 @@ html[data-customer] .o-homepage .o-home-title {
 
 /* cards: one look for every row */
 .o-homepage .o-accueil__grid { gap: var(--mo-s-4); }
-.o-home__money,
+/* the page's own gap spaces the blocks */
+[data-customer] .o-homepage .o-accueil__grid { margin-block-start: 0; }
+/* three figures take the whole row; a lone task tile stays small */
+.o-home__money { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .o-home__tasks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .o-home__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 

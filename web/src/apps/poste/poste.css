@@ -63,9 +63,9 @@
 }
 
 .o-ps-big[data-tone="done"] {
-  border-color: var(--o-color-badge-success);
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  border-color: var(--o-color-tone-ok-ink);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
 }
 
 /* A choice (Utilisé / Retourné au stock): the long word wraps so the tick stays inside its button. */
@@ -119,12 +119,13 @@
   padding: 12px 14px;
   border-radius: 8px;
   font-size: 16px;
-  background: var(--o-color-badge-info);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-info-bg);
+  color: var(--o-color-tone-info-ink);
 }
 
 .o-ps-note[data-tone="alert"] {
-  background: var(--o-color-badge-danger);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
 }
 
 /* ---- faces and photos ---- */
@@ -268,7 +269,6 @@
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--o-color-border);
-  border-inline-start: 6px solid var(--o-color-action);
   border-radius: 10px;
   background: var(--o-color-surface);
 }
@@ -384,14 +384,13 @@
   gap: 10px;
   padding: 12px;
   border: 1px solid var(--o-color-border);
-  border-inline-start: 6px solid var(--o-color-border);
   border-radius: 10px;
   background: var(--o-color-surface);
 }
 
 .o-ps-step[data-state="mine"],
-.o-ps-step[data-state="busy"] { border-inline-start-color: var(--o-color-badge-info); }
-.o-ps-step[data-state="done"] { border-inline-start-color: var(--o-color-badge-success); }
+.o-ps-step[data-state="busy"] { border-color: var(--o-color-badge-info); }
+.o-ps-step[data-state="done"] { border-color: var(--o-color-badge-success); }
 
 .o-ps-step__what {
   display: flex;
@@ -419,8 +418,8 @@
 }
 
 .o-ps-state[data-state="mine"],
-.o-ps-state[data-state="busy"] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-ps-state[data-state="done"] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-ps-state[data-state="busy"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-ps-state[data-state="done"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 
 .o-ps-state__icon {
   inline-size: 14px;

@@ -529,9 +529,8 @@
   margin: 8px 16px;
   padding: 12px 16px;
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-mp-orange-line);
   border-radius: 4px;
-  background: var(--o-color-surface);
+  background: var(--o-mp-orange-bg);
 }
 
 .o-mp-blocked__main,
@@ -831,16 +830,15 @@
   gap: 6px;
   padding: 12px;
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-mp-orange-line);
   border-radius: 4px;
 }
 
 .o-mp-ai__advice[data-rec="go"] {
-  border-inline-start-color: var(--o-mp-green-line);
+  border-color: var(--o-mp-green-line);
 }
 
 .o-mp-ai__advice[data-rec="no_go"] {
-  border-inline-start-color: var(--o-mp-red-line);
+  border-color: var(--o-mp-red-line);
 }
 
 .o-mp-ai__advice-head,
@@ -1383,7 +1381,6 @@ html[data-customer] [data-bureau] {
     margin: var(--mo-s-4) var(--bureau-pad) 0;
     padding: var(--mo-s-4) var(--mo-s-5);
     border: var(--bureau-border);
-    border-inline-start: var(--mo-s-1) solid var(--o-mp-orange);
     border-radius: var(--bureau-radius);
     background: var(--bureau-card);
     box-shadow: var(--bureau-shadow);
@@ -1557,6 +1554,17 @@ html[data-customer] .o-mp-board[data-bureau="pipeline"] {
     overflow-wrap: anywhere;
   }
 
+  /* a tender's card: its object leads (tenders.tsx), the reference under it is a quiet link, 24 px to the touch */
+  @media (width >= 48em) {
+    .tender-card .o-mp-card__title {
+      min-block-size: 0;
+      padding-block: var(--mo-s-2);
+      font-weight: var(--mo-weight-medium);
+      color: var(--mo-muted);
+      text-decoration: underline;
+    }
+  }
+
   .o-mp-card__buyer {
     display: flex;
     align-items: center;
@@ -1595,6 +1603,12 @@ html[data-customer] .o-mp-board[data-bureau="pipeline"] {
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
     color: var(--mo-text);
+  }
+
+  /* one divider only, above the card's last line */
+  .tender-card .o-mp-card__amount {
+    padding-block: 0;
+    border-block: 0;
   }
 
   .o-mp-card__amount small {
@@ -1810,13 +1824,12 @@ html[data-customer] .o-form-view[data-bureau][data-form^="marches."] {
   .o-mp-ai__advice {
     padding: var(--mo-s-4);
     border: var(--bureau-border);
-    border-inline-start: var(--mo-s-1) solid var(--o-mp-orange);
     border-radius: var(--bureau-radius);
     background: var(--bureau-card);
   }
 
-  .o-mp-ai__advice[data-rec="go"] { border-inline-start-color: var(--o-mp-green); }
-  .o-mp-ai__advice[data-rec="no_go"] { border-inline-start-color: var(--o-mp-red); }
+  .o-mp-ai__advice[data-rec="go"] { border-color: var(--o-mp-green); }
+  .o-mp-ai__advice[data-rec="no_go"] { border-color: var(--o-mp-red); }
 }
 
 /* Bureau harmony for custom Marchés pages (Échéances, Pièces, Paiements, Recommandés, Analyse, Dossier, Configuration). */

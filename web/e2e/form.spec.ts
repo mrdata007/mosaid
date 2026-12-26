@@ -28,7 +28,7 @@ test('new quote from the list: Client, a line, save -> the draft opens with serv
   // A saved draft has its own URL and says Devis until the server assigns a number.
   await expect(page).toHaveURL(/\/a\/ventes\/devis\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Devis' })).toBeVisible();
-  await expect(page.locator('.o-totals')).toContainText('1 020,00 DH'.replace(' ', ' '));
+  await expect(page.locator('.o-totals')).toContainText('1 020,00 DH'.replace(' ', ' '));
 });
 
 test('leaving with unsaved changes asks first', async ({ page }) => {

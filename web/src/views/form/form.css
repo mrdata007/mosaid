@@ -325,6 +325,10 @@
   padding-inline-end: var(--o-field-pad-end);
 }
 
+/* one inset in pages and dialogs: a value starts 12 px inside its box, 8 px in the narrow cells of a line table */
+:where(html[data-customer]) .o-field__input { padding-inline-start: var(--mo-s-4); }
+:where(html[data-customer]) .o-lines__table .o-field__input { padding-inline-start: var(--mo-s-3); }
+
 .o-m2o .o-field__input {
   padding-inline-end: calc(var(--o-m2o-caret-end) + var(--o-m2o-caret-half-w) * 2 + var(--mo-s-3));
 }
@@ -912,6 +916,19 @@
   outline: none;
 }
 
+/* the box is as wide as the name, so on an Arabic screen a Latin name still starts under its label, on the right
+   (without field-sizing it keeps the fixed width) */
+@supports (field-sizing: content) {
+  @media (width >= 48em) {
+    html[data-customer][dir="rtl"] .o-sheet__title-input {
+      inline-size: auto;
+      min-inline-size: 12ch;
+      max-inline-size: 100%;
+      field-sizing: content;
+    }
+  }
+}
+
 /* A5 (2026-12-21): on phones, stop floating the picture/photo beside the editable name box so long
    customer/product names get the full sheet width instead of clipping after ~18 characters. */
 @media (width < 48em) {
@@ -1117,8 +1134,8 @@
 }
 
 .o-sheet__badge[data-tone="info"] {
-  background: var(--o-color-badge-info);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-info-bg);
+  color: var(--o-color-tone-info-ink);
 }
 
 .o-sheet__badge-icon {
@@ -1143,8 +1160,8 @@
   inset-inline-end: calc(-1 * var(--o-ribbon-shift));
   inline-size: calc(var(--o-ribbon-box) * 1.2);
   padding-block: var(--o-ribbon-pad-block);
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
   font-size: var(--o-ribbon-font);
   font-weight: var(--o-font-weight-strong);
   text-align: center;

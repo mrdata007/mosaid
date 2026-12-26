@@ -113,6 +113,14 @@ html[data-customer] {
   --o-color-warning: var(--mo-warn);
   --o-color-warning-text: var(--mo-warn-ink);
   --o-color-jcard-warning: var(--mo-warn-ink); /* the copied screens' "Écarts" warning text follows the status ink (2026-12-14) */
+  --o-color-tone-ok-bg: var(--mo-ok-bg);
+  --o-color-tone-ok-ink: var(--mo-ok-ink);
+  --o-color-tone-danger-bg: var(--mo-danger-bg);
+  --o-color-tone-danger-ink: var(--mo-danger-ink);
+  --o-color-tone-info-bg: var(--design-selected);
+  --o-color-tone-info-ink: var(--design-selected-ink);
+  --o-color-tone-warn-bg: var(--mo-warn-bg);
+  --o-color-tone-warn-ink: var(--mo-warn-ink);
   --o-color-badge-success: #075e39;
   --o-color-badge-danger: #9e1029;
   --o-color-badge-info: #373188;
@@ -1702,7 +1710,6 @@ html[data-customer] .design-ranges button {
   display: grid;
   gap: 2px;
   padding: 9px 12px;
-  border-inline-start: 3px solid var(--design-bar);
   border-radius: 7px;
   background: var(--design-inset);
   color: var(--design-ink);

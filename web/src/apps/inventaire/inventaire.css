@@ -230,8 +230,8 @@ html[data-customer] .o-opcards-view[data-bureau] {
     flex: 1 1 auto;
     padding: var(--mo-s-3) var(--mo-s-4);
     border-radius: var(--mo-r-md);
-    background: var(--design-positive-bg);
-    color: var(--design-positive-ink);
+    background: var(--bureau-page);
+    color: var(--mo-text);
   }
   .o-stock-first__value, .o-stock-first__damaged {
     flex-wrap: wrap;
@@ -264,16 +264,8 @@ html[data-customer] .o-opcards-view[data-bureau] {
     block-size: var(--mo-s-9);
     padding: var(--mo-s-3);
     border-radius: var(--mo-r-md);
-    background: var(--bureau-wash);
+    background: var(--bureau-tint);
     color: var(--bureau-link);
-  }
-  .o-opcard[data-operation="receipts"] .o-opcard__title svg {
-    background: var(--design-positive-bg);
-    color: var(--design-positive-ink);
-  }
-  .o-opcard[data-operation="deliveries"] .o-opcard__title svg {
-    background: var(--o-color-badge-warning);
-    color: var(--o-color-badge-warning-text);
   }
   .o-opcard__sub { margin-block-start: var(--mo-s-2); color: var(--mo-muted); overflow-wrap: anywhere; }
   .o-opcard__body {

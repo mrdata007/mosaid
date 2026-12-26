@@ -238,6 +238,12 @@
 }
 
 /* status shapes on a coloured ground: drawn in the text colour, the form carries the status */
+/* an event block is a surface: the state is a tint and its ink (the legend's small swatch stays solid) */
+.o-cal__event { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-cal__event[data-tone="success"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
+.o-cal__event[data-tone="primary"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-cal__event[data-tone="danger"] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
+
 :is(.o-cal__event, .o-cal__swatch) .mo-shape[data-s] {
   fill: currentcolor;
 }

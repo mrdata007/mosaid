@@ -22,14 +22,16 @@ html[data-customer] .o-jdash-view[data-bureau] {
     a { display: inline-flex; gap: var(--mo-s-3); align-items: center; text-decoration: none; }
   }
   .o-jdash-content { padding: 0 var(--journal-inset) var(--mo-s-11); }
+  /* the two invoice cards share a row, the small ones the next: every row is filled, each card its own height */
   .o-jdash {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24em), 1fr));
+    display: flex;
+    flex-wrap: wrap;
     padding: 0;
     gap: var(--bureau-gap);
     align-items: start;
   }
   .o-jcard {
+    flex: 1 1 16rem;
     container-type: inline-size;
     min-inline-size: 0;
     min-block-size: 0;
@@ -43,6 +45,10 @@ html[data-customer] .o-jdash-view[data-bureau] {
     &::after { content: none; }
     :is(a,button) { min-block-size: var(--bureau-hit); }
     a { text-decoration: none; }
+  }
+  .o-jcard:is([data-journal="sales"], [data-journal="bills"]) {
+    flex-basis: calc(50% - var(--bureau-gap) / 2);
+    min-inline-size: min(100%, 22rem);
   }
   .o-jcard__head {
     display: flex;
@@ -203,8 +209,10 @@ html[data-customer] .o-jdash-view[data-bureau] {
       block-size: var(--mo-s-2);
       border-radius: var(--mo-r-md);
       background: var(--bureau-tint);
-      fill: var(--bureau-link);
+      fill: var(--design-bar);
     }
+    /* what is already past its date */
+    [data-past] svg { fill: var(--o-color-danger); }
     svg:dir(rtl) { transform: scaleX(-1); }
   }
   [data-journal="sales"] [data-featured] { background: var(--bureau-wash); }
@@ -220,6 +228,8 @@ html[data-customer] .o-jdash-view[data-bureau] {
     --journal-inset: var(--mo-s-3);
     .o-jdash-header { padding-block: var(--mo-s-4); }
     .o-jdash-header a { padding-inline: var(--mo-s-4); }
-    .o-jdash { grid-template-columns: minmax(0, 1fr); }
+    .o-jdash { flex-direction: column; }
+    .o-jcard { flex: none; }
+    .o-jcard:is([data-journal="sales"], [data-journal="bills"]) { flex-basis: auto; }
   }
 }

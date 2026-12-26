@@ -107,9 +107,13 @@ Copies: `design/tokens.css` and `preview/tokens.css` are copies for design and t
 - 2026-12-14: owner replaced amber/yellow with orange braise + indigo draft. A draft shares the info tint: its dashed border and document shape tell it apart.
 - Worst status wins when several apply: red, orange, indigo loop, draft, green.
 - Orange text is always `--mo-warn-ink` (the fill is for shapes).
+- **A state is never a solid block** on a customer screen. A row, card, banner, ribbon or calendar event that says OK, wrong or in progress takes a pale pair: `--o-color-tone-{ok,warn,danger,info}-{bg,ink}` (solid only outside the customer skin, `brand-map.css`). Small dots and legend swatches stay solid.
+- **No one-sided coloured edge** (a thick bar on one side of a card or row). Tint the whole box or draw one hairline all round.
+- Black fills are for the rail only. Window and panel headers (search, assistant, user menu) sit on the surface colour.
 - A grey ring (`.mo-dot`) is **not** a status: it means "empty slot" (step to come, PIN try left).
 - App tile hues (`tokens.css:62-68`): indigo, violet #7C3AED, blue #1D4ED8, teal #0E7490, pink #BE185D, slate #475569. None is a status colour.
 - Pie slices (`views/graph/slices.ts`): the six app tile hues in five tints, 30 colours, 3:1 on the page in both themes. Bars and lines keep the one chart colour (`--o-color-chart`).
+- A bar chart that compares things (customers, sellers, products) starts largest first; one over months, years or dates keeps time order. In the flat list, bars are thin, on a track, 60rem wide at most.
 
 ### 3.3 Colour, customer skin and dark (`customer.css`)
 
@@ -250,7 +254,7 @@ Class prefixes: `o-*` shared components (views, shell), `mo-*` Mosaid-only (auth
 | **Search + facets** | find and filter | `views/search/SearchBar.tsx`, `SearchPanel.tsx`, `search.css` | RTL fix in #399. Filter-empty state names the active filters and offers "show all" (`views/states/FilterEmpty.tsx`) |
 | **View switcher / pager** | change view / page | `views/ViewSwitcher.tsx`, `Pager.tsx` | max two views on phone, as a menu |
 | **Menu / dropdown** `.o-dropdown__menu` | secondary actions | `views/Dropdown.tsx` | the Calculateur line "⋯" menu replaced 3 text buttons per line (#413). Items 44 px on phone, closes on Esc and outside tap |
-| **Dialog** `<Dialog>` | confirm, short form | `views/dialog/Dialog.tsx`, `dialog.css:17` | title + close, body, footer buttons (primary first). Focus goes in, Tab stays inside, Esc closes, focus returns. Money dialogs: plain fact, amount in DH, PIN inside |
+| **Dialog** `<Dialog>` | confirm, short form | `views/dialog/Dialog.tsx`, `dialog.css:17` | title + close, body, footer buttons (primary first). Focus goes in, Tab stays inside, Esc closes, focus returns. Money dialogs: plain fact, amount in DH, PIN inside. In a form, labels, fields, group titles and « add a line » links share one start edge; a value sits 12px or more inside its box |
 | **Toast** `useToast()` | "it worked" or a plain refusal | `views/states/states.tsx:119-165`, `states.css:65-80` | `success(text)` green circle, `warning(text)` red square; 4 s (`TOAST_MS`); `role="status"` `aria-live="polite"`; close button with `aria-label`. Same verb as the button ("Envoyer" then "envoyé") |
 | **Chip / badge** `.o-badge`, `StatusChip` | a status in a row or card | `apps/calculateur/ui.tsx:106-117`, `chips.css`; `.o-badge` `list.css:713` | shape + word, never colour alone. Use plain words: « Formule / Tarif / Modèle / Saisi » were flagged as jargon (QA #413). Devis and Factures chips: #404. Stock « Rupture » / « Bas »: #403 |
 | **Loading** `<Loading rows>` | data not here yet | `views/states/states.tsx:10`, skeleton `states.css:47` | grey bars shaped like the content, `role="status" aria-busy`. Shimmer stops under reduced motion |
@@ -291,7 +295,7 @@ Component rules:
 ### 6.2 Digits, money, Latin words
 
 - **Western digits (0-9) only**, in French and in Arabic (decision 2026-12-05). No Arabic-Indic digits in output. `formatNumber2` and `formatMoney` produce the one format.
-- **Money format:** number, non-breaking space, `DH`: `1 234,50 DH` (`i18n/format.ts:10, 36-39`). Group separator is a space, minus is `-`. "MAD" only in data exports; typing DH or MAD both work.
+- **Money format:** number, non-breaking space, `DH`: `1 234,50 DH` (`i18n/format.ts:10, 36-39`). Group separator is a no-break space, U+00A0 (`GROUP` in `i18n/format.ts`, for amounts and counts; never the narrow U+202F, which is too thin to read on screen; typed or pasted input accepts both), minus is `-`. "MAD" only in data exports; typing DH or MAD both work.
 - **In document lines** (read mode), receipts, supplier invoices, orders and chart axes and tooltips, an amount keeps the full format with `DH`, also under a column headed « Hors taxes ». A quantity has no needless decimals (`2`, `1,5`), the same on every document. Typed fields stay as typed.
 - **Columns of document lines** are at least 12 px apart (`--mo-s-3` on each side of a cell), in French and Arabic.
 - **`DH` and `Mosaid` stay in Latin letters inside Arabic.** They sit in an isolated LTR run (`<Money>`, `<bdi>`, `.mo-money`, `unicode-bidi: isolate`) so the sentence order does not scramble.

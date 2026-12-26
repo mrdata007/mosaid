@@ -52,7 +52,8 @@
 }
 
 .o-start-number--card[data-tone="warning"] {
-  border-inline-start: 4px solid var(--o-color-warning);
+  background: var(--o-color-tone-warn-bg);
+  color: var(--o-color-tone-warn-ink);
 }
 
 /* above the figures of the confirmation sheet */

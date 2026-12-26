@@ -82,7 +82,7 @@ export async function shot(page: Page, file: string, id: string): Promise<void> 
 
 /** "1 234 567,89" (any space) -> centimes. */
 export function toCentimes(text: string): number {
-  const m = /(-?[\d\s  .]+),(\d{2})/.exec(text.replace(/ | /g, ' '));
+  const m = /(-?[\d\s  .]+),(\d{2})/.exec(text.replace(/ | /g, ' '));
   if (!m) throw new Error(`no amount in "${text}"`);
   return Number(m[1]!.replace(/[\s.]/g, '')) * 100 * (m[1]!.trim().startsWith('-') ? 1 : 1) + (m[1]!.trim().startsWith('-') ? -1 : 1) * Number(m[2]);
 }

@@ -306,7 +306,7 @@ test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () =
 
 // Ali's 1280 x 631 desktop (Windows 150 %) and a 390 x 844 phone (projects desktop / phone): no bank balance entered and an
 // 8-digit overdue total. Nothing in a card sits on the card's label, and the red strip says its amount
-// with the app's money format (narrow no-break space between thousands), also in Arabic.
+// with the app's money format (no-break space between thousands), also in Arabic.
 test.describe('Accueil: card parts never touch the label, the strip amount is grouped', () => {
   for (const lang of ['fr', 'ar'] as const) {
     test(`no bank balance + 23 662 312,45 DH overdue (${lang})`, async ({ page }) => {
@@ -348,12 +348,12 @@ test.describe('Accueil: card parts never touch the label, the strip amount is gr
       const apart = note.y >= cashLabel.y + cashLabel.height - 1 || note.x >= cashLabel.x + cashLabel.width - 1 || note.x + note.width <= cashLabel.x + 1;
       expect(apart, `${lang} bank note ${JSON.stringify(note)} vs label ${JSON.stringify(cashLabel)}`).toBe(true);
 
-      // the red strip: 23 662 312,45 DH, grouped by narrow no-break spaces, Western digits
+      // the red strip: 23 662 312,45 DH, grouped by no-break spaces, Western digits
       const strip = page.locator('.design-strip[data-urgent]');
       await expect(strip).toBeVisible();
       const text = (await strip.locator('.mo-money').innerText()).trim();
-      expect(text).toMatch(/\d{1,3}( \d{3})+,\d{2}[   ]DH/);
-      expect(text.replace(/[\u2066-\u2069]/g, '').replace(/[  ]/g, ' ')).toBe('23 662 312,45 DH');
+      expect(text).toMatch(/\d{1,3}( \d{3})+,\d{2}[  ]DH/);
+      expect(text.replace(/[\u2066-\u2069]/g, '').replace(/[ ]/g, ' ')).toBe('23 662 312,45 DH');
 
       const wide = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
       expect(wide.s).toBeLessThanOrEqual(wide.c);

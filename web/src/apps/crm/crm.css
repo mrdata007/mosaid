@@ -158,8 +158,8 @@
   inset-inline-end: -26px;
   inline-size: 96px;
   padding-block: 2px;
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
   font-size: var(--mo-text-xs);
   font-weight: 600;
   text-align: center;
@@ -167,7 +167,8 @@
 }
 
 .o-crm-card__ribbon[data-tone="danger"] {
-  background: var(--o-color-badge-danger);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
 }
 
 [dir="rtl"] .o-crm-card__ribbon {
@@ -225,8 +226,8 @@
 .o-crm-chip {
   padding: 0 6px;
   border-radius: 8px;
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
   font-size: 12px;
 }
 

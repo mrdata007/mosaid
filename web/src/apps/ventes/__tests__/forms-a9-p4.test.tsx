@@ -93,10 +93,10 @@ describe('A1, A9 & P4: customer balance, clear validation errors, and labelled e
     });
     const banner = await screen.findByTestId('customer-balance-banner');
     expect(banner).toHaveAttribute('data-tone', 'warning');
-    expect(banner.textContent).toBe('Montant dû : 1\u202f200,00\u00a0DH');
+    expect(banner.textContent).toBe('Montant dû : 1\u00a0200,00\u00a0DH');
 
     await act(() => setLanguage('ar'));
-    expect(banner.textContent).toBe('المبلغ المستحق: \u20661\u202f200,00\u00a0DH\u2069');
+    expect(banner.textContent).toBe('المبلغ المستحق: \u20661\u00a0200,00\u00a0DH\u2069');
   });
 
   it('A1: AR zero balance uses the same DH currency label and app formatter', async () => {

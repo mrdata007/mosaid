@@ -269,8 +269,8 @@ describe('/abonnement', () => {
     const cards = [...document.querySelectorAll('.o-offer')] as HTMLElement[];
     expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['Basic', 'Pro', 'Marchés']);
     expect(screen.queryByText(/Prix sur demande/)).toBeNull();
-    // the amounts are isolated left-to-right (U+2066 / U+2069) and may carry a narrow no-break space
-    const text = (c: HTMLElement) => c.textContent!.replace(/[\u2066\u2069]/g, '').replace(/[\s\u202f]+/g, ' ');
+    // the amounts are isolated left-to-right (U+2066 / U+2069) and may carry a no-break space
+    const text = (c: HTMLElement) => c.textContent!.replace(/[\u2066\u2069]/g, '').replace(/[\s]+/g, ' ');
     expect(text(cards[0]!)).toContain('299 DH HT/mois');
     expect(text(cards[0]!)).toContain('De 1 à 2 utilisateurs');
     expect(text(cards[0]!)).toContain('2 000 Crédits IA par mois');
