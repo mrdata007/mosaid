@@ -2370,7 +2370,7 @@
     "emptyHelp": "Toutes les factures échues sont réglées ou en cours de paiement.",
     "daysBadge_one": "{{count}} j",
     "daysBadge_other": "{{count}} j",
-    "openingBalance": "Solde antérieur",
+    "openingBalance": "Solde d'ouverture",
     "lastReminder": "Dernière relance :",
     "neverReminded": "Aucune relance envoyée",
     "dueOn": "Échéance",

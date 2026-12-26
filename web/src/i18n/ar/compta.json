@@ -2482,7 +2482,7 @@
     "daysBadge_few": "{{count}} أيام",
     "daysBadge_many": "{{count}} يوماً",
     "daysBadge_other": "{{count}} يوم",
-    "openingBalance": "رصيد سابق",
+    "openingBalance": "رصيد افتتاحي",
     "lastReminder": "آخر تذكير:",
     "neverReminded": "لم يُرسل أي تذكير بعد",
     "dueOn": "الاستحقاق",

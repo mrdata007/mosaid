@@ -359,7 +359,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     else expect(ref.closest('a')).toBeNull();
   });
 
-  it('UX-07(b): translates Solde antérieur to رصيد سابق and renders Arabic delay badge cleanly without dir="ltr" reversal', async () => {
+  it('UX-07(b): translates Solde antérieur to رصيد افتتاحي and renders Arabic delay badge cleanly without dir="ltr" reversal', async () => {
     await setLanguage('ar');
     const openingQueue: OpOutput<typeof collectionQueue> = [
       {
@@ -382,9 +382,9 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     ]);
     const card = await screen.findByTestId(`relance-card-${CUST_1}`, {}, { timeout: 15_000 });
     // Opening fallback localized to Arabic (no French leakage)
-    expect(within(card).getByText('رصيد سابق')).toBeInTheDocument();
+    expect(within(card).getByText('رصيد افتتاحي')).toBeInTheDocument();
     expect(card.textContent).not.toContain('Solde antérieur');
-    expect(within(card).getByText('رصيد سابق').closest('bdi[dir="ltr"]')).toBeNull();
+    expect(within(card).getByText('رصيد افتتاحي').closest('bdi[dir="ltr"]')).toBeNull();
 
     // Delay badge & per-invoice delay render "214 يوماً" (Western digits, NOT wrapped in dir="ltr" which reversed it to يوم 214)
     const delayTexts = within(card).getAllByText('214 يوماً');
@@ -394,10 +394,10 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
       expect(el.textContent).not.toMatch(/[٠-٩]/);
     }
 
-    // WhatsApp link also localizes opening fallback to رصيد سابق in Arabic
+    // WhatsApp link also localizes opening fallback to رصيد افتتاحي in Arabic
     const waHref = within(card).getByRole('link', { name: 'واتساب' }).getAttribute('href')!;
     const waDecoded = decodeURIComponent(waHref.split('?text=')[1]!);
-    expect(waDecoded).toContain('رصيد سابق');
+    expect(waDecoded).toContain('رصيد افتتاحي');
     expect(waDecoded).not.toContain('Solde antérieur');
   });
 

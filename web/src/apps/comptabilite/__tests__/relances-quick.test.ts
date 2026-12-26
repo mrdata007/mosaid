@@ -53,11 +53,11 @@ describe('Relances quick links', () => {
     expect(t).toContain('2 autres');
   });
 
-  it('UX-07(b): localizes Solde antérieur to رصيد سابق in Arabic WhatsApp reminders', () => {
+  it('UX-07(b): localizes Solde antérieur to رصيد افتتاحي in Arabic WhatsApp reminders', () => {
     const ar = whatsappText({ customerName: 'أطلس', lines: [{ number: 'Solde antérieur', openCentimes: 4_625_075 }], language: 'ar' });
-    expect(ar).toContain('رصيد سابق');
+    expect(ar).toContain('رصيد افتتاحي');
     expect(ar).not.toContain('Solde antérieur');
     const fr = whatsappText({ customerName: 'Atlas', lines: [{ number: 'Solde antérieur', openCentimes: 4_625_075 }], language: 'fr' });
-    expect(fr).toContain('Solde antérieur');
+    expect(fr).toContain('Solde d’ouverture');
   });
 });

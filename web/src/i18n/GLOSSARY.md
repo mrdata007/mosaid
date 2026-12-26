@@ -91,7 +91,7 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 | VAT rate | Taux | النسبة | |
 | Discount | Remise | تخفيض | خصم (means a deduction) |
 | Withholding | Retenue à la source | الحجز في المنبع | |
-| Opening balance | Solde d'ouverture | رصيد افتتاحي | (on a reminder the customer reads: Solde antérieur، رصيد سابق) |
+| Opening balance | Solde d'ouverture | رصيد افتتاحي | Solde antérieur, رصيد سابق (the stored line keeps its old text; screens and messages translate it) |
 | Lot of a works contract / stock batch | Lot | الحصة / الدفعة | |
 | Hourly cost | Coût horaire | التكلفة بالساعة | |
 

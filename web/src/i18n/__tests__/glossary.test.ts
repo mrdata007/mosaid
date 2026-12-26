@@ -1,5 +1,6 @@
 // One name per thing (../GLOSSARY.md): a word of its "Not used" column must not come back, and Arabic plurals stay complete.
 import { describe, expect, it } from 'vitest';
+import { PORTAL_DICT } from '../../portal/i18n';
 
 type Tree = { [key: string]: string | Tree };
 const load = (files: Record<string, unknown>) => Object.entries(files)
@@ -8,8 +9,9 @@ function flat(tree: Tree, prefix: string): [string, string][] {
   return Object.entries(tree).flatMap(([key, value]) => typeof value === 'string'
     ? [[prefix + key, value] as [string, string]] : flat(value, `${prefix}${key}.`));
 }
-const fr = load(import.meta.glob('../fr/*.json', { eager: true, import: 'default' }));
-const ar = load(import.meta.glob('../ar/*.json', { eager: true, import: 'default' }));
+// The customer portal keeps its own small dictionary (src/portal/i18n.ts).
+const fr = [...load(import.meta.glob('../fr/*.json', { eager: true, import: 'default' })), ...flat({ ...PORTAL_DICT.fr }, 'portal:')];
+const ar = [...load(import.meta.glob('../ar/*.json', { eager: true, import: 'default' })), ...flat({ ...PORTAL_DICT.ar }, 'portal:')];
 
 /** Legal wording, key by key: each entry names the word it may keep. */
 const EXCEPT: [RegExp, string[]][] = [
@@ -51,6 +53,7 @@ const FRENCH: [RegExp, string][] = [
   [/fiches? de paie|bulletins? de salaire/i, 'Bulletin de paie'],
   [/partiellement réglée?/i, 'Partiellement payée'],
   [/courriel/i, 'e-mail'],
+  [/solde antérieur/i, "Solde d'ouverture"],
 ];
 /** An Arabic word, with the joined article and prepositions, not inside another word. */
 const word = (stem: string) => new RegExp(`(?<![\\u0621-\\u065f])(?:[وف]?[بكل]?(?:ال|لل)?)(?:${stem})(?![\\u0621-\\u065f])`);
@@ -59,7 +62,8 @@ const ARABIC: [RegExp, string][] = [
   [/شامل(ة)? الضريبة/, 'مع الضريبة'],
   [/مقيّدة محاسبياً/, 'مقيّدة'],
   [/المجموع الفرعي/, 'المجموع دون ضريبة'],
-  [/الباقي المستحق/, 'المبلغ المستحق'],
+  [/الباقي المستحق|الباقي للأداء/, 'المبلغ المستحق'],
+  [/رصيد سابق/, 'رصيد افتتاحي'],
   [/سندات? ?(ال)?طلب/, 'طلبية'],
   [word('صنف|أصناف'), 'منتج'],
   [word('منتوج|منتوجات'), 'منتج'],

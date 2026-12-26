@@ -54,7 +54,7 @@ export function formatCollectionDay(iso: string): string {
 }
 
 function localizeNumber(num: string, lang: CollectionLang): string {
-  if (lang === 'ar' && num === 'Solde antérieur') return 'رصيد سابق';
+  if (num === 'Solde antérieur') return lang === 'ar' ? 'رصيد افتتاحي' : 'Solde d’ouverture';
   return num;
 }
 

@@ -49,7 +49,7 @@ const OPENING_FALLBACK = 'Solde antérieur';
 export function whatsappText(input: { customerName: string; lines: readonly ReminderLine[]; language: 'fr' | 'ar' }): string {
   const { customerName, lines, language } = input;
   const listed = lines.slice(0, MAX_LISTED).map((l) => {
-    const label = language === 'ar' && l.number.trim() === OPENING_FALLBACK ? 'رصيد سابق' : l.number;
+    const label = l.number.trim() !== OPENING_FALLBACK ? l.number : language === 'ar' ? 'رصيد افتتاحي' : 'Solde d’ouverture';
     return `${label} (${formatMoney(l.openCentimes)} TTC)`;
   });
   const more = lines.length - listed.length;
