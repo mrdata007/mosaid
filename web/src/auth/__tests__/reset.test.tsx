@@ -74,7 +74,7 @@ describe('reset screens', () => {
 
   async function toCodeStep(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole('button', { name: LINK }));
-    await user.type(screen.getByLabelText('E-mail du compte'), MAIL);
+    await user.type(await screen.findByLabelText('E-mail du compte'), MAIL);
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     expect(await screen.findByText(/un code vient d'y être envoyé/)).toBeInTheDocument();
   }

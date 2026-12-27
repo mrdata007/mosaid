@@ -49,10 +49,10 @@ const MONITOR_PAGE = 100;
 
 export const TEAM_CHAT_ENTRIES = [
   registerOp(teamChatState, {
-    sql: `SELECT * FROM app.team_chat_state($1)`,
+    sql: `SELECT s.*, app.current_user_id() AS me FROM app.team_chat_state($1) s`,
     params: (i) => [i.chatId],
     guard: USE,
-    map: (rows) => ({ enabled: bool(rows[0]?.enabled), unread: int(rows[0]?.unread), listMark: str(rows[0]?.list_mark), chatMark: strOrNull(rows[0]?.chat_mark) }),
+    map: (rows) => ({ me: str(rows[0]?.me), enabled: bool(rows[0]?.enabled), unread: int(rows[0]?.unread), listMark: str(rows[0]?.list_mark), chatMark: strOrNull(rows[0]?.chat_mark) }),
   }),
   registerOp(companySetTeamChat, {
     sql: `SELECT app.set_company_team_chat($1) AS chat_on`,

@@ -14,7 +14,7 @@ import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import '../../views/bureau/bureau.css';
 import './parametres.css';
-import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetInstallApp, companySetPayrollEnabled, devicesList, installAppStatus, meCompany, mePermissions, peopleList, planSummary, textChatStatus, type OpOutput } from '@erp/contract';
+import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetInstallApp, companySetPayrollEnabled, companySetTeamChat, companyTeamChat, devicesList, installAppStatus, meCompany, mePermissions, peopleList, planSummary, textChatStatus, type OpOutput } from '@erp/contract';
 import { OwnerTransferBox } from './owner-transfer';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
@@ -281,6 +281,47 @@ function LanguageBand() {
   );
 }
 
+/** 1628: Messages (chat between colleagues). Owner only; off hides everything and deletes nothing. */
+function TeamChatSwitch() {
+  const { t } = useTranslation('parametres');
+  const { t: tv } = useTranslation('views');
+  const toast = useToast();
+  const qc = useQueryClient();
+  const state = useOp(companyTeamChat, {}, { retry: false });
+  const set = useOpMutation(companySetTeamChat);
+  // an older server does not know it: nothing to switch
+  if (!state.data) return null;
+  return (
+    <div className="o-settings__box">
+      <div className="o-settings__left">
+        <input
+          id="team-chat-enabled"
+          type="checkbox"
+          className="o-check o-settings__check"
+          checked={state.data.on}
+          disabled={set.isPending}
+          aria-describedby="team-chat-note"
+          onChange={(e) => set.mutate({ on: e.currentTarget.checked }, {
+            onSuccess: () => {
+              void qc.invalidateQueries({ queryKey: opKey(companyTeamChat, {}) });
+              void qc.invalidateQueries({ queryKey: opKey(mePermissions, {}) });
+              toast.success(tv('form.saved'));
+            },
+          })}
+        />
+      </div>
+      <div className="o-settings__right">
+        <div className="o-settings__head">
+          <label className="o-settings__title" htmlFor="team-chat-enabled">{t('general.teamChatEnabled')}</label>
+          <InfoHint label={t('general.teamChatEnabled')}>{t('general.teamChatHelp')}</InfoHint>
+        </div>
+        <div className="o-settings__desc o-settings__note" id="team-chat-note">{t('general.teamChatNote')}</div>
+        {set.isError && <div className="o-field__error" role="alert">{t('general.teamChatError')}</div>}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Métiers (0175): the construction pack switch. Owner only (the database refuses anyone else) with the PIN asked
  * by the client's step-up dialog. Off hides Chantiers, Pointage, the site stores and Marchés (me.permissions then
@@ -376,6 +417,7 @@ export function PackSection() {
           </div>
         </div>
       )}
+      {owner && <TeamChatSwitch />}
       {owner && forecastSold && (
         <div className="o-settings__box">
           <div className="o-settings__left">

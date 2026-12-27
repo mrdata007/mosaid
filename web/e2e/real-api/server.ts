@@ -149,6 +149,29 @@ createServer((req, res) => {
     );
     return;
   }
+  // Messages (messages.spec.ts): its own company with named office people, and the owner of another company
+  if (req.method === 'POST' && req.url === '/messages/setup') {
+    (async () => {
+      const co = await seedCompany(t, 'Menuiserie Messages E2E');
+      const other = await seedCompany(t, 'Société voisine E2E');
+      await t.asAdmin(async (q) => {
+        for (const [who, name] of [['owner', 'Karim Patron'], ['ventes', 'Salma Bennis'], ['achats', 'عمر العلوي'], ['worker', 'Hassan Ouvrier']] as const)
+          await q('UPDATE users SET display_name = $2 WHERE id = $1', [co.userIds[who], name]);
+      });
+      const code = (c: typeof co, who: 'owner' | 'ventes' | 'achats' | 'worker') => adminEnrolment(t.db, { companyId: c.companyId, userId: c.userIds[who], isShop: false, label: `e2e messages ${who}` });
+      return { owner: await code(co, 'owner'), ventes: await code(co, 'ventes'), achats: await code(co, 'achats'), worker: await code(co, 'worker'), other: await code(other, 'owner') };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   // Release Top 12: on-demand isolated company with fresh enrolment codes (zero extra boot time, never expires after earlier specs)
   if (req.method === 'POST' && req.url === '/top12/setup') {
     (async () => {

@@ -112,6 +112,8 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
   { id: 'calculateur', codes: [c('calc.use'), c('calc.price', ['calc.use', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view']), c('calc.templates', ['calc.price'])] },
   // 0115 Boîte de réception: inbox.submit is shop-safe (the shop phone sends papers); 1221 inbox.manage
   { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view']), c('inbox.manage', ['inbox.view'])] },
+  // 1628 Messages: writing to colleagues (office staff); monitoring reads every chat, each look logged (owner by default)
+  { id: 'messages', codes: [c('team_chat.use'), c('team_chat.monitor', ['team_chat.use'])] },
   {
     id: 'administration',
     codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link'), c('data.import'), c('portal.manage', ['partners.view', 'sales.view'])],

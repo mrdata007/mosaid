@@ -24,12 +24,12 @@ export const TeamChatFile = z.strictObject({ fileId: Id, name: z.string(), mime:
 
 /**
  * Asked every few seconds by an open Messages screen and now and then by the bar. listMark / chatMark change only when
- * something changed: the screens ask for the content again only then. chatMark is null when the caller is not in that chat.
+ * something changed: the screens ask for the content again only then. me = the caller. chatMark is null when the caller is not in that chat.
  */
 export const teamChatState = defineOp({
   name: 'team_chat.state',
   input: z.strictObject({ chatId: Id.nullable().default(null) }),
-  output: z.strictObject({ enabled: z.boolean(), unread: z.number().int(), listMark: z.string(), chatMark: z.string().nullable() }),
+  output: z.strictObject({ me: Id, enabled: z.boolean(), unread: z.number().int(), listMark: z.string(), chatMark: z.string().nullable() }),
 });
 
 /** Owner only: Messages on or off for the company. Off hides everything and deletes nothing. */

@@ -335,6 +335,20 @@ CREATE FUNCTION app._team_chat_people_of(p_chat uuid) RETURNS jsonb
      WHERE m.company_id = app.current_company_id() AND m.chat_id = p_chat AND m.left_at IS NULL
   $$;
 
+-- Who runs a group: the person written on it while still in the office staff; when gone, the oldest seat still there.
+CREATE FUNCTION app._team_chat_admin(p_chat uuid) RETURNS uuid
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT m.user_id
+      FROM public.team_chats t
+      JOIN public.team_chat_members m ON m.company_id = t.company_id AND m.chat_id = t.id AND m.left_at IS NULL
+     WHERE t.company_id = app.current_company_id() AND t.id = p_chat AND t.kind = 'group'
+       AND m.user_id IN (SELECT app._team_chat_users())
+     ORDER BY m.user_id IS DISTINCT FROM t.admin_user_id, m.joined_at, m.user_id
+     LIMIT 1
+  $$;
+
 CREATE FUNCTION app.team_chat_get(p_chat uuid)
   RETURNS TABLE (id uuid, kind text, title text, person_id uuid, admin_user_id uuid, people jsonb, can_write boolean, version text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -347,7 +361,7 @@ CREATE FUNCTION app.team_chat_get(p_chat uuid)
   BEGIN
     PERFORM app._team_chat_seat(p_chat);
     RETURN QUERY
-      SELECT t.id, t.kind, t.title, CASE WHEN t.person_a = u THEN t.person_b ELSE t.person_a END, t.admin_user_id,
+      SELECT t.id, t.kind, t.title, CASE WHEN t.person_a = u THEN t.person_b ELSE t.person_a END, app._team_chat_admin(t.id),
              app._team_chat_people_of(t.id),
              t.kind = 'group' OR CASE WHEN t.person_a = u THEN t.person_b ELSE t.person_a END IN (SELECT app._team_chat_users()),
              t.version::text
@@ -490,7 +504,7 @@ CREATE FUNCTION app._team_chat_group(p_chat uuid, p_admin boolean) RETURNS publi
     IF t.kind <> 'group' THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    IF p_admin AND t.admin_user_id IS DISTINCT FROM app.current_user_id() THEN
+    IF p_admin AND app._team_chat_admin(p_chat) IS DISTINCT FROM app.current_user_id() THEN
       RAISE EXCEPTION 'forbidden_role';
     END IF;
     RETURN t;
