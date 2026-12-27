@@ -352,6 +352,9 @@ export const MATRIX: readonly Probe[] = [
   },
   // Wholesale G4 (0166): the rep's customer list.
   { code: 'sales.own', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.rep_customers()') },
+  // Messages (1628): the guard every function starts with (the switch comes after it: db/test/team-chat.test.ts).
+  { code: 'team_chat.use', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('team_chat.use')`) },
+  { code: 'team_chat.monitor', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('team_chat.monitor')`) },
   // AI connectors (0098): the consent functions need a live OAuth request and a personal device too
   // (db/test/ai-connectors-rights, api/test/mcp-oauth), so the probe is the guard they start with.
   { code: 'connectors.link', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('connectors.link')`) },

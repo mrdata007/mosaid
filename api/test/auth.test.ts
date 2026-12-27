@@ -159,7 +159,7 @@ describe('login', () => {
     // 0972: A is on Marches, so payroll is on from the plan and the RH template's four payroll rights (0950: view,
     // prepare, declare, pay; never check or post) are listed too (were hidden by the default-off switch).
     expect(r.body.data).toEqual(['chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'inbox.submit',
-      'payroll.declare', 'payroll.pay', 'payroll.prepare', 'payroll.view', 'wages.edit', 'wages.view']);
+      'payroll.declare', 'payroll.pay', 'payroll.prepare', 'payroll.view', 'wages.edit', 'wages.view']); // team_chat.use is held but not listed: Messages is off (1628)
   });
 
   it("someone's right PIN on another person's phone -> 401", async () => {

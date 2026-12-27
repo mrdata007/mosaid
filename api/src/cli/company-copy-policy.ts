@@ -38,6 +38,12 @@ export const skippedTables = {
     'chantier_members',
     'project_collaborators', // The roster references source company memberships, never clone test seats into it.
     'record_followers',
+    // 1628 Messages: private words between people of the source company (their files are left out too)
+    'team_chats',
+    'team_chat_members',
+    'team_chat_messages',
+    'team_chat_files',
+    'team_chat_monitor_log',
     'mail_member_prefs',
     'crm_teams', // Members and leaders refer to the original company's user IDs.
     'app.weekly_money_subscriptions', // Verified personal opt-ins never follow a company copy.

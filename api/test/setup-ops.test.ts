@@ -118,6 +118,8 @@ beforeAll(async () => {
   await asOwner('SELECT app.set_payroll_enabled(true)::text AS id');
   // W5-2 (1190): cash forecast ops answer by their guard only while the company switch is on.
   await asOwner('SELECT app.set_cash_forecast(true)::text AS id');
+  // 1628: and Messages.
+  await asOwner('SELECT app.set_company_team_chat(true)::text AS id');
   pool = poolFor(t, 4);
   // Error lines only: a 500 then names its SQLSTATE (errCode) in the read-only test's message.
   app = buildServer({
@@ -1166,6 +1168,26 @@ const BODIES: Record<string, () => Promise<object>> = {
   'marches_reco.overview': async () => ({}),
   'marches_reco.market': async () => ({}),
   'marches_reco.contracts': async () => ({}),
+  // Messages (1628): an unknown chat, the right is what matters; open and group_create make real ones
+  'company.team_chat': async () => ({}),
+  'company.set_team_chat': async () => ({ on: true }),
+  'team_chat.state': async () => ({}),
+  'team_chat.people': async () => ({}),
+  'team_chat.list': async () => ({}),
+  'team_chat.get': async () => ({ chatId: randomUUID() }),
+  'team_chat.thread': async () => ({ chatId: randomUUID() }),
+  // a new colleague each time: opening a chat that exists writes nothing, and works for a read-only company too
+  'team_chat.open': async () => ({ userId: await member(A.roleIds.finance) }),
+  'team_chat.group_create': async () => ({ title: `Groupe ${uniq()}`, userIds: [A.userIds.finance], clientEventId: randomUUID() }),
+  'team_chat.group_rename': async () => ({ chatId: randomUUID(), title: 'Probe' }),
+  'team_chat.group_add': async () => ({ chatId: randomUUID(), userIds: [A.userIds.finance] }),
+  'team_chat.group_remove': async () => ({ chatId: randomUUID(), userId: A.userIds.finance }),
+  'team_chat.send': async () => ({ chatId: randomUUID(), clientEventId: randomUUID(), body: 'Probe' }),
+  'team_chat.delete': async () => ({ messageId: randomUUID() }),
+  'team_chat.read': async () => ({ chatId: randomUUID(), seq: '1' }),
+  'team_chat.monitor_list': async () => ({}),
+  'team_chat.monitor_thread': async () => ({ chatId: randomUUID() }),
+  'team_chat.monitor_log': async () => ({}),
   // Marchés > Dossiers (1627): unknown folders, the right is what matters; save makes a real one
   'marche_folders.list': async () => ({ search: 'a' }),
   'marche_folders.clients': async () => ({}),

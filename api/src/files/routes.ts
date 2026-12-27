@@ -24,6 +24,7 @@
 // disk; registered by app.register_inbox_file. Download: the row as the caller (files_select: the
 // uploader, who sees the item, purchases.view for the bill / receipt it became), then the wrapped key
 // from app.inbox_open_file, decrypted like a Drive file, never cached.
+// kind chat (1628): a photo or a PDF of Messages, the same way as inbox, with the app.team_chat_* functions.
 // Raw bytes rather than multipart: no extra parser or dependency; the phone sends the file as the
 // body (the plan named @fastify/multipart — deviation reported, see the commit).
 import { createHash, randomUUID } from 'node:crypto';
@@ -34,6 +35,7 @@ import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
 import { inTransaction, runBatch, runOp, type SessionResolver } from '../executor.js';
 import { bearerToken, sessionToken, type WebCookies } from '../http.js';
+import type { RegistryEntry } from '../op-registry.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
 import { DriveSniffer } from './drive-sniff.js';
@@ -114,6 +116,9 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const inboxKeyEntry = INTERNAL_REGISTRY.get('files.inbox_key');
   const registerInboxEntry = INTERNAL_REGISTRY.get('files.register_inbox');
   const openInboxEntry = INTERNAL_REGISTRY.get('files.open_inbox');
+  const chatKeyEntry = INTERNAL_REGISTRY.get('files.team_chat_key');
+  const registerChatEntry = INTERNAL_REGISTRY.get('files.register_team_chat');
+  const openChatEntry = INTERNAL_REGISTRY.get('files.open_team_chat');
   const faceKeyEntry = INTERNAL_REGISTRY.get('files.face_key');
   const registerFaceEntry = INTERNAL_REGISTRY.get('files.register_face');
   const openFaceEntry = INTERNAL_REGISTRY.get('files.open_face');
@@ -122,6 +127,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     !placeholderEntry ||
     !registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !checkPhotoEntry || !usageEntry ||
     !inboxKeyEntry || !registerInboxEntry || !openInboxEntry ||
+    !chatKeyEntry || !registerChatEntry || !openChatEntry ||
     !faceKeyEntry || !registerFaceEntry || !openFaceEntry
   ) {
     throw new Error('files ops missing');
@@ -253,8 +259,8 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     }
   }
 
-  /** An inbox page: type from the bytes, then encrypted with the company's key before the disk. */
-  async function inboxUpload(req: FastifyRequest, token: string, id: string): Promise<{ id: string; mime: string; bytes: number }> {
+  /** An inbox page or a file of a chat: type from the bytes, then encrypted with the company's key before the disk. */
+  async function encryptedUpload(req: FastifyRequest, token: string, id: string, keyEntry: RegistryEntry, registerWith: RegistryEntry): Promise<{ id: string; mime: string; bytes: number }> {
     const data = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
     const mime = sniffMime(data);
@@ -264,7 +270,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (!session) throw new ApiError(401, 'no_session');
     const candidateId = randomUUID();
     const candidate = wrapKey(m, session.companyId, candidateId, newDataKey());
-    const key = (await runOp(exec, inboxKeyEntry!, token, { candidateId, candidateWrapped: candidate })) as {
+    const key = (await runOp(exec, keyEntry, token, { candidateId, candidateWrapped: candidate })) as {
       keyId: string;
       wrappedKey: string;
       companyId: string;
@@ -278,7 +284,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     const staged = await deps.files.stageStream(encryptStream(once(), dk, id));
     try {
       await publishThenRegister(deps.files, staged, session.companyId, id, async () =>
-        (await runOp(exec, registerInboxEntry!, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
+        (await runOp(exec, registerWith, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
           id: string;
           companyId: string;
         });
@@ -338,7 +344,8 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     const q = FileUploadQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
     if (q.data.kind === 'drive') return driveUpload(req, token, q.data.id);
-    if (q.data.kind === 'inbox') return inboxUpload(req, token, q.data.id);
+    if (q.data.kind === 'inbox') return encryptedUpload(req, token, q.data.id, inboxKeyEntry, registerInboxEntry);
+    if (q.data.kind === 'chat') return encryptedUpload(req, token, q.data.id, chatKeyEntry, registerChatEntry);
     if (q.data.kind === 'face') return faceUpload(req, token, q.data.id);
     const data = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
@@ -482,6 +489,10 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (row.kind === 'inbox') {
       const opened = (await runOp(exec, openInboxEntry!, token, { id: p.data.id })) as { keyId: string; wrappedKey: string };
       return sendDecrypted(req, reply, row, p.data.id, { ...opened, name: `piece-${p.data.id.slice(0, 8)}` });
+    }
+    if (row.kind === 'chat') {
+      const opened = (await runOp(exec, openChatEntry!, token, { id: p.data.id })) as { keyId: string; wrappedKey: string; name: string };
+      return sendDecrypted(req, reply, row, p.data.id, opened);
     }
     if (row.kind === 'face' && row.enc !== 'none') {
       const opened = (await runOp(exec, openFaceEntry!, token, { id: p.data.id })) as { keyId: string; wrappedKey: string };

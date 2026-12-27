@@ -867,6 +867,15 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'capture.accuracy',
   // 1370: the owner's industry (read by later consumers)
   'company.industry_get',
+  // 1628: Messages (monitor_thread writes its log line, so it is not here)
+  'company.team_chat',
+  'team_chat.get',
+  'team_chat.list',
+  'team_chat.monitor_list',
+  'team_chat.monitor_log',
+  'team_chat.people',
+  'team_chat.state',
+  'team_chat.thread',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 
