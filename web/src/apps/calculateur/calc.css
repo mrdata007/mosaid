@@ -300,7 +300,19 @@
 .o-calc-diff tr[data-status='added'] th,
 .o-calc-diff tr[data-status='removed'] th { font-style: italic; }
 .o-calc-diff tr[data-status='same'] { color: var(--o-color-muted); }
-.o-calc-diffview { display: flex; flex-direction: column; gap: 8px; }
+.o-calc-diffview { display: flex; flex-direction: column; gap: 8px; container: calc-diff / inline-size; }
+.o-calc-diff td bdi { white-space: nowrap; }
+.o-calc-actions .o-btn { white-space: normal; max-inline-size: 100%; }
+/* beside the lines the panel is narrow: each row stacks, so a figure is never cut in two */
+@container calc-diff (width < 40rem) {
+  .o-calc-diff, .o-calc-diff tbody, .o-calc-diff tr, .o-calc-diff th[scope='row'] { display: block; inline-size: 100%; }
+  .o-calc-diff thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .o-calc-diff tr { padding-block: var(--mo-s-3); border-block-end: 1px solid var(--o-color-border); }
+  .o-calc-sections.o-calc-diff :is(th, td) { padding: 1px 0; border: 0; }
+  .o-calc-diff td { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--mo-s-3); }
+  .o-calc-diff td::before { content: attr(data-label); color: var(--o-color-muted); font-weight: var(--mo-weight-regular); }
+  .o-calc-diff td:has(> bdi:empty) { display: none; }
+}
 .o-calc-diffview[data-stale] { opacity: 0.6; }
 .o-calc-reason { display: flex; flex-direction: column; gap: 6px; margin-block-start: 8px; max-inline-size: 480px; }
 .o-calc-versions { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }

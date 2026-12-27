@@ -170,9 +170,9 @@ function DiffTotals({ d, labelA, labelB }: { d: CalcDiff; labelA: string; labelB
           {rows.map((r) => (
             <tr key={r.key}>
               <th scope="row">{t(`compare.${r.key}` as 'compare.cost')}</th>
-              <td><bdi dir="ltr">{r.a}</bdi></td>
-              <td><bdi dir="ltr">{r.b}</bdi></td>
-              <td data-tone={r.tone}><bdi dir="ltr">{r.delta}</bdi></td>
+              <td data-label={labelA}><bdi dir="ltr">{r.a}</bdi></td>
+              <td data-label={labelB}><bdi dir="ltr">{r.b}</bdi></td>
+              <td data-label={t('compare.delta')} data-tone={r.tone}><bdi dir="ltr">{r.delta}</bdi></td>
             </tr>
           ))}
         </tbody>
@@ -203,10 +203,10 @@ function DiffCategories({ d }: { d: CalcDiff }) {
             {d.categories.map((c) => (
               <tr key={c.category}>
                 <th scope="row">{label(c.category)}</th>
-                <td><bdi dir="ltr">{cat(money(c.a.costCentimes), ARROW, money(c.b.costCentimes))}</bdi></td>
-                <td data-tone={toneOf(c.delta.costCentimes, false)}><bdi dir="ltr">{signedMoney(c.delta.costCentimes)}</bdi></td>
-                <td data-tone={toneOf(c.delta.priceCentimes, true)}><bdi dir="ltr">{signedMoney(c.delta.priceCentimes)}</bdi></td>
-                <td data-tone={toneOf(c.delta.marginCentimes, true)}><bdi dir="ltr">{signedMoney(c.delta.marginCentimes)}</bdi></td>
+                <td data-label={t('compare.cost')}><bdi dir="ltr">{cat(money(c.a.costCentimes), ARROW, money(c.b.costCentimes))}</bdi></td>
+                <td data-label={cat(t('compare.delta'), SP, t('compare.cost'))} data-tone={toneOf(c.delta.costCentimes, false)}><bdi dir="ltr">{signedMoney(c.delta.costCentimes)}</bdi></td>
+                <td data-label={cat(t('compare.delta'), SP, t('compare.price'))} data-tone={toneOf(c.delta.priceCentimes, true)}><bdi dir="ltr">{signedMoney(c.delta.priceCentimes)}</bdi></td>
+                <td data-label={cat(t('compare.delta'), SP, t('compare.margin'))} data-tone={toneOf(c.delta.marginCentimes, true)}><bdi dir="ltr">{signedMoney(c.delta.marginCentimes)}</bdi></td>
               </tr>
             ))}
           </tbody>
@@ -241,10 +241,10 @@ function DiffSections({ d }: { d: CalcDiff }) {
                   {s.title}
                   {s.titleBefore && <span className="o-calc-help">{SP}{t('compare.renamed', { title: s.titleBefore })}</span>}
                 </th>
-                <td>{t(`compare.status.${s.status}` as 'compare.status.same')}</td>
-                <td><bdi dir="ltr">{cat(s.a ? money(s.a.costCentimes) : '—', ARROW, s.b ? money(s.b.costCentimes) : '—')}</bdi></td>
-                <td><bdi dir="ltr">{cat(s.a ? money(s.a.priceCentimes) : '—', ARROW, s.b ? money(s.b.priceCentimes) : '—')}</bdi></td>
-                <td data-tone={toneOf(s.delta.marginCentimes, true)}><bdi dir="ltr">{signedMoney(s.delta.marginCentimes)}</bdi></td>
+                <td data-label={t('compare.statusCol')}>{t(`compare.status.${s.status}` as 'compare.status.same')}</td>
+                <td data-label={t('compare.cost')}><bdi dir="ltr">{cat(s.a ? money(s.a.costCentimes) : '—', ARROW, s.b ? money(s.b.costCentimes) : '—')}</bdi></td>
+                <td data-label={t('compare.price')}><bdi dir="ltr">{cat(s.a ? money(s.a.priceCentimes) : '—', ARROW, s.b ? money(s.b.priceCentimes) : '—')}</bdi></td>
+                <td data-label={cat(t('compare.delta'), SP, t('compare.margin'))} data-tone={toneOf(s.delta.marginCentimes, true)}><bdi dir="ltr">{signedMoney(s.delta.marginCentimes)}</bdi></td>
               </tr>
             ))}
           </tbody>
@@ -280,10 +280,10 @@ function DiffLines({ d }: { d: CalcDiff }) {
                   {l.label}
                   <span className="o-calc-help">{SP}{label(l.category)}{l.perUnit ? cat(' · ', t('compare.perUnit')) : ''}</span>
                 </th>
-                <td>{t(`compare.status.${l.status}` as 'compare.status.same')}</td>
-                <td><bdi dir="ltr">{l.a?.percentBp != null || l.b?.percentBp != null ? cat(pctOf(l.a?.percentBp ?? null), ARROW, pctOf(l.b?.percentBp ?? null)) : cat(qty(l.a), ARROW, qty(l.b))}</bdi></td>
-                <td><bdi dir="ltr">{cat(money(l.a?.unitCostCentimes ?? null), ARROW, money(l.b?.unitCostCentimes ?? null))}</bdi></td>
-                <td data-tone={toneOf(l.deltaCostCentimes, false)}><bdi dir="ltr">{signedMoney(l.deltaCostCentimes)}</bdi></td>
+                <td data-label={t('compare.statusCol')}>{t(`compare.status.${l.status}` as 'compare.status.same')}</td>
+                <td data-label={t('compare.qty')}><bdi dir="ltr">{l.a?.percentBp != null || l.b?.percentBp != null ? cat(pctOf(l.a?.percentBp ?? null), ARROW, pctOf(l.b?.percentBp ?? null)) : cat(qty(l.a), ARROW, qty(l.b))}</bdi></td>
+                <td data-label={t('compare.unitCost')}><bdi dir="ltr">{cat(money(l.a?.unitCostCentimes ?? null), ARROW, money(l.b?.unitCostCentimes ?? null))}</bdi></td>
+                <td data-label={cat(t('compare.delta'), SP, t('compare.cost'))} data-tone={toneOf(l.deltaCostCentimes, false)}><bdi dir="ltr">{signedMoney(l.deltaCostCentimes)}</bdi></td>
               </tr>
             ))}
           </tbody>
