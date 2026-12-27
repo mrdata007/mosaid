@@ -135,7 +135,7 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
               </>
             )}
             {step.shortCode === null && step.shortAsked && <p className="o-field__error" role="alert">{t('enrol.shortCodeOff')}</p>}
-            <p className="o-settings__desc">{t('enrol.once', { minutes: ENROL_MINUTES })}</p>
+            <p className="o-settings__desc">{t('enrol.once', { count: ENROL_MINUTES })}</p>
             <p className="o-settings__desc">{t('enrol.neverSent')}</p>
           </div>
         </div>

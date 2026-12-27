@@ -25,7 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { activeFilters } from '../search/model';
-import { formatNumber2 } from '../../i18n/format';
+import { formatMoney, formatNumber2 } from '../../i18n/format';
 import { useAction } from '../../shell/ActionPage';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { useLabel, type ViewProps } from '../../shell/context';
@@ -36,6 +36,7 @@ import type { AggregateViewDef, MeasureId } from '../analysis/types';
 import { Dropdown } from '../Dropdown';
 import { BarChartIcon, CheckIcon, LineChartIcon, PieChartIcon, SortAscIcon, SortDescIcon, StackIcon } from '../icons';
 import { MeasuresMenu } from '../pivot/PivotView';
+import { PageTitle } from '../../apps/page-title';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
@@ -56,9 +57,10 @@ interface Cell {
   toInvoiceHtCentimes?: number;
 }
 
-/** Axis ticks as the reference: "14,00M", "500,00k", "0,00" (DH, from centimes). */
+/** Axis ticks and tooltips: the money as everywhere, "12 000,00 DH". The replica keeps the reference's "14,00M" / "500,00k". */
 export function tickLabel(measure: MeasureId, v: number): string {
   if (measure === 'count') return String(v);
+  if (!showStubs()) return formatMoney(Math.round(v));
   const dh = v / 100;
   const abs = Math.abs(dh);
   if (abs >= 1e6) return `${formatNumber2(dh / 1e6)}M`;
@@ -74,9 +76,10 @@ function cssVar(el: Element, name: string): string {
 export function GraphView({ action }: ViewProps) {
   const def = action.graph;
   const { t } = useTranslation('shell');
+  const label = useLabel();
   if (!def) return null;
   // a figure no op gives yet: the pilot build says "not built" (the replica build draws the chrome, no data)
-  if (def.stub && !showStubs()) return <Empty help={t('notBuilt')} />;
+  if (def.stub && !showStubs()) return <div className="o-content" data-screen-stub=""><PageTitle>{label(action.titleKey)}</PageTitle><Empty help={t('notBuilt')} /></div>;
   return <GraphScreen def={def} />;
 }
 
@@ -87,9 +90,12 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   const dimLabel = useDimensionLabel(def);
   const [mode, setMode] = useState<Mode>(def.graph?.mode ?? 'bar');
   const [stacked, setStacked] = useState(true);
-  const [order, setOrder] = useState<'asc' | 'desc' | null>(def.graph?.order ?? null);
+  // undefined = nothing chosen yet: the screen's own order
+  const [picked, setOrder] = useState<'asc' | 'desc' | null>();
   const [measure, setMeasure] = useState<MeasureId>(def.defaultMeasure);
   const dim = a.state.groupBy.map((g) => def.groupByDimension[g]).find((d) => d !== undefined) ?? def.defaultRows;
+  // names come largest first; dates keep the calendar's order (the replica build keeps the server's)
+  const order = picked !== undefined ? picked : (def.graph?.order ?? (showStubs() || /month|year|date/i.test(dim) ? null : 'desc'));
   const { unapplied, ...input } = aggregateQuery(def, a.state);
   const q = useOp(def.op, { rows: dim, cols: null, ...input } as OpInput<typeof def.op>, { keepPrevious: true, enabled: !def.stub });
   const answer = q.data as { cells: Cell[]; truncated: boolean } | undefined;
@@ -170,7 +176,7 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   );
   else if (single) body = (
     <div className="o-graph-summary" aria-live="polite">
-      <span>{measureLabel} {labels[0]}</span>
+      <span>{t('analysis.chart.singleMonth', { measure: measureLabel, month: labels[0] })}</span>
       <strong>{amount(values[0]!)}</strong>
     </div>
   );
@@ -209,7 +215,7 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
 
   return (
     <div className="o-view o-graph-view">
-      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={!showStubs()} />
       <div className="o-content o-analysis-content o-graph-content">
         <div className="o-analysis__toolbar">
           <MeasuresMenu def={def} measures={[measure]} multi={false} onChange={(m) => setMeasure(m[0] ?? def.defaultMeasure)} />

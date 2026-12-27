@@ -129,7 +129,7 @@ test('ventes: screens', async ({ browser }) => {
   });
 
   // ---- client form tabs ----
-  await m.row('Clients — onglets', 'Ventes & achats / Comptabilité / E-mails / Espace client', async () => {
+  await m.row('Clients — onglets', 'Ventes et achats / Comptabilité / E-mails / Espace client', async () => {
     const id = cid(3);
     await go(`/a/ventes/clients/${id}`);
     await tab('Comptabilité').click();
@@ -141,7 +141,7 @@ test('ventes: screens', async ({ browser }) => {
     await expect.poll(async () => JSON.stringify(await api.op<any>('customers.get', { customerId: id })), { timeout: 8000 }).toContain('facturation@client-test.ma').catch(() => undefined);
     await tab('Espace client').click();
     await expect(page!.locator('main')).toContainText(/espace client/i);
-    await tab('Ventes & achats').click();
+    await tab('Ventes et achats').click();
     await expect(page!.getByLabel(/Liste de prix/).first()).toBeVisible();
     await page!.getByLabel(/Liste de prix/).first().selectOption({ index: (await page!.getByLabel(/Liste de prix/).first().evaluate((e: any) => e.selectedIndex)) === 1 ? 2 : 1 });
     await page!.keyboard.press('Tab');
@@ -149,7 +149,7 @@ test('ventes: screens', async ({ browser }) => {
     await ready(page!);
     await page!.reload();
     await ready(page!);
-    await tab('Ventes & achats').click();
+    await tab('Ventes et achats').click();
     await expect(page!.getByLabel(/Liste de prix/).first()).not.toHaveValue('');
   });
   await m.row('Clients — onglets', 'Comptabilité › Limite de crédit (Enregistrer)', async () => {
@@ -269,7 +269,7 @@ test('ventes: screens', async ({ browser }) => {
     await page!.getByText('Ajouter une ligne').first().click();
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/Créer des règles de liste de prix/);
-    await dlg.getByRole('button', { name: /Enregistrer & fermer/ }).click();
+    await dlg.getByRole('button', { name: /Enregistrer et fermer/ }).click();
     await ready(page!);
     const pl = (await api.op<any[]>('price_lists.list', {})).find((l) => l.name === 'Test fonction');
     await go(`/a/ventes/listes-prix/${pl.id}`);
@@ -361,7 +361,7 @@ test('ventes: screens', async ({ browser }) => {
     await rp.goto('/a/ventes/mes-clients');
     await ready(rp);
     await rp.waitForTimeout(1500);
-    const cards = rp.getByText(/Solde ouvert/);
+    const cards = rp.getByText(/Montant dû/);
     await expect.poll(async () => cards.count(), { timeout: 10000 }).toBeGreaterThan(3);
     await rp.getByPlaceholder(/Rechercher un client/).fill('a');
     await cards.first().click();

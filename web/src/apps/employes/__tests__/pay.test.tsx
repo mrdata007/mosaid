@@ -114,7 +114,7 @@ describe('pay tab', { timeout: 60_000 }, () => {
     expect(await within(panel).findByText('Salaire de base par mois')).toBeInTheDocument();
     expect(within(panel).getByText(/6\s?500,00/)).toBeInTheDocument();
     expect(within(panel).getByText('•••• 4321')).toBeInTheDocument();
-    expect(within(panel).getByText('Marié(e)')).toBeInTheDocument();
+    expect(within(panel).getByText('Marié ou mariée')).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'Changer le RIB' })).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'Modifier les conditions' })).toBeNull();
   });
@@ -191,7 +191,7 @@ describe('pay tab', { timeout: 60_000 }, () => {
     await setLanguage('ar');
     try {
       const { user } = renderAt(PAY_EDIT);
-      await openTab(user, 'الأجرة');
+      await openTab(user, 'أداء الأجور');
       expect(await screen.findByText('شروط الأجر')).toBeInTheDocument();
       expect(screen.getByText('الوضعية وطريقة الأداء')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'تغيير RIB' })).toBeInTheDocument();
@@ -385,7 +385,7 @@ describe('pay tab W4-2: seniority reference date, gérant profile', { timeout: 6
     await setLanguage('ar');
     try {
       const { user } = renderAt(PAY_VIEW, [], GERANT);
-      await openTab(user, 'الأجرة');
+      await openTab(user, 'أداء الأجور');
       expect(await screen.findByText('تاريخ مرجع الأقدمية')).toBeInTheDocument();
       expect(screen.getByText('مسير (سري)')).toBeInTheDocument();
       expect(screen.getByText('خاضع للضمان الاجتماعي')).toBeInTheDocument();

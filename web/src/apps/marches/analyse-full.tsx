@@ -13,12 +13,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import { CURRENCY_LABEL, formatMoney, formatNumber0 } from '../../i18n/format';
+import { CURRENCY_LABEL, formatMoney, formatNumber0, isolated } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { monthLabel } from '../../views/analysis/labels';
 import { dateText } from '../../views/form/parse';
 import { InfoLabel } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import '../../views/status-tabs.css';
 import { cutName, gapText, type AnalysePeriod } from './analyse-logic';
 import { mk, mt } from './ui';
 
@@ -35,7 +36,7 @@ export const money = (centimes: number) => ltr(formatMoney(centimes));
 export const dirhams = (centimes: number) => ltr(`${num(Math.round(centimes / 100))} ${CURRENCY_LABEL}`);
 const NONE = '—';
 const rateText = (n: number | null) => (n === null ? mt('analyse.rate.few') : mt('analyse.rate.pct', { pct: n }));
-const daysText = (n: number | null) => (n === null ? NONE : ft('days', { n: num(n) }));
+const daysText = (n: number | null) => (n === null ? NONE : ft('days', { count: n, n: num(n) }));
 const natureName = (k: string) => (k === 'inconnue' ? ft('unknown') : mt(`nature.${k}`));
 
 // ---- pieces -------------------------------------------------------------------------------------------------
@@ -155,9 +156,9 @@ function MonthChart<K extends string>({ title, info, measures, months }: { title
   const text = (v: number) => (m.money ? money(v) : num(v));
   return (
     <Card title={title} info={info} wide>
-      <div className="o-mp-reco__filters" role="group" aria-label={ft('measure.label')}>
+      <div className="o-status-tabs o-mp-full__picks" role="group" aria-label={ft('measure.label')}>
         {measures.map((x) => (
-          <button key={x.key} type="button" className="o-mp-full__pick" aria-pressed={x.key === m.key} onClick={() => setM(x)}>
+          <button key={x.key} type="button" className="o-status-tabs__chip" aria-pressed={x.key === m.key} onClick={() => setM(x)}>
             {x.label ?? ft(`measure.${x.key}`)}
           </button>
         ))}
@@ -174,6 +175,8 @@ export interface Col<R> {
   key: string;
   head: string;
   num?: boolean;
+  /** The record's name or number, and the one amount that leads. */
+  strong?: boolean;
   cell: (r: R) => ReactNode;
 }
 /** Lines shown before "Voir les autres". */
@@ -200,7 +203,7 @@ export function Table<R>({ title, cols, rows, id, first = FIRST_ROWS }: { title:
           {shown.map((r) => (
             <tr key={id(r)} className="o-list__row" role="row">
               {cols.map((c, i) => (
-                <td key={c.key} className={`o-list__cell${c.num ? ' o-mp-num' : ''}`} role="cell" data-label={i === 0 ? undefined : c.head}>
+                <td key={c.key} className={`o-list__cell${c.num ? ' o-mp-num' : ''}`} data-strong={c.strong || undefined} role="cell" data-label={i === 0 ? undefined : c.head}>
                   {c.cell(r)}
                 </td>
               ))}
@@ -230,13 +233,13 @@ const Span = ({ from, to }: { from: string; to: string }) => <p className="o-mp-
 
 type Activity = Overview['natures'][number];
 const activityCols = <R extends Activity>(first: Col<R>, extra: Col<R>[] = []): Col<R>[] => [
-  first,
+  { ...first, strong: true },
   { key: 'followed', head: ft('measure.followed'), num: true, cell: (r) => num(r.followed) },
   { key: 'submitted', head: ft('measure.submitted'), num: true, cell: (r) => num(r.submitted) },
   { key: 'won', head: ft('measure.won'), num: true, cell: (r) => num(r.won) },
   { key: 'lost', head: ft('measure.lost'), num: true, cell: (r) => num(r.lost) },
-  { key: 'rate', head: ft('rate'), num: true, cell: (r) => rateText(r.ratePct) },
-  { key: 'wonCentimes', head: ft('measure.wonCentimes'), num: true, cell: (r) => money(r.wonCentimes) },
+  { key: 'rate', head: ft('rate'), num: true, cell: (r) => isolated(rateText(r.ratePct)) },
+  { key: 'wonCentimes', head: ft('measure.wonCentimes'), num: true, strong: true, cell: (r) => money(r.wonCentimes) },
   ...extra,
 ];
 
@@ -253,7 +256,7 @@ export function OverviewTab({ period }: { period: AnalysePeriod }) {
     <div className="o-mp-full">
       <Span from={v.from} to={v.to} />
       <Tiles label={ft('results')}>
-        <Tile label={ft('rate')} value={rateText(c.ratePct)} note={ft('wonOf', { won: num(c.won), total: num(c.won + c.lost) })} before={compare(c.ratePct, p.ratePct, rateText)} />
+        <Tile label={ft('rate')} value={isolated(rateText(c.ratePct))} note={ft('wonOf', { won: num(c.won), total: num(c.won + c.lost) })} before={compare(c.ratePct, p.ratePct, (v) => isolated(rateText(v)))} />
         <Tile label={ft('measure.wonCentimes')} value={dirhams(c.wonCentimes)} before={compare(c.wonCentimes, p.wonCentimes, dirhams)} />
         <Tile label={ft('lostMoney')} value={dirhams(c.lostCentimes)} before={compare(c.lostCentimes, p.lostCentimes, dirhams)} />
         <Tile label={ft('measure.submitted')} value={num(c.submitted)} before={compare(c.submitted, p.submitted, num)} />
@@ -331,13 +334,14 @@ function ResultsTable({ rows }: { rows: Overview['results'] }) {
       cols={[
         {
           key: 'object',
+          strong: true,
           head: mt('analyse.history.col.object'),
           cell: (r) => (r.source === 'tender' ? <Link to={`/a/marches/appels-offres/${r.id}`}>{r.object}</Link> : r.object),
         },
         { key: 'result', head: mt('analyse.history.col.result'), cell: (r) => <span className="o-mp-chip" data-tone={r.result === 'gagne' ? 'green' : 'grey'}>{mt(`analyse.history.result.${r.result}`)}</span> },
         { key: 'date', head: mt('analyse.history.col.date'), cell: (r) => <bdi dir="ltr">{dateText(r.decidedOn)}</bdi> },
         { key: 'buyer', head: mt('analyse.history.col.buyer'), cell: (r) => r.buyerName },
-        { key: 'ours', head: mt('analyse.history.col.ours'), num: true, cell: (r) => price(r.ourCentimes, r.basis) },
+        { key: 'ours', head: mt('analyse.history.col.ours'), num: true, strong: true, cell: (r) => price(r.ourCentimes, r.basis) },
         { key: 'winner', head: ft('last.winnerPrice'), num: true, cell: (r) => price(r.winnerCentimes, r.basis) },
         { key: 'gap', head: mt('analyse.price.col.gap'), num: true, cell: (r) => (r.gapPct === null ? NONE : gapText(r.gapPct)) },
         { key: 'rank', head: ft('last.rank'), num: true, cell: (r) => (r.ourRank === null ? NONE : num(r.ourRank)) },
@@ -375,11 +379,11 @@ export function BuyersTab({ period }: { period: AnalysePeriod }) {
           rows={v.rivals}
           id={(r) => r.name}
           cols={[
-            { key: 'name', head: ft('rivals.name'), cell: (r) => r.name },
+            { key: 'name', strong: true, head: ft('rivals.name'), cell: (r) => r.name },
             { key: 'count', head: ft('rivals.count'), num: true, cell: (r) => num(r.count) },
-            { key: 'total', head: ft('rivals.total'), num: true, cell: (r) => money(r.totalCentimes) },
+            { key: 'total', head: ft('rivals.total'), num: true, strong: true, cell: (r) => money(r.totalCentimes) },
             { key: 'gap', head: ft('rivals.gap'), num: true, cell: (r) => (r.medianGapPct === null ? NONE : gapText(r.medianGapPct)) },
-            { key: 'last', head: ft('lastOn'), num: true, cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> },
+            { key: 'last', head: ft('lastOn'), cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> },
           ]}
         />
       </Card>
@@ -389,7 +393,7 @@ export function BuyersTab({ period }: { period: AnalysePeriod }) {
           title={ft('buyers.title')}
           rows={v.buyers}
           id={(r) => r.key}
-          cols={activityCols<Overview['buyers'][number]>({ key: 'key', head: mt('analyse.history.col.buyer'), cell: (r) => r.key }, [{ key: 'last', head: ft('lastOn'), num: true, cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> }])}
+          cols={activityCols<Overview['buyers'][number]>({ key: 'key', head: mt('analyse.history.col.buyer'), cell: (r) => r.key }, [{ key: 'last', head: ft('lastOn'), cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> }])}
         />
       </Card>
       <Source text={ft('sourceOverview')} />
@@ -400,7 +404,11 @@ export function BuyersTab({ period }: { period: AnalysePeriod }) {
 // ---- Marché public ------------------------------------------------------------------------------------------
 
 type MarketCut = Market['natures'][number];
-const REGION_NAMES = new Map<string, string>(RECO_REGIONS.map((r) => [r.code, r.name]));
+// read at render: the names follow the screen's language, like the Zones picker's
+const regionName = (code: string) => {
+  const r = RECO_REGIONS.find((x) => x.code === code);
+  return r ? mt(`configRegion.${r.code}`, { defaultValue: r.name }) : ft('market.noRegion');
+};
 const cutBars = (cuts: readonly MarketCut[], name: (k: string) => string): Bar[] =>
   cuts.map((c) => ({ key: c.key, name: name(c.key), value: c.count, text: num(c.count), note: ft('market.cutNote', { open: num(c.open), followed: num(c.followed) }) }));
 
@@ -423,7 +431,7 @@ export function MarketTab({ period }: { period: AnalysePeriod }) {
       {v.withoutEstimate > 0 && <p className="o-mp-muted">{ft('market.withoutEstimate', { n: num(v.withoutEstimate) })}</p>}
       <MonthChart title={ft('market.perMonth')} months={v.months} measures={[{ key: 'count' }, { key: 'estimateCentimes', money: true }, { key: 'followed', label: ft('market.followed') }]} />
       <Card title={ft('market.regions')} info={ft('market.regionsInfo')}>
-        <Bars label={ft('market.regions')} bars={cutBars(v.regions, (k) => REGION_NAMES.get(k) ?? ft('market.noRegion'))} />
+        <Bars label={ft('market.regions')} bars={cutBars(v.regions, regionName)} />
       </Card>
       <Card title={ft('market.bands')}>
         <Bars label={ft('market.bands')} bars={cutBars(v.bands, (k) => (k === 'inconnue' ? mt('analyse.key.bandUnknown') : mt(`reco.band.${k}`)))} />
@@ -441,11 +449,11 @@ export function MarketTab({ period }: { period: AnalysePeriod }) {
           rows={v.buyers}
           id={(r) => r.key}
           cols={[
-            { key: 'key', head: mt('analyse.history.col.buyer'), cell: (r) => r.key },
+            { key: 'key', strong: true, head: mt('analyse.history.col.buyer'), cell: (r) => r.key },
             { key: 'count', head: ft('measure.count'), num: true, cell: (r) => num(r.count) },
             { key: 'open', head: ft('market.open'), num: true, cell: (r) => num(r.open) },
             { key: 'followed', head: ft('market.followed'), num: true, cell: (r) => num(r.followed) },
-            { key: 'est', head: ft('measure.estimateCentimes'), num: true, cell: (r) => money(r.estimateCentimes) },
+            { key: 'est', head: ft('measure.estimateCentimes'), num: true, strong: true, cell: (r) => money(r.estimateCentimes) },
           ]}
         />
       </Card>
@@ -472,12 +480,12 @@ export function ContractsTab() {
         <Tile label={ft('contracts.value')} value={dirhams(v.runningCentimes)} />
         <Tile label={ft('contracts.billed')} value={dirhams(v.runningBilledCentimes)} note={mt('analyse.rate.pct', { pct: billedPct({ currentCentimes: v.runningCentimes, billedCentimes: v.runningBilledCentimes }) })} />
         <Tile label={ft('contracts.amendments')} value={dirhams(v.amendmentsCentimes)} />
-        <Tile tone={v.lateCount > 0 ? 'red' : undefined} label={ft('contracts.late')} value={num(v.lateCount)} note={v.lateCount > 0 ? ft('worst', { n: num(v.worstLateDays) }) : null} />
+        <Tile tone={v.lateCount > 0 ? 'red' : undefined} label={ft('contracts.late')} value={num(v.lateCount)} note={v.lateCount > 0 ? ft('worst', { count: v.worstLateDays, n: num(v.worstLateDays) }) : null} />
       </Tiles>
       <Card title={ft('payments.title')} wide>
         <Tiles label={ft('payments.title')}>
           <Tile label={ft('payments.waiting')} value={dirhams(p.waitingCentimes)} note={ft('payments.count', { n: num(p.waitingCount) })} />
-          <Tile tone={p.lateCount > 0 ? 'red' : undefined} label={ft('payments.late')} value={dirhams(p.lateCentimes)} note={p.lateCount > 0 ? ft('worst', { n: num(p.worstLateDays) }) : null} />
+          <Tile tone={p.lateCount > 0 ? 'red' : undefined} label={ft('payments.late')} value={dirhams(p.lateCentimes)} note={p.lateCount > 0 ? ft('worst', { count: p.worstLateDays, n: num(p.worstLateDays) }) : null} />
           <Tile label={ft('payments.interest')} value={dirhams(p.interestCentimes)} />
           <Tile label={ft('payments.days')} value={daysText(p.medianDaysToPay)} />
         </Tiles>
@@ -495,14 +503,14 @@ export function ContractsTab() {
           rows={v.rows}
           id={(r) => r.id}
           cols={[
-            { key: 'number', head: ft('contracts.number'), cell: (r) => <Link to={`/a/marches/contrats/${r.id}`}>{r.number}</Link> },
+            { key: 'number', strong: true, head: ft('contracts.number'), cell: (r) => <Link to={`/a/marches/contrats/${r.id}`}>{r.number}</Link> },
             { key: 'object', head: mt('analyse.history.col.object'), cell: (r) => r.object },
             { key: 'customer', head: ft('contracts.customer'), cell: (r) => r.customerName },
             { key: 'status', head: ft('contracts.status'), cell: (r) => mt(`contractStatus.${r.status}`) },
             { key: 'initial', head: ft('contracts.initial'), num: true, cell: (r) => money(r.initialCentimes) },
-            { key: 'current', head: ft('contracts.current'), num: true, cell: (r) => money(r.currentCentimes) },
+            { key: 'current', head: ft('contracts.current'), num: true, strong: true, cell: (r) => money(r.currentCentimes) },
             { key: 'billed', head: ft('contracts.billed'), num: true, cell: (r) => money(r.billedCentimes) },
-            { key: 'end', head: ft('contracts.end'), num: true, cell: (r) => (r.plannedEnd ? <bdi dir="ltr">{dateText(r.plannedEnd)}</bdi> : NONE) },
+            { key: 'end', head: ft('contracts.end'), cell: (r) => (r.plannedEnd ? <bdi dir="ltr">{dateText(r.plannedEnd)}</bdi> : NONE) },
             { key: 'late', head: ft('contracts.lateDays'), num: true, cell: (r) => (r.daysLate > 0 ? <span className="o-mp-chip" data-tone="red">{daysText(r.daysLate)}</span> : NONE) },
           ]}
         />

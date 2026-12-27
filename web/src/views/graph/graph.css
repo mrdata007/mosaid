@@ -26,14 +26,23 @@
 .o-graph-summary { display: grid; justify-items: center; gap: var(--mo-s-4); padding-block: var(--mo-s-10); }
 .o-graph-summary strong { font-size: var(--mo-text-2xl); }
 .o-graph-bars { margin: var(--mo-s-5); }
+/* name, amount and bar read as one: the amount stays near its name */
+html[data-customer] .o-graph-bars:not([data-vertical]) ul { max-inline-size: 60rem; }
+html[data-customer] .o-graph-bars strong { font-weight: var(--mo-weight-bold); }
 .o-graph-bars ul { display: grid; padding: 0; gap: var(--mo-s-4); }
-.o-graph-bars li { display: grid; gap: var(--mo-s-2); grid-template-columns: minmax(0,1fr) auto; align-items: center; }
-.o-graph-bars li > bdi { overflow-wrap: anywhere; }
+.o-graph-bars li { display: grid; gap: var(--mo-s-2) var(--mo-s-5); grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+/* a Latin name stays on the side its bar starts from, also on an Arabic screen */
+.o-graph-bars li > bdi { justify-self: start; overflow-wrap: anywhere; }
 .o-graph-bars li > span { grid-area: 2 / 1 / auto / -1; background: var(--o-color-chart); inline-size: var(--bar); block-size: var(--mo-s-4); }
+/* a thin bar on its track, its far end rounded (the track is the whole row, the bar its share from the start) */
+html[data-customer] .o-graph-bars li > span { inline-size: auto; block-size: var(--mo-s-3); border-radius: var(--mo-r-xs); background: var(--design-inset); }
+html[data-customer] .o-graph-bars li > span::before { content: ""; display: block; inline-size: var(--bar); block-size: 100%; border-start-end-radius: var(--mo-r-xs); border-end-end-radius: var(--mo-r-xs); background: var(--o-color-chart); }
 @media (width >= 48em) {
   .o-graph-bars[data-vertical] ul { grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
   .o-graph-bars[data-vertical] li { grid-template-columns: 100%; grid-template-rows: 18rem auto; justify-items: center; align-items: end; }
-  .o-graph-bars[data-vertical] li > bdi { grid-row: 2; align-self: start; text-align: center; }
+  .o-graph-bars[data-vertical] li > bdi { grid-row: 2; align-self: start; justify-self: center; text-align: center; }
   .o-graph-bars[data-vertical] li > span { grid-area: 1 / 1; block-size: calc(var(--bar) * .8); inline-size: min(100%,9rem); }
+  html[data-customer] .o-graph-bars[data-vertical] li > span { inline-size: min(100%,9rem); block-size: calc(var(--bar) * .8); border-radius: 0; background: var(--o-color-chart); }
+  html[data-customer] .o-graph-bars[data-vertical] li > span::before { content: none; }
   .o-graph-bars[data-vertical] li > strong { grid-area: 1 / 1; align-self: stretch; display: flex; align-items: end; padding-block-end: calc(14.4rem * var(--share, 0) + var(--mo-s-2)); }
 }

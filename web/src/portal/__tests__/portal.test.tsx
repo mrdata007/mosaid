@@ -131,7 +131,7 @@ describe('W5-7 Standalone Customer Portal Web App', () => {
     });
 
     const { container } = render(<PortalApp initialPortalCode="abc12345" initialLinkToken={null} initialLang="fr" />);
-    await waitFor(() => expect(screen.getByText('Reste à payer')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Montant dû')).toBeTruthy());
     expect(container.textContent).toContain('1\u00a0200,00\u00a0DH');
 
     // Open invoices -> open invoice detail -> verify "Télécharger le PDF" and ZERO pay button
@@ -145,7 +145,7 @@ describe('W5-7 Standalone Customer Portal Web App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
     await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
     expect(document.documentElement.lang).toBe('ar');
-    expect(screen.getByRole('link', { name: 'تحميل ملف PDF' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'تنزيل ملف PDF' })).toBeTruthy();
   });
 
   it('shows Indisponible when company is blocked/unavailable', async () => {

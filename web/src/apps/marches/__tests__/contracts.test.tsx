@@ -501,7 +501,7 @@ describe('M-MP-50 payments', () => {
     expect(flat(m1.textContent)).toContain('30');
     expect(within(m1).getByText('Payé')).toBeInTheDocument();
     const m2 = within(table).getByRole('link', { name: 'M-002' }).closest('tr')!;
-    expect(within(m2).getByText('Taux du trimestre manquant')).toHaveAttribute('title', '2026-Q4');
+    expect(within(m2).getByText('Taux manquant')).toHaveAttribute('title', 'Taux du trimestre manquant : 2026-Q4');
     expect(within(m2).getByText('En retard')).toBeInTheDocument();
     // holdbacks apart: D1's retenue 9 600,00 DH
     const hb = screen.getByRole('table', { name: 'Retenues sur factures' });

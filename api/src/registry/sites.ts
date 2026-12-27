@@ -51,8 +51,10 @@ export const SITES_ENTRIES = [
               LEFT JOIN public.locations l ON l.company_id = c.company_id AND l.id = c.site_location_id
               LEFT JOIN public.employees e ON e.company_id = c.company_id AND e.id = c.site_chief_employee_id
              WHERE c.company_id = app.current_company_id()
-               AND (NOT ($1::text[] && ARRAY['active', 'archived'])
-                    OR ('active' = ANY ($1::text[]) AND NOT c.archived) OR ('archived' = ANY ($1::text[]) AND c.archived))
+               AND (NOT ($1::text[] && ARRAY['active', 'ongoing', 'draft', 'closed', 'archived'])
+                    OR ('active' = ANY ($1::text[]) AND NOT c.archived) OR ('archived' = ANY ($1::text[]) AND c.archived)
+                    OR (NOT c.archived AND (('ongoing' = ANY ($1::text[]) AND p.status = 'accepted')
+                        OR ('draft' = ANY ($1::text[]) AND p.status = 'draft') OR ('closed' = ANY ($1::text[]) AND p.status = 'closed'))))
                AND (NOT 'mine' = ANY ($1::text[]) OR EXISTS (
                      SELECT 1 FROM public.chantier_members m
                       WHERE m.company_id = c.company_id AND m.project_id = c.project_id AND m.user_id = app.current_user_id()))
@@ -124,8 +126,10 @@ export const SITES_ENTRIES = [
               JOIN public.projects p ON p.company_id = c.company_id AND p.id = c.project_id
               LEFT JOIN public.locations l ON l.company_id = c.company_id AND l.id = c.site_location_id
              WHERE c.company_id = app.current_company_id()
-               AND (NOT ($2::text[] && ARRAY['active', 'archived'])
-                    OR ('active' = ANY ($2::text[]) AND NOT c.archived) OR ('archived' = ANY ($2::text[]) AND c.archived))
+               AND (NOT ($2::text[] && ARRAY['active', 'ongoing', 'draft', 'closed', 'archived'])
+                    OR ('active' = ANY ($2::text[]) AND NOT c.archived) OR ('archived' = ANY ($2::text[]) AND c.archived)
+                    OR (NOT c.archived AND (('ongoing' = ANY ($2::text[]) AND p.status = 'accepted')
+                        OR ('draft' = ANY ($2::text[]) AND p.status = 'draft') OR ('closed' = ANY ($2::text[]) AND p.status = 'closed'))))
                AND (NOT 'mine' = ANY ($2::text[]) OR EXISTS (
                      SELECT 1 FROM public.chantier_members m
                       WHERE m.company_id = c.company_id AND m.project_id = c.project_id AND m.user_id = app.current_user_id()))

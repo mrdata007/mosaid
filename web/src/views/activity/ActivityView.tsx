@@ -67,7 +67,8 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
           icon={<ClockIcon />}
           title={t('activityView.emptyTitle')}
           help={t('activityView.emptyHelp')}
-          action={{ label: t('activityView.openList'), onClick: () => a.setState({ ...a.state, view: 'list' }) }}
+          // a way back, not the next step: quiet beside "Nouveau"
+          secondary={{ label: t('activityView.openList'), onClick: () => a.setState({ ...a.state, view: 'list' }) }}
         />
       );
     else table = (
@@ -140,7 +141,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
 
   return (
     <div className="o-view o-activity-view">
-      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={!showStubs()} />
       <div className="o-content o-activity-content">
         {table}
         {cutAt !== null && <p className="o-not-applied o-activity__note">{t('activityView.truncated', { count: cutAt })}</p>}

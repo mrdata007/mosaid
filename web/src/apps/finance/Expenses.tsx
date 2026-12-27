@@ -41,7 +41,7 @@ export function receiptUrl(photoPath: string): string | null {
   return file ? `${apiBase()}/v1/files/${file}` : null;
 }
 
-function Card({ e, onAction }: { e: Expense; onAction: ((a: Action) => void) | null }) {
+function Card({ e, onAction, alone }: { e: Expense; onAction: ((a: Action) => void) | null; alone: boolean }) {
   const { t } = useTranslation('accueil');
   const photo = receiptUrl(e.photoPath);
   const waiting = e.status === 'proposed' || e.status === 'needs_check';
@@ -63,7 +63,8 @@ function Card({ e, onAction }: { e: Expense; onAction: ((a: Action) => void) | n
       </div>
       {onAction && waiting && (
         <div className="o-expense__actions">
-          <button type="button" className="o-btn o-btn--primary" onClick={() => onAction('confirm')}>{t('expenses.confirm.action')}</button>
+          {/* one solid button at most: on several lines each « Confirmer » is outlined */}
+          <button type="button" className={alone ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} onClick={() => onAction('confirm')}>{t('expenses.confirm.action')}</button>
           <button type="button" className="o-btn o-btn--secondary" onClick={() => onAction('reject')}>{t('expenses.reject.action')}</button>
         </div>
       )}
@@ -129,7 +130,7 @@ function Cards({ rows, empty }: { rows: Expense[]; empty: string }) {
   return (
     <>
       {rows.length === 0 ? <Empty help={empty} /> : (
-        <ul>{rows.map((e) => <Card key={e.id} e={e} onAction={canDecide ? (action) => setOpen({ action, e }) : null} />)}</ul>
+        <ul>{rows.map((e) => <Card key={e.id} e={e} alone={rows.length === 1} onAction={canDecide ? (action) => setOpen({ action, e }) : null} />)}</ul>
       )}
       {open?.action === 'confirm' && <ExpenseConfirm e={open.e} onClose={close} />}
       {open && open.action !== 'confirm' && <Decide e={open.e} kind={open.action} onClose={close} />}
@@ -196,7 +197,6 @@ export function Expenses() {
   const id = useSearchParams()[0].get('id');
   return (
     <section className="o-expenses" aria-label={t('expenses.title')}>
-      <h2>{t('expenses.title')}</h2>
       {id ? <OneExpense key={id} id={id} /> : <ExpenseList />}
     </section>
   );
@@ -205,5 +205,5 @@ export function Expenses() {
 export async function expensesScreens(): Promise<AppScreens> {
   // The shell already has the Arabic menu labels when this lazy page first opens.
   if (currentLanguage() === 'ar') await Promise.all([loadArabicNamespace('accueil'), loadArabicNamespace('compta')]);
-  return { depenses: { page: financePage(Expenses) } };
+  return { depenses: { page: financePage(Expenses, 'expenses.title') } };
 }

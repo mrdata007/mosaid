@@ -3,9 +3,10 @@
 // of the first load, bundle budget W10b-8); nothing is drawn without tenders.view, on a failure or at 0.
 // This file is imported by app.ts (the registry): it must import nothing that imports the registry back (shell/context
 // builds its default from APPS at load; a cycle here left it undefined).
+import { withArabic } from '../../i18n/ar-wait';
 import { lazy, Suspense } from 'react';
 
-const Counter = lazy(() => import('./alerts-counter').then((m) => ({ default: m.AlertsCounter })));
+const Counter = lazy(() => withArabic(import('./alerts-counter')).then((m) => ({ default: m.AlertsCounter })));
 
 export function AlertsBadge() {
   return (

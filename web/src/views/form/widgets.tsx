@@ -11,6 +11,7 @@ import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
 import { ArrowRightIcon, CloseIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
 import { InfoHint } from '../info/InfoHint';
+import { showStubs } from '../replica';
 import { DateInput } from './DateInput';
 import { FilePicker } from './FilePicker';
 import { parseMoney } from './parse';
@@ -286,8 +287,9 @@ function Many2OneField<D, R>({
           {value?.label ?? ''}
         </Link>
       );
+    // nothing to open: it reads as a value, not as a link (the replica keeps the reference's link colour)
     return (
-      <span className={locked ? 'o-field__text o-field__text--link' : 'o-field__text'} id={id}>
+      <span className={locked && showStubs() ? 'o-field__text o-field__text--link' : 'o-field__text'} id={id}>
         {value?.label ?? ''}
       </span>
     );

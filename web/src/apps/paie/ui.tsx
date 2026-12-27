@@ -63,6 +63,12 @@ export function useMonthName() {
     );
 }
 
+/** The month on its own, as a heading or a row's name: « Novembre 2026 » (inside a sentence, useMonthName). */
+export function useMonthTitle() {
+  const name = useMonthName();
+  return (year: number, month: number) => name(year, month).replace(/^./, (c) => c.toLocaleUpperCase('fr'));
+}
+
 /** A day and time of the run's history in the screen's language. */
 export function useWhen() {
   const time = moroccoFormat('fr-MA', {
@@ -101,6 +107,14 @@ export function warningParams(w: Warning): Record<string, string | number> {
   return { detail: '' };
 }
 
+type PayrollCount = 'days' | 'halfDays' | 'workingDays' | 'removedDays' | 'removed' | 'worked' | 'clocked' | 'sheetLines' | 'absenceDays';
+
+/** A figure with its noun. The figure is written our way (2,5); the number only picks the plural form. */
+export function useCount() {
+  const { t } = useTranslation('paie');
+  return (key: PayrollCount, v: number) => t(`count.${key}`, { count: v, n: formatQty(v) });
+}
+
 /** A newer server may know additional rules. Never put internal parameter keys on a payslip screen. */
 export function useRateName() {
   const { t } = useTranslation('paie');
@@ -112,8 +126,20 @@ export function useWarningText() {
   const hours = useHours();
   const rubric = useRubricLabel();
   const rateName = useRateName();
+  const some = useCount();
   return (w: Warning, scope: 'run' | 'person' = 'person') => {
     const params = warningParams(w);
+    // figures with their noun: "1 jour pointé", "2 jours pointés"
+    const o = w.detail && typeof w.detail === 'object' && !Array.isArray(w.detail) ? (w.detail as Record<string, unknown>) : null;
+    if (w.code === 'attendance_absences' && typeof w.detail === 'number') params.detail = some('absenceDays', w.detail);
+    if (w.code === 'excluded_has_time' && o) {
+      params.days = some('clocked', Number(o.attendance_days ?? 0));
+      params.lines = some('sheetLines', Number(o.timesheet_lines ?? 0));
+    }
+    if (w.code === 'partial_month_and_absence' && o) {
+      params.prorated = some('days', Number(o.prorated ?? 0));
+      params.total = some('removed', Number(o.total ?? 0));
+    }
     if (w.code === 'overtime_not_typed' && typeof w.detail === 'number') params.detail = hours(w.detail);
     if (w.code === 'rubric_unusable' && typeof w.detail === 'string') params.detail = rubric(w.detail);
     if (w.code === 'rate_unverified') {
@@ -129,9 +155,8 @@ export function useWarningText() {
       if (w.blocking) return t('warn.ytd_later_month_posted_blocking', params);
     }
     // C9 (art. 219): the dated days of the previous month against the minimum (13 in 2026, payroll.public_holidays).
-    if (w.code === 'holiday_pay_eligibility' && w.detail && typeof w.detail === 'object') {
-      const o = w.detail as Record<string, unknown>;
-      params.days = String(o.previous_month_days ?? 0).replace('.', ',');
+    if (w.code === 'holiday_pay_eligibility' && o) {
+      params.days = some('worked', Number(o.previous_month_days ?? 0));
       params.min = String(o.minimum_days ?? '').replace('.', ',');
     }
     if (w.code === 'excluded_has_time' && scope === 'person') return t('warn.excluded_has_time_person', params);

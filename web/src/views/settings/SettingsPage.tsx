@@ -91,7 +91,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const [asking, setAsking] = useState<SettingBox | null>(null);
   const mayEdit = grants(granted, def.live.needs);
   const stubs = showStubs();
-  const bureau = !stubs && (def.key === 'ventes.parametres' || def.key === 'compta.parametres');
+  const bureau = !stubs;
 
   // a read-only, showReadOnly or text box shows the database to everyone who may open the page; a writable one needs live.needs
   const shown = (b: SettingBox) => (b.readOnly || b.showReadOnly || b.text || b.ownerOnly ? true : b.live || b.input ? mayEdit : stubs);

@@ -128,7 +128,6 @@ export function CashThirteenWeeks() {
   return (
     <section className="cash-weeks" aria-label={t('cashWeeks.title')}>
       <header>
-        <h2>{t('cashWeeks.title')}</h2>
         <button type="button" className="o-btn o-btn--secondary" onClick={() => void refetch()}>{t('cashWeeks.refresh')}</button>
       </header>
       {data.state === 'ready' ? <Projection data={data} /> : <p>{t('cashWeeks.disabled')}</p>}

@@ -26,6 +26,7 @@ import { parsePercentBp, percentInput } from './pricing';
 import type { PriceList } from './pricelists';
 import { validityText } from './pricelists';
 import './wholesale.css';
+import { unitLabel } from '../../../i18n/seed-label';
 
 const k = (s: string) => `ventes:wholesale.rules.${s}` as LabelKey;
 type Rule = PriceList['rules'][number];
@@ -121,7 +122,7 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
                     (r.itemName ?? label(k('everyItem')))
                   )}
                 </td>
-                <td>{r.unitCode ?? ''}</td>
+                <td>{unitLabel(r.unitCode ?? '')}</td>
                 <td data-num>{qtyInput(r.minQty)}</td>
                 <td>{validityText(r.validFrom, r.validTo)}</td>
                 <td data-num>{ruleText(r)}</td>
@@ -250,7 +251,7 @@ function RuleDialog({ listId, rule, onClose }: { listId: string; rule: Rule | nu
   const pack = useItemPackaging(d.item?.value ?? null);
   const problem = ruleProblem(d);
   const set = (patch: Partial<RuleDraft>) => setD((x) => ({ ...x, ...patch }));
-  const unitName = d.unitId && pack ? (pack.packagings.find((p) => p.unitId === d.unitId) ? packagingName(pack.packagings.find((p) => p.unitId === d.unitId)!) : '') : (pack?.baseUnitCode ?? '');
+  const unitName = d.unitId && pack ? (pack.packagings.find((p) => p.unitId === d.unitId) ? packagingName(pack.packagings.find((p) => p.unitId === d.unitId)!) : '') : unitLabel(pack?.baseUnitCode ?? '');
 
   async function save(then: 'close' | 'new') {
     setTried(true);
@@ -321,7 +322,7 @@ function RuleDialog({ listId, rule, onClose }: { listId: string; rule: Rule | nu
           {label(k('dialog.unit'))}
         </label>
         <select id="rule-unit" className="o-field__input" value={d.unitId} disabled={!d.item} onChange={(e) => set({ unitId: e.target.value })}>
-          <option value="">{pack?.baseUnitCode ?? ''}</option>
+          <option value="">{unitLabel(pack?.baseUnitCode ?? '')}</option>
           {(pack?.packagings ?? []).map((p) => (
             <option key={p.unitId} value={p.unitId}>
               {packagingName(p)}

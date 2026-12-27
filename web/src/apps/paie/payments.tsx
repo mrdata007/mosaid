@@ -147,14 +147,9 @@ function usePayrollDownload(session?: Pick<SessionValue, 'requestStepUp'>) {
   return { download, clear, busy, refusal };
 }
 
-function formatIsoDay(isoDate: string | undefined, language: string): string {
-  if (!isoDate || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(isoDate)) return isoDate ?? '';
-  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${isoDate}T00:00:00Z`));
+/** dd/mm/yyyy in both languages: ar-MA's own short date carries marks that turn it round. */
+function formatIsoDay(isoDate: string | undefined): string {
+  return isoDate ? formatDateValue(isoDate) : '';
 }
 
 // Bank / cash sources must have loaded for real before money moves: while they load or after
@@ -166,7 +161,7 @@ function SourcesStatus({ sources }: { sources: { isPending: boolean; isError: bo
 }
 
 export function TransferFileDialog({ runId, onClose }: { runId: string; onClose: () => void }) {
-  const { t, i18n } = useTranslation('paie');
+  const { t } = useTranslation('paie');
   const id = useId();
   const sources = useOp(payrollPaymentSources, {});
   const banks = sources.data?.bankAccounts ?? [];
@@ -310,7 +305,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
         {problem && <p className="o-pa-note" data-tone="danger" role="alert">{problem}</p>}
         {reissueConflict ? (
           <div className="o-pa-note" data-tone="warning" role="alert">
-            <p>{t('transfer.reissuePrompt', { date: formatIsoDay(reissueConflict.lastBatchDate, i18n.language) })}</p>
+            <p>{t('transfer.reissuePrompt', { date: formatIsoDay(reissueConflict.lastBatchDate) })}</p>
             {reissueConflict.lastBatchTotalCentimes !== undefined && (
               <p>{t('transfer.reissueAmount', { total: formatMoney(reissueConflict.lastBatchTotalCentimes) })}</p>
             )}

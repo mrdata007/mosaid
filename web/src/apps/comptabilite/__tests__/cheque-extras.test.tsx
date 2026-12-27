@@ -186,7 +186,7 @@ describe('W4-7b cheque extras web UI', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
     await within(dialog.getByLabelText('Chéquier')).findByRole('option', { name: /0000001/ });
 
     // Circulation warning is surfaced right inside the cheque preparation dialog
@@ -278,7 +278,7 @@ describe('W4-7b cheque extras web UI', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
     await user.click(await dialog.findByText('Imprimer ou suivre un papier enregistré'));
 
     const outcomeSelect = await dialog.findByLabelText('Sort du papier remis');
@@ -321,13 +321,13 @@ describe('W4-7b cheque extras web UI', () => {
     const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(10)}`, {
       withAccounting: true,
     });
-    const bounceBtn = await screen.findByRole('button', { name: 'Marquer comme rejeté' });
+    const bounceBtn = await screen.findByRole('button', { name: 'Marquer comme impayé' });
     await user.click(bounceBtn);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Paiement rejeté' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Paiement impayé' }));
 
     const select = await dialog.findByLabelText('Motif de rejet');
     await user.selectOptions(select, 'autre');
-    const confirm = dialog.getByRole('button', { name: 'Marquer comme rejeté' });
+    const confirm = dialog.getByRole('button', { name: 'Marquer comme impayé' });
     expect(confirm).toBeDisabled();
 
     fireEvent.change(dialog.getByLabelText('Précisez le motif'), { target: { value: 'Signature manquante au verso' } });
@@ -434,7 +434,7 @@ describe('W4-7b cheque extras web UI', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
     await user.click(await dialog.findByText('Imprimer ou suivre un papier enregistré'));
 
     const noticeInput = await dialog.findByLabelText('Date de réception de l’injonction bancaire');

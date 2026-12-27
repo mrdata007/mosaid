@@ -22,7 +22,7 @@ test.describe('C-01 Tableau de bord', () => {
     await page.getByRole('link', { name: 'Comptabilité', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/tableau-de-bord$/);
     const sales = page.getByRole('article', { name: 'Factures clients' });
-    await expect(sales.locator('[data-stat="unpaid"]')).toContainText('7 factures impayées');
+    await expect(sales.locator('[data-stat="unpaid"]')).toContainText('7 factures non payées');
     await expect(sales.locator('[data-stat="unpaid"]')).toContainText('45 175,50');
     await expect(page.getByRole('article', { name: 'Espèces' })).toContainText('12 500,75');
     await settle(page);
@@ -209,7 +209,7 @@ test.describe('Fournisseurs: factures sans pièce, fournisseurs (C-18, C-20, C-2
   test("the owner's own approval is flagged on the bill", async ({ page }) => {
     await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`);
-    await expect(page.getByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeVisible();
+    await expect(page.getByText('Auto-approuvée · sans pièce scannée (Samir Démo).')).toBeVisible();
   });
 
   test('Fournisseurs kanban and a supplier form', async ({ page }) => {

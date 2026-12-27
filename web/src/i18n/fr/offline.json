@@ -71,7 +71,7 @@
     "insufficient_stock": "Il n'y a plus assez de stock.",
     "closed": "Ce chantier ou cet inventaire est terminé.",
     "forbidden": "Vous n'avez plus le droit de faire cette saisie.",
-    "not_found": "L'article ou le lieu n'existe plus.",
+    "not_found": "Le produit ou le lieu n'existe plus.",
     "pin_required": "Votre code PIN est demandé.",
     "batch_required": "Choisissez le lot sur l'écran, puis supprimez cette saisie.",
     "other": "Mosaid a refusé cette saisie. Réessayez, ou refaites-la sur l'écran."
@@ -82,7 +82,7 @@
   },
   "copy": {
     "title": "Ce que ce téléphone garde",
-    "body": "Vos chantiers, les équipes, les articles et les quantités, pendant 7 jours. Jamais les prix ni les montants.",
+    "body": "Vos chantiers, les équipes, les produits et les quantités, pendant 7 jours. Jamais les prix ni les montants.",
     "shared": "Ce téléphone est partagé. Il garde le travail non envoyé, mais pas de copie des écrans.",
     "last": "Dernière mise à jour : {{when}}",
     "never": "Pas encore mis à jour.",

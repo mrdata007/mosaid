@@ -31,7 +31,7 @@ import { opKey, useApiClient, useOp } from '../api/query';
 import { pageKey, sendItem, UploadEvent } from '../apps/inbox/events';
 import { fileProblem, linkedPath, UPLOAD_ACCEPT } from '../apps/inbox/logic';
 import { useSession } from '../auth/session';
-import { currentLanguage } from '../i18n';
+import { currentLanguage, withArabic } from '../i18n';
 import { formatMoney } from '../i18n/format';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { contactHref } from '../plan/contact';
@@ -51,8 +51,8 @@ import { showsUsage, textBlock } from './text-reason';
 import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT } from './usage';
 import './panel.css';
 
-const CreditLimit = lazy(() => import('../plan/CreditLimit'));
-const AgentPanel = lazy(() => import('./AgentPanel'));
+const CreditLimit = lazy(() => withArabic(import('../plan/CreditLimit')));
+const AgentPanel = lazy(() => withArabic(import('./AgentPanel')));
 const SP = ' ';
 const COMMA = ', ';
 /** The composer grows from 1 to about 6 lines, then scrolls. */
@@ -514,7 +514,7 @@ export default function AssistantPanel({
       if (document.querySelector('.o-dialog')) return;
       const active = document.activeElement;
       const inside =
-        !active || active === document.body || Boolean(panelRef.current?.contains(active)) || Boolean(active.closest('.mo-asst-root'));
+        !active || active === document.body || Boolean(panelRef.current?.contains(active)) || Boolean(active.closest('.mo-asst-root, .mo-asst-docked'));
       if (!inside) return;
       e.preventDefault();
       onClose();

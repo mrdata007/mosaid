@@ -175,7 +175,7 @@ describe('Employés screens', () => {
     expect(screen.getByLabelText("Nom de l'employé")).toHaveValue('');
     expect(router.state.location.state).toEqual({ job: { trade: source.trade, kind: source.workerKind } });
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText('Obligatoire.')).toBeInTheDocument();
+    expect(await screen.findByText('Ce champ est obligatoire.')).toBeInTheDocument();
     expect(screen.queryByText('Choisissez la photo du visage.')).toBeNull();
     expect(calls(workersSave.name)).toHaveLength(0);
   });
@@ -267,7 +267,7 @@ describe('Employés screens', () => {
   it('new employee with a photo: name required, then the face upload and workers.save (unchanged)', async () => {
     const { user, calls, router } = renderAt('/a/employes/nouveau');
     await user.click(await screen.findByRole('button', { name: 'Enregistrer' }));
-    expect(screen.getByText('Obligatoire.')).toBeInTheDocument();
+    expect(screen.getByText('Ce champ est obligatoire.')).toBeInTheDocument();
     // the face is not an error any more: a gentle hint, never role=alert
     expect(screen.queryByText('Choisissez la photo du visage.')).toBeNull();
     expect(calls('workers.save')).toHaveLength(0);

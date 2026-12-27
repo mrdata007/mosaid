@@ -275,14 +275,14 @@ export function renderAlertSummary(a: AlertSummaryInput): { fr: string; ar: stri
       const sign = pct >= 0 ? `+${pct}` : `${pct}`;
       return {
         fr: `Prix d’achat inhabituel pour ${item} (${sup}) : ${sign} % par rapport à la médiane récente — à vérifier.`,
-        ar: `سعر شراء غير معتاد للمنتج ${item} (${sup}): ${LRI}${sign}%${PDI} مقارنة بالسعر المعتاد — يرجى المراجعة.`,
+        ar: `ثمن شراء غير معتاد للمنتج ${item} (${sup}): ${LRI}${sign}%${PDI} مقارنة بالثمن المعتاد — يرجى المراجعة.`,
       };
     }
     case 'A1_sale': {
       const pct = Number(m.pctDiff ?? 0);
       return {
         fr: `Prix de vente bas pour ${item} : ${pct} % par rapport à la médiane récente — à vérifier.`,
-        ar: `سعر بيع منخفض للمنتج ${item}: ${LRI}${pct}%${PDI} مقارنة بالسعر المعتاد — يرجى المراجعة.`,
+        ar: `ثمن بيع منخفض للمنتج ${item}: ${LRI}${pct}%${PDI} مقارنة بالثمن المعتاد — يرجى المراجعة.`,
       };
     }
     case 'A2_bill': {

@@ -52,6 +52,8 @@ export function analyseSearch(today: Date, defaults: { orders: boolean }): Searc
       { id: 'status', labelKey: 'ventes:analyse.groupBy.status' },
       { id: 'month', labelKey: 'ventes:analyse.groupBy.date' },
     ],
+    // a long tag ("Date de la commande : 365 derniers jours") takes its own row (controlpanel.css)
+    wrapFacets: true,
     searchFields: [
       { id: 'customer', labelKey: 'ventes:commandes.search.customer' },
       { id: 'number', labelKey: 'ventes:commandes.search.number' },

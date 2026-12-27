@@ -11,14 +11,14 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
-import { formatNumber0 } from '../../i18n/format';
+import { formatNumber0, isolated } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { Hint } from './Hint';
 import { targetUrl } from './logic';
 
 /** 6667 -> « 67 % »: the rate in whole percent. */
-export const percent = (bp: number) => `${formatNumber0(Math.round(bp / 100))} %`;
+export const percent = (bp: number) => isolated(`${formatNumber0(Math.round(bp / 100))} %`);
 
 export function CalcTiles() {
   const { t } = useTranslation('accueil');
@@ -64,7 +64,7 @@ export function CalcTiles() {
         {s.winRateBp !== null &&
           cell('calcWinRate', t('calcTiles.winRate'), percent(s.winRateBp), [
             lineOf('winWindow', t('calcTiles.winWindow', { months: s.windowMonths })),
-            lineOf('winCount', t('calcTiles.winCount', { won: s.wonCount, decided: s.decidedCount })),
+            lineOf('winCount', t('calcTiles.winCount', { won: t('calcTiles.won', { count: s.wonCount }), decided: t('calcTiles.decided', { count: s.decidedCount }) })),
             ...(s.winRateAmountBp !== null ? [lineOf('winAmount', t('calcTiles.winAmount', { rate: percent(s.winRateAmountBp) }), s.wonCentimes)] : []),
           ])}
       </ul>

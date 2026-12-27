@@ -6,6 +6,7 @@ import { formatNumber } from '../../i18n/format';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { normalizeNumberText } from '../../views/form/parse';
+import { taskStageLabel } from '../../i18n/seed-label';
 
 /** Minutes -> "hh:mm" as the reference shows hours (PR-30 "00:00"); null stays empty. */
 export function formatMinutes(minutes: number | null | undefined): string {
@@ -75,7 +76,7 @@ export const stateKey = (s: TaskStateId) => p(`taskState.${s}`);
 
 /** G12: a task's one status as words: its board column, with "Annulé" beside it for a cancelled task. */
 export function stageText(r: { stageName: string; state: TaskStateId }): string {
-  return r.state === 'cancelled' ? `${r.stageName} · ${i18n.t('taskState.cancelled', { ns: 'projet' })}` : r.stageName;
+  return r.state === 'cancelled' ? `${taskStageLabel(r.stageName)} · ${i18n.t('taskState.cancelled', { ns: 'projet' })}` : taskStageLabel(r.stageName);
 }
 
 /** A closed or cancelled project is read-only (the server answers project_closed). */

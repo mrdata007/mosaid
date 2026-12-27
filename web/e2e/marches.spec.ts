@@ -194,7 +194,7 @@ test.describe('win path', () => {
     await page.getByRole('button', { name: "Répondre à l'appel d'offres", exact: true }).click();
     await page.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
     const gate = page.getByRole('list', { name: 'Prêt à déposer ?' });
-    await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
+    await expect(gate.getByText('Décision de répondre prise')).toBeVisible();
     await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
     const g = mp.guarantees.find((x) => x.tenderId === id)!;
     mp.activateCaution(g.id);

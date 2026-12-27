@@ -110,7 +110,7 @@ function CreditCard({ e }: { e: Exposure }) {
         {e.creditLimitCentimes !== null && <Row text={label(k('limit'))} centimes={e.creditLimitCentimes} />}
       </div>
       <p>
-        {[e.oldestOverdueDays === null ? label(k('card.noneLate')) : i18n.t('credit.card.oldestLate', { ns: 'ventes', days: e.oldestOverdueDays }), i18n.t('credit.card.warnPct', { ns: 'ventes', pct: e.warnPct })].join(' · ')}
+        {[e.oldestOverdueDays === null ? label(k('card.noneLate')) : i18n.t('credit.card.oldestLate', { ns: 'ventes', count: e.oldestOverdueDays }), i18n.t('credit.card.warnPct', { ns: 'ventes', pct: e.warnPct })].join(' · ')}
       </p>
       {/* bounced cheques / LCN shown apart: their amount is already in the re-opened invoice */}
       {e.bouncedCount > 0 && (

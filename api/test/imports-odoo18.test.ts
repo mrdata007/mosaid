@@ -331,6 +331,12 @@ describe('opening invoices: the Odoo columns are enforced (money)', () => {
     expect(codes(supplierRow(FR_MOVE_HEAD, ['BILL/3', 'Sud Matériaux', '2026-10-01', null, -500, 'draft', 'not_paid', 'MAD', 'in_invoice']))).toEqual(['open_item_not_posted']);
   });
 
+  it('posted in Arabic: the word of an old file (مرحل) and the word the screens use (مقيّدة), with or without shadda', () => {
+    for (const state of ['مرحل', 'مقيّدة', 'مقيدة', 'مقيد']) {
+      expect(cents(customerRow(FR_MOVE_HEAD, ['FAC/4', 'Atlas Négoce', '2026-10-01', null, 500, state, 'not_paid', 'MAD', 'out_invoice'])), state).toBe(50000);
+    }
+  });
+
   it('credit notes are refused, never imported as a positive invoice', () => {
     // by type
     expect(codes(customerRow(FR_MOVE_HEAD, ['AV/1', 'Atlas Négoce', '2026-10-01', null, 500, 'posted', 'not_paid', 'MAD', 'out_refund']))).toEqual(['credit_note_refused']);

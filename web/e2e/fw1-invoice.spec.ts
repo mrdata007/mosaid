@@ -42,7 +42,7 @@ for (const { lang, q, actions } of LANGS) {
     test('Nouvelle facture: every problem at once, each under its line and field; VAT 20 % by default', async ({ page }) => {
       await mockApi(page, { permissions: PERMS });
       await page.goto(url('/a/ventes/factures', q));
-      await page.locator('.o-cp__start .o-btn--primary').first().click();
+      await page.locator(':is(.o-cp__start, .o-cp__actions) .o-btn--primary').first().click();
       const dialog = page.getByRole('dialog').first();
       const rows = dialog.locator('.o-new-invoice__line:not(.o-new-invoice__head)');
       await expect(rows.nth(0).locator('select').nth(1)).toHaveValue('2000');
@@ -68,7 +68,7 @@ for (const { lang, q, actions } of LANGS) {
     test('Nouvelle facture: Échap with a typed line asks first', async ({ page }) => {
       await mockApi(page, { permissions: PERMS });
       await page.goto(url('/a/ventes/factures', q));
-      await page.locator('.o-cp__start .o-btn--primary').first().click();
+      await page.locator(':is(.o-cp__start, .o-cp__actions) .o-btn--primary').first().click();
       const form = page.getByRole('dialog').first();
       await form.locator('input[maxlength="300"]').first().fill('Pose sur chantier');
       await page.keyboard.press('Escape');

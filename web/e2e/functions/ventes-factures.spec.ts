@@ -130,7 +130,7 @@ test('ventes: factures record', async ({ browser }) => {
     const nb = await boxes.count();
     await boxes.first().fill('1');
     for (let i = 1; i < nb; i++) await boxes.nth(i).fill('');
-    await dlg.getByRole('button', { name: /^Extourner$/ }).click();
+    await dlg.getByRole('button', { name: /^Créer l'avoir$/ }).click();
     await ready(page!);
     const i = await inv(c.invoiceIds[0]);
     const cn = (await api.op<any>('orders.get', { orderId: c.orderId })).invoices.find((x: any) => x.kind === 'credit_note');
@@ -152,11 +152,11 @@ test('ventes: factures record', async ({ browser }) => {
     expect((await inv(id)).status).toBe('posted');
   });
 
-  await m.row(S, 'Envoyer & Imprimer, Enregistrer un paiement (credit note)', async () => {
+  await m.row(S, 'Envoyer et imprimer, Enregistrer un paiement (credit note)', async () => {
     const id = (globalThis as any).__creditNote as string;
     expect(id).toBeTruthy();
     await go(id);
-    await btn('Envoyer & Imprimer').click();
+    await btn('Envoyer et imprimer').click();
     const dlg = page!.getByRole('dialog');
     const pdf = await clickForPdf(page!, () => dlg.getByRole('button', { name: 'Imprimer', exact: true }).click());
     expect(pdf.subarray(0, 4).toString()).toBe('%PDF');

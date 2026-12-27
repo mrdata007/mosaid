@@ -37,7 +37,7 @@ describe('formatMoney', () => {
   });
 
   it('uses no-break spaces, so an amount never wraps', () => {
-    expect(formatMoney(9072000)).toBe('90 720,00 DH');
+    expect(formatMoney(9072000)).toBe('90 720,00 DH');
   });
 
   it('refuses non-integer centimes', () => {

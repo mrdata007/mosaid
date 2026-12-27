@@ -25,6 +25,7 @@ import { todayIso } from '../money';
 import { ManualEntry } from './ManualEntry';
 import { day, reportUrl, reports, sourcePath, totals, trialTotals, type Range, type Report } from './model';
 import './ledger.css';
+import { journalLabel } from '../../../i18n/seed-label';
 
 const key = (s: string) => `compta:books.${s}` as LabelKey;
 const menu = (id: Report) => `compta:menu.${id}` as LabelKey;
@@ -150,7 +151,7 @@ function Journal({ range }: { range: Range }) {
           <button type="button" aria-pressed={!journal} onClick={() => choose('')}>{label(key('all'))}</button>
           {q.data.map(j => (
             <button type="button" key={j.id} data-journal-code={j.code} aria-pressed={journal === j.code} onClick={() => choose(j.code)}>
-              <bdi>{j.code}</bdi>{j.name}
+              <bdi>{j.code}</bdi>{journalLabel(j.name)}
             </button>
           ))}
         </div>
@@ -158,7 +159,7 @@ function Journal({ range }: { range: Range }) {
         <label className="o-field mo-books-choice">{label(key('journal'))}
           <select className="o-field__input" value={journal ?? ''} onChange={(e) => choose(e.target.value)}>
             <option value="">{label(key('all'))}</option>
-            {q.data.map((j) => <option key={j.id} value={j.code}>{j.code}{separator}{j.name}</option>)}
+            {q.data.map((j) => <option key={j.id} value={j.code}>{j.code}{separator}{journalLabel(j.name)}</option>)}
           </select>
         </label>
       )}

@@ -18,7 +18,7 @@ import { localPage } from '../../../views/list/types';
 import { SettingsPage } from '../../../views/settings/SettingsPage';
 import { companyServer } from '../../fixtures';
 import { VENTES, visibleMenu } from '../../registry';
-import { unitSaveInput, type Unit } from '../configuration';
+import { UNITE_FORM, unitSaveInput, type Unit } from '../configuration';
 import { unitsServer } from '../configuration.fixtures';
 import { salesServer } from '../fixtures';
 import { vatRatesText } from '../parametres';
@@ -95,6 +95,20 @@ describe('values', () => {
     expect(unitSaveInput({ code: ' kg ' }, null)).toEqual({ code: 'kg' });
     expect(unitSaveInput({ code: 'kg' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id });
     expect(unitSaveInput({ code: 'Kilogramme ' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id, code: 'Kilogramme' });
+  });
+
+  it('a standard unit shown in Arabic is never saved over the stored code', async () => {
+    const unit = UNITS[1]!;
+    const initial = currentLanguage();
+    try {
+      await setLanguage('ar');
+      const shown = String(UNITE_FORM.titleField!.get({ code: unit.code }, unit));
+      expect(shown).not.toBe(unit.code);
+      expect(unitSaveInput({ code: shown }, unit)).toEqual({ id: unit.id });
+      expect(unitSaveInput({ code: 'Pièce' }, unit)).toEqual({ id: unit.id, code: 'Pièce' });
+    } finally {
+      await setLanguage(initial);
+    }
   });
 
   it('isolates percentages within the Arabic rate list and preserves company labels', async () => {
@@ -228,7 +242,7 @@ describe('Unités de mesure (V-28 on units.list)', () => {
 
   it('an unknown id is "not found"', async () => {
     renderAt('/a/ventes/categories-udm/00000000-0000-4000-8000-000000000999');
-    expect(await screen.findByText(i18n.t('states.empty'))).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t('errors.notFound'))).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
@@ -292,7 +306,7 @@ describe('Paramètres › Facturation (V8)', () => {
     expect(live).toHaveAccessibleDescription(/Lecture seule/);
     expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
     expect(screen.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis et commandes', 'Facturation']);
     await user.click(ttc);
     expect(ttc).not.toBeChecked();
     await waitFor(() => expect(calls('quotes.list')).toHaveLength(1));
@@ -327,11 +341,11 @@ describe('Paramètres › Facturation (V8)', () => {
     await setLanguage('ar');
     try {
       const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true }, hasDocuments: true });
-      const ttc = await screen.findByRole('checkbox', { name: 'أثمان شاملة للضريبة (TTC)' });
+      const ttc = await screen.findByRole('checkbox', { name: 'الأثمان مع الضريبة' });
       await user.click(ttc);
       await user.click(screen.getByRole('button', { name: 'حفظ' }));
       const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByText('تغيير طريقة إدخال الأسعار (HT / TTC)')).toBeInTheDocument();
+      expect(within(dialog).getByText('تغيير طريقة إدخال الأثمان (HT / TTC)')).toBeInTheDocument();
       expect(calls('company.set_prices_include_vat')).toHaveLength(0);
       await user.click(within(dialog).getByRole('button', { name: 'نعم، غيّر الطريقة' }));
       await waitFor(() => expect(calls('company.set_prices_include_vat').map((c) => c.input)).toEqual([{ on: false }]));

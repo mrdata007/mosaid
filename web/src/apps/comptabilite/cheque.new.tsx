@@ -10,6 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '../../auth/session';
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { addDays } from '../../views/calendar/dates';
 import { formatMoney } from '../../i18n/format';
@@ -144,7 +145,11 @@ export function NewChequeDialog({ onClose }: { onClose: () => void }) {
     { label: label('compta:money.cancel'), onClick: onClose },
   ]}><div className="o-money">
       {alerts.data?.circulationVsBalance && <CirculationAlertCard circ={alerts.data.circulationVsBalance} onlyWarning />}
-      {books.isPending ? <Loading /> : books.isError ? <ErrorState error={books.error} /> : !active && <p role="status">{label(key('noBooks'))}</p>}
+      {books.isPending ? <Loading /> : books.isError ? <ErrorState error={books.error} /> : !active && (
+        <p role="status">{label(key(lcn ? 'noLcnBooks' : 'noBooks'))}
+          {canIssue && <> <Link to="/a/comptabilite/carnets?new=1" onClick={onClose}>{label(key(lcn ? 'addLcnBook' : 'addBook'))}</Link></>}
+        </p>
+      )}
       <label className="o-field o-money__row">{label(key('kind'))}
         <select className="o-field__input" value={kind} onChange={e => { setKind(e.target.value === 'lcn' ? 'lcn' : 'cheque'); setSelected(''); setDuplicateOf(''); }}>
           <option value="cheque">{label(key('cheque'))}</option>

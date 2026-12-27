@@ -9,20 +9,29 @@ import {
   bankAccountsEdit,
   bankAccountsList,
   bankAccountsSetDefault,
+  meCompany,
   readRib,
   type OpOutput,
 } from '@erp/contract';
-import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { useId, useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
 import { RefusalLine, useMoneyWrite } from './money';
 import { normalizeDigits } from '../../views/form/parse';
+// also shown in Contacts and on a contact's Comptabilité tab, without the accounting screens' CSS
+import { COMPTABILITE, grantsAction, grantsApp } from '../registry';
+import './money.css';
+import './journals.css';
+import './portfolio.css';
+import '../../views/bureau/bureau.css';
+import './accounts.css';
 
 type BankAccount = OpOutput<typeof bankAccountsList>[number];
 
@@ -224,7 +233,34 @@ function SetDefaultDialog({ account, onClose }: { account: BankAccount; onClose:
   );
 }
 
-export function BankAccounts({ summary }: { summary?: ReactNode } = {}) {
+// The company owns these accounts. Keep the order, mask, default and PIN challenges of Comptabilité.
+// Transfer letters are instructions for the bank. This link cannot initiate or settle a payment.
+function AccountHolder() {
+  const label = useLabel();
+  const granted = usePermissions();
+  const company = useOp(meCompany, {}, { retry: false });
+  const canOrder = grantsApp(granted, COMPTABILITE)
+    && grantsAction(granted, COMPTABILITE.actions['lettres-banque']!)
+    && granted.has('supplier_payments.record');
+  return (
+    <div className="o-contact-accounts">
+      {company.data?.name && (
+        <dl>
+          <dt>{label('compta:bankAccounts.holder')}</dt>
+          <dd><bdi>{company.data.name}</bdi></dd>
+        </dl>
+      )}
+      {canOrder && (
+        <div>
+          <Link to="/a/comptabilite/lettres-banque" className="o-btn o-btn--secondary">{label('compta:bankAccounts.prepare')}</Link>
+          <p>{label('compta:bankAccounts.explain')}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BankAccounts() {
   const action = useAction();
   const label = useLabel();
   const granted = usePermissions();
@@ -241,25 +277,21 @@ export function BankAccounts({ summary }: { summary?: ReactNode } = {}) {
   return (
     <div className="o-pf-view" data-bureau="journal">
       <ControlPanel
-        start={
-          <>
-            {canManage && (
+        start={<Breadcrumbs crumbs={action.crumbs} />}
+        create={canManage && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setModal({ kind: 'add' })}>
-                {label(bk('new'))}
+                <NewLabel>{label(bk('new'))}</NewLabel>
               </button>
-            )}
-            <Breadcrumbs crumbs={action.crumbs} />
-          </>
-        }
+        )}
       />
       <div className="o-content o-pf-content">
-        {summary}
+        <AccountHolder />
         {q.isPending ? (
           <Loading rows={3} />
         ) : q.error ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : !q.data.length ? (
-          <Empty help={label(bk('empty'))} />
+          <Empty help={label(bk('empty'))} action={canManage ? { label: label(bk('new')), onClick: () => setModal({ kind: 'add' }) } : undefined} />
         ) : (
           <div className="o-table-wrap">
             <table className="o-list o-pf-table o-bank-table">

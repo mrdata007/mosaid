@@ -23,6 +23,9 @@ type Totals = OpOutput<typeof instrumentsTotals>;
 export type PortfolioStatus = Totals['rows'][number]['status'];
 export const PORTFOLIO_STATUSES: readonly PortfolioStatus[] = ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed'];
 
+/** A state's name: on a cheque we issued, cashed by the supplier reads "Payé" (money out is never "Encaissé"). */
+export const statusKey = (status: PortfolioStatus, direction: unknown) => k(`status.${status === 'cleared' && direction === 'out' ? 'paidOut' : status}`);
+
 /** What is typed in the filter panel (strings as typed; empty = no filter). */
 export interface PortfolioFilters {
   status: PortfolioStatus | null;
@@ -92,7 +95,7 @@ export function usePortfolioExtra() {
   return { ...fields, ...(statuses ? { statuses } : {}) };
 }
 
-function TotalsTiles({ rows }: { rows: Totals['rows'] }) {
+function TotalsTiles({ rows, direction }: { rows: Totals['rows']; direction: unknown }) {
   const label = useLabel();
   const f = usePortfolioFilters();
   const [all, setAll] = useState(false);
@@ -109,7 +112,7 @@ function TotalsTiles({ rows }: { rows: Totals['rows'] }) {
           title={label(k('totals.toggle'))}
           onClick={() => setPortfolioFilters({ status: f.status === r.status ? null : r.status })}
         >
-          <span className="o-pf-totals__name">{label(k(`status.${r.status}`))}</span>
+          <span className="o-pf-totals__name">{label(statusKey(r.status, direction))}</span>
           <span className="o-pf-totals__amount">
             <Money centimes={r.totalCentimes} />
           </span>
@@ -228,7 +231,7 @@ export function PortfolioHeader({ listInput }: { listInput: Record<string, unkno
   const { badAmount } = filterFields(f);
   return (
     <div className="o-pf-header">
-      {q.data && <TotalsTiles rows={q.data.rows} />}
+      {q.data && <TotalsTiles rows={q.data.rows} direction={listInput.direction} />}
       <div className="o-pf-header__actions">
         <FilterPanel badAmount={badAmount} />
         {hasFilters(f) && (

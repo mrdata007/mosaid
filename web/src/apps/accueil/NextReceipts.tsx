@@ -15,7 +15,7 @@ import { HomeCard } from './HomeCard';
 import { todayIso } from '../pointage/logic';
 import { upcomingAsOf, upcomingReceipts } from './logic';
 
-export function NextReceipts({ to }: { to: string | null }) {
+export function NextReceipts() {
   const { t } = useTranslation('accueil');
   const [asOf] = useState(() => upcomingAsOf(todayIso()));
   const at7 = useOp(receivablesAging, { asOf: asOf.week });
@@ -56,7 +56,8 @@ export function NextReceipts({ to }: { to: string | null }) {
       big={<FitMoney centimes={u.month} />}
       bigProps={{ 'data-next': 'month', 'data-next-receipts': '' }}
       sub={t('nextReceipts.short')}
-      to={to}
+      // no list shows just these invoices (not late, due within 30 days): a card, not a link
+      to={null}
       hint={(['month', 'week', 'later'] as const).map((key) => (
         <p key={key} className="o-home-hint__line" data-next={key}>
           <span>{t(`nextReceipts.${key}`)}</span>

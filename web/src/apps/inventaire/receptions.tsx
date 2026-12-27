@@ -26,9 +26,11 @@ import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import type { Status } from '../../mosaid/Shape';
 import { useToast } from '../../views/states/states';
+import { showStubs } from '../../views/replica';
 import { suppliers } from '../comptabilite/fournisseurs';
 import type { LabelKey } from '../registry';
 import { ReceiptReturnDialog } from './retours-fournisseurs';
+import { OrderReceiptsBanner, useOrderFilter } from './order-receipts';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
 import { checkedReceiptPost, expiredLotConfirm, notOrderedRefusal, receiptRefusalText, useTrackedItems } from './receipt-lots';
 import { overReceiptDialog } from './over-receipt';
@@ -36,6 +38,7 @@ import { scanIntoUnitLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
 import { iso } from '../../views/scan/bidi';
 import { allocationAction, AllocationNotice, pickingGear, releaseSelected } from './picking-actions';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -71,6 +74,12 @@ export const PICKING_STATE: Record<string, Badge> = {
   posted: { tone: 'success', s: 'ok', labelKey: p('status.done') },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: p('status.cancelled') },
 };
+/** A réception is feminine in French (« Validée »); the other goods papers above keep the masculine of their « bon ». */
+const RECEPTION_STATE: Record<string, Badge> = {
+  ...PICKING_STATE,
+  posted: { ...PICKING_STATE.posted!, labelKey: p('receptionStatus.done') },
+  cancelled: { ...PICKING_STATE.cancelled!, labelKey: p('receptionStatus.cancelled') },
+};
 
 /**
  * The printed reference of a receipt: the database's number (BRF-2026-0003, A3d), the one Achats and the supplier
@@ -97,17 +106,17 @@ export const RECEPTIONS_LIST = defineList({
     { id: 'reference', labelKey: p('columns.reference'), widget: 'text', value: (r) => r.number === null ? `${receiptNumber(r)} · ${r.id.slice(-6)}` : receiptNumber(r), sort: 'number', strong: true, width: 124 },
     { id: 'from', labelKey: p('columns.from'), widget: 'text', value: () => null, width: 151, stub: true },
     { id: 'to', labelKey: p('columns.to'), widget: 'text', value: () => null, width: 151, stub: true },
-    { id: 'contact', labelKey: p('columns.contact'), widget: 'text', value: (r) => r.supplierName || i18n.t('needSupplier', { ns: 'inventaire' }), sort: 'supplier', grow: true },
-    { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
+    { id: 'contact', labelKey: showStubs() ? p('columns.contact') : k('columns.supplier'), widget: 'text', value: (r) => r.supplierName || i18n.t('needSupplier', { ns: 'inventaire' }), sort: 'supplier', grow: true },
+    { id: 'date', labelKey: showStubs() ? p('columns.scheduled') : k('columns.date'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
     { id: 'reference2', labelKey: k('columns.supplierRef'), widget: 'text', value: (r) => r.supplierRef, optional: 'hide', width: 140 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 194, stub: true },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : PICKING_STATE[r.status] ?? null, sort: 'status', width: 210 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : RECEPTION_STATE[r.status] ?? null, sort: 'status', width: 210 },
   ],
   search: {
     filters: [
-      { id: 'draft', labelKey: p('status.draft'), group: 1 },
-      { id: 'posted', labelKey: p('status.done'), group: 1 },
-      { id: 'cancelled', labelKey: p('status.cancelled'), group: 1 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.receiptDraft', group: 1 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.receiptDone', group: 1 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.receiptCancelled', group: 1 },
       { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 2 },
       valuationFilter,
       { id: 'late', labelKey: p('filters.late'), group: 3, stub: true },
@@ -136,6 +145,10 @@ export const RECEPTIONS_LIST = defineList({
   ],
   actionMenu: [],
   createStub: false,
+  // one definition for Achats and Inventaire: a new receipt is made on this screen, and an order's « Reçu N » filters it
+  newPath: '/a/inventaire/receptions/new',
+  useInput: useOrderFilter,
+  banner: OrderReceiptsBanner,
   emptyActions: true,
   createNeeds: RECEIPT_DRAFT_NEEDS,
 });
@@ -144,7 +157,7 @@ export const RECEPTIONS_KANBAN = defineKanban({
   list: RECEPTIONS_LIST,
   title: (r) => receiptNumber(r),
   subtitle: (r) => [r.supplierName ?? '', r.receiptDate ? r.receiptDate.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '),
-  badge: (r) => r.valuation ? valuationBadge : PICKING_STATE[r.status]!,
+  badge: (r) => r.valuation ? valuationBadge : RECEPTION_STATE[r.status]!,
 });
 
 // ---- choices --------------------------------------------------------------------------------------
@@ -166,7 +179,7 @@ export function useItemName(id: string | null): string {
 }
 export function useUnitCode(id: string | null): string {
   const q = useOp(unitsList, {}, { enabled: id !== null });
-  return q.data?.find((u) => u.id === id)?.code ?? '';
+  return unitLabel(q.data?.find((u) => u.id === id)?.code ?? '');
 }
 /** A new document goes to the company's default depot (the database's choice): shown under this value. */
 export const DEFAULT_LOCATION = 'default';
@@ -257,10 +270,10 @@ function linePricesInvalid(l: ReceiptLineDraft): boolean {
   return total === null || total < 0 || vat === null || vat < 0 || vat > total;
 }
 
-export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> {
-  const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> = {};
+export function validateReceipt(d: ReceiptDraft): Record<string, 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines' | 'chooseProduct'> {
+  const e: ReturnType<typeof validateReceipt> = {};
   if (d.lines.length === 0) e.lines = 'noLines';
-  else if (d.lines.some((l) => !l.item)) e.lines = 'required';
+  else if (d.lines.some((l) => !l.item)) e.lines = 'chooseProduct';
   else if (d.lines.some((l) => { const q = parseStockQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
   else if (d.lines.some((l) => parseDateText(l.expiryText) === 'invalid')) e.lines = 'invalidDate';
   else if (d.lines.some(linePricesInvalid)) e.lines = 'invalidAmount';
@@ -545,7 +558,7 @@ export function useReceiptScan() {
   const tracked = useTrackedItems();
   return (lines: ReceiptLineDraft[], hit: ScanHit, qty: number) => {
     const r = scanIntoUnitLines(lines, hit, qty, newReceiptLine);
-    const unit = r.unitId !== null && r.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode;
+    const unit = unitLabel(r.unitId !== null && r.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode, r.total);
     const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${unit}`) };
     // review S2-3: the lot of the line that took the scan is named; a lot-tracked item without one is asked for it
     if (r.line.batchNumber) return { lines: r.lines, text: i18n.t('scan.linesAddedLotNamed', { ...words, lot: iso(r.line.batchNumber) }) };
@@ -573,9 +586,9 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   status: (r) => r?.status ?? 'draft',
   steps: [
     { id: 'draft', labelKey: p('status.draft') },
-    { id: 'posted', labelKey: p('status.done') },
+    { id: 'posted', labelKey: p('receptionStatus.done') },
   ],
-  extraSteps: [{ id: 'cancelled', labelKey: p('status.cancelled') }],
+  extraSteps: [{ id: 'cancelled', labelKey: p('receptionStatus.cancelled') }],
   banner: (r) =>
     r.lines.some((l) => l.overQtyBase !== null && Number(l.overQtyBase) > 0)
       ? { tone: 'warning', labelKey: k('banner.over') }

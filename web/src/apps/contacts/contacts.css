@@ -86,7 +86,8 @@
 }
 
 /* Forms and tables share definitions with Sales and Accounting. Only the Contacts route opts in. */
-html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) .o-action-manager {
+html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"], [data-form="ventes.clients.form"], [data-form="compta.fournisseurs.form"],
+  [data-list="ventes.clients.list"], [data-list="compta.fournisseurs.list"]) .o-action-manager {
   --partner-hit: var(--design-hit);
   --o-list-check-col: var(--partner-hit);
   --o-list-check-pad-inline: 0;
@@ -214,7 +215,7 @@ html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) .o-action-manage
 
 /* Leave one prominent action when the results area offers a next step. */
 html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) :is(.o-list-view, .o-contacts-page) {
-  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) .o-cp__start > .o-btn--primary {
+  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
     background: var(--design-sheet);
     color: var(--design-accent);
     border-color: var(--design-rule);
@@ -222,16 +223,16 @@ html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) :is(.o-list-view
   }
 
   .o-state--error .o-btn {
-    background: var(--design-accent);
-    color: var(--design-on-accent);
-    min-block-size: var(--mo-s-10);
+    background: var(--mo-indigo);
+    color: white; /* as every main button, light and dark */
+    min-block-size: var(--design-hit);
   }
 
-  .o-state .o-btn:focus-visible, .o-cp__start > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
+  .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
-  .o-state__title { font-weight: var(--mo-weight-display); }
+  @media (width < 48em) { .o-state__title { font-weight: var(--mo-weight-display); } }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
-  .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
+  .o-state__actions .o-btn { min-block-size: var(--design-hit); }
 }
 
 /* Bureau directory. Search, filters and view changes all use the same action state. */
@@ -266,7 +267,8 @@ html[data-customer] [data-bureau] .o-directory-filters {
     line-height: var(--mo-leading);
     background: transparent;
     border: var(--o-hairline) solid transparent;
-    border-radius: var(--mo-r-full);
+    border-radius: var(--mo-r-md);
+    @media (width < 48em) { border-radius: var(--mo-r-full); }
     color: var(--mo-text-2);
     font-size: var(--mo-text-md);
     font-weight: var(--mo-weight-bold);
@@ -282,6 +284,9 @@ html[data-customer] [data-bureau] .o-directory-filters {
     border-color: var(--bureau-rule);
   }
 }
+
+/* the configuration lists pad their whole content already: the search starts on the title's line */
+html[data-customer] .o-directory-settings[data-bureau] .o-directory-filters { padding-inline: 0; }
 
 html[data-customer] .o-contacts-page[data-bureau] {
   .o-kanban {
@@ -318,6 +323,13 @@ html[data-customer] .o-contacts-page[data-bureau] {
     &:has(.o-directory-open:is(:hover, :focus-visible)) {
       box-shadow: var(--bureau-shadow), 0 0 0 var(--o-hairline) var(--bureau-link);
     }
+  }
+  /* the card's own extra stays clickable above the whole-card target */
+  .o-directory-card > .o-partner-extra {
+    position: relative;
+    border-block-start: var(--bureau-border);
+    margin: 0;
+    padding-inline: var(--mo-s-5);
   }
   .o-directory-open {
     display: flex;
@@ -375,9 +387,7 @@ html[data-customer] .o-contacts-page[data-bureau] {
       margin: 0;
       color: var(--mo-text);
       font: var(--mo-weight-display) var(--mo-touch-text-md)/var(--mo-leading-tight) var(--mo-font-display);
-      text-align: start;
       white-space: normal;
-      overflow: visible;
     }
   }
   .o-activity-clock { flex: none; }
@@ -453,20 +463,7 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   .o-sheet { border-block-start: none; }
   .o-form-crumbs__parent { display: inline-flex; align-items: center; }
   .o-form-crumbs__current { overflow-wrap: anywhere; }
-  .o-smart-buttons .o-smart__text {
-    flex-direction: row;
-    align-items: baseline;
-    gap: var(--mo-s-3);
-    font-size: var(--mo-text-sm);
-  }
-  .o-smart-buttons .o-smart__value {
-    color: var(--bureau-link);
-    font-variant-numeric: tabular-nums;
-    font-weight: var(--mo-weight-display);
-  }
-  .o-smart-buttons .o-smart__label { font-weight: var(--mo-weight-bold); }
   @media (width >= 48em) {
-    .o-sheet > .o-sheet__groups > .o-sheet__group:first-child { padding-block-start: var(--mo-s-5); }
     .o-smart-buttons .o-smart { inline-size: auto; padding-inline: var(--mo-s-4); }
   }
   .o-sheet__picture {
@@ -489,7 +486,7 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     padding: var(--mo-s-3) 0;
     margin-block-end: var(--mo-s-4);
     color: var(--mo-text);
-    font-size: var(--bureau-title);
+    font-size: var(--mo-text-2xl); /* audit M8: a record's title is 28 px in every app */
     input {
       flex: 1;
       color: inherit;
@@ -498,7 +495,9 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
       border-radius: var(--mo-r-md);
       border: var(--o-hairline) solid transparent;
       padding-inline: 0;
-      &:not(:focus, [aria-invalid="true"]) { border-color: transparent; }
+      &:not(:focus, [aria-invalid="true"], :placeholder-shown) { border-color: transparent; }
+      /* an empty name is a box to type in; once filled it reads as the title */
+      &:placeholder-shown { border-color: var(--design-edge); padding-inline: var(--mo-s-4); }
       &:hover:not([aria-invalid="true"]) { border-color: var(--mo-line-strong); }
       &:focus-visible { box-shadow: var(--mo-focus); }
     }
@@ -553,17 +552,6 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     .o-field__input { font-variant-numeric: tabular-nums; }
   }
   .o-smart-buttons .o-smart[aria-disabled="true"] { display: none; }
-  .o-smart-buttons {
-    gap: var(--mo-s-2);
-    .o-smart {
-      border: none;
-      background: var(--bureau-tint);
-      border-radius: var(--mo-r-md);
-      color: var(--bureau-link);
-      min-block-size: var(--bureau-hit);
-      &:hover { background: var(--bureau-selection); }
-    }
-  }
   @media (width >= 64em) {
     .o-sheet > .o-sheet__groups {
       grid-template-columns: minmax(0,2fr) minmax(0,1fr);

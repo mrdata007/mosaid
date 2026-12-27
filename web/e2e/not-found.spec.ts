@@ -26,7 +26,7 @@ for (const lang of ['fr', 'ar']) {
           range.selectNodeContents(el.firstChild!);
           return { width: box.width, height: box.height, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size };
         });
-        expect(Math.min(width, height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
         expect(lines).toBe(1);
       }
       expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);

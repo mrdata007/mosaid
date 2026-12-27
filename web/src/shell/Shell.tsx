@@ -1,9 +1,10 @@
 // The signed-in frame: the plan strip and the navbar on top, the routed page below, toasts, and a crash
 // guard per page. A blocked company (plan.status access = blocked) gets the lock page instead of the frame;
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
+import { withArabic } from '../i18n';
 import { mePermissions } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTrailRecorder } from './in-app-history';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +30,7 @@ const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default:
 
 // the owner's notices: lazy, out of the first load (they ask the server first anyway)
 const OwnerNotices = lazy(() => import('./OwnerNotices').then((m) => ({ default: m.OwnerNotices })));
-const OfflineBar = lazy(() => import('../offline/OfflineBar').then((m) => ({ default: m.OfflineBar })));
+const OfflineBar = lazy(() => withArabic(import('../offline/OfflineBar')).then((m) => ({ default: m.OfflineBar })));
 
 function RoutedContent() {
   const { pathname, search } = useLocation();
@@ -85,18 +86,42 @@ function OfflineStrip() {
   );
 }
 
+/** The first Tab stop of every screen: past the top bar and the rail, straight to the page. */
+function SkipLink({ main }: { main: RefObject<HTMLElement | null> }) {
+  const { t } = useTranslation('shell');
+  return (
+    <a
+      className="o-skip"
+      href="#contenu"
+      onClick={(event) => {
+        event.preventDefault(); // the router owns the address: no #contenu in it
+        const el = main.current;
+        if (!el) return;
+        el.setAttribute('tabindex', '-1'); // only for this jump: a click in the page must not focus the whole region
+        el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+        el.focus();
+      }}
+    >
+      {t('skipToContent')}
+    </a>
+  );
+}
+
 function Frame() {
-  const assistantSlot = useRef<HTMLSpanElement>(null);
+  const main = useRef<HTMLElement>(null);
+  // a state, not a ref: the bar may be drawn after the assistant already knows the person's rights
+  const [assistantSlot, setAssistantSlot] = useState<HTMLSpanElement | null>(null);
   const granted = usePermissions();
   const isPoste = Boolean(useMatch('/a/poste/*'));
   return (
     <VoiceChatProvider enabled={!isPoste}>
       <div id="app" className="o-webclient" data-ops={OPS_COUNT} data-permissions={codeCount(granted)}>
+        {!showStubs() && <SkipLink main={main} />}
         <PlanStrip />
         <OfflineStrip />
         <LegacyPermissions>
-          <Navbar assistantSlot={assistantSlot} />
-          <main className="o-action-manager">
+          <Navbar assistantSlot={setAssistantSlot} />
+          <main ref={main} id="contenu" className="o-action-manager">
             {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
             <ErrorBoundary fallback={() => null}>
               <Suspense fallback={null}>
@@ -115,14 +140,14 @@ function Frame() {
           </main>
         </LegacyPermissions>
         <ErrorBoundary fallback={() => null}>
-          <AssistantWidget headerRef={assistantSlot} />
+          <AssistantWidget slot={assistantSlot} />
         </ErrorBoundary>
       </div>
     </VoiceChatProvider>
   );
 }
 
-const LockedGuideLink = lazy(() => import('../onboarding/GuideEntry').then((m) => ({ default: m.LockedGuideLink })));
+const LockedGuideLink = lazy(() => withArabic(import('../onboarding/GuideEntry')).then((m) => ({ default: m.LockedGuideLink })));
 
 /** F9: on the two home addresses, the loading state has the shape of the app grid. */
 function useHomeFallback() {
@@ -137,7 +162,7 @@ function PlanGate() {
   const offers = useMatch('/abonnement');
   const guide = useMatch('/premiers-pas');
   if (plan?.access === 'blocked') {
-    if (offers) return <SubscriptionPage />;
+    if (offers) return <SubscriptionPage standalone />;
     if (guide) return <main><Outlet /></main>;
     return (
       <LockPage guideLink={

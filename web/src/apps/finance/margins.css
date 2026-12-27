@@ -19,7 +19,7 @@
   }
   form input { flex: 1 1 15em; min-inline-size: 0; }
   button, input, summary {
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
     max-inline-size: 100%;
     white-space: normal;
   }
@@ -30,4 +30,16 @@
   li { justify-content: space-between; }
   bdi[dir="ltr"] { font-variant-numeric: tabular-nums; }
   [data-negative="true"] { color: var(--o-color-text-danger); }
+}
+
+@media (width >= 48em) {
+  /* The scope is a filter, not an action: flat, tinted when pressed. */
+  html[data-customer] .o-margins nav .o-btn[aria-pressed] {
+    border-color: transparent;
+    border-radius: var(--mo-r-md);
+    background: transparent;
+    color: var(--design-muted);
+    font-weight: 600;
+  }
+  html[data-customer] .o-margins nav .o-btn[aria-pressed="true"] { background: var(--design-selected); color: var(--design-selected-ink); }
 }

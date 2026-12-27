@@ -73,7 +73,7 @@ describe('credit_notes.post refused with pin_required: the PIN dialog, then the 
   it('FR: Avoir -> Extourner -> Confirmer -> "Confirmez avec votre code PIN" -> Valider -> posted with one event id', async () => {
     const { user, calls } = invoicePage();
     await user.click(await screen.findByRole('button', { name: 'Avoir' }, { timeout: 15_000 }));
-    await user.click(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: "Créer l'avoir" }));
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }, { timeout: 15_000 }));
     const sheet = await screen.findByRole('dialog', { name: 'Confirmer cet avoir ?' });
     await user.click(within(sheet).getByRole('button', { name: "Confirmer l'avoir" }));

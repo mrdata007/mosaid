@@ -87,11 +87,11 @@ export const GUARANTEES_LIST = defineList({
   phoneOrder: ['tender', 'buyer', 'amount', 'status'],
   search: {
     filters: [
-      { id: 'to_set_up', labelKey: mk('guaranteeStatus.a_constituer'), group: 1 },
-      { id: 'active', labelKey: mk('guaranteeStatus.active'), group: 1 },
-      { id: 'to_release', labelKey: mk('guaranteeStatus.a_liberer'), group: 1 },
-      { id: 'released', labelKey: mk('guaranteeStatus.liberee'), group: 1 },
-      { id: 'called', labelKey: mk('guaranteeStatus.saisie'), group: 1 },
+      { id: 'to_set_up', labelKey: mk('filterSets.guarantee.a_constituer'), group: 1 },
+      { id: 'active', labelKey: mk('filterSets.guarantee.active'), group: 1 },
+      { id: 'to_release', labelKey: mk('filterSets.guarantee.a_liberer'), group: 1 },
+      { id: 'released', labelKey: mk('filterSets.guarantee.liberee'), group: 1 },
+      { id: 'called', labelKey: mk('filterSets.guarantee.saisie'), group: 1 },
     ],
     groupBys: [
       { id: 'status', labelKey: mk('guarantees.status') },

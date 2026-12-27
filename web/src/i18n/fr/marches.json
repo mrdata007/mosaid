@@ -1,4 +1,49 @@
 {
+  "filterSets": {
+    "procedure": {
+      "autre": "Autres",
+      "bon_de_commande": "Bons de commande",
+      "consultation": "Consultations",
+      "concours": "Concours",
+      "aor": "Appels d'offres restreints",
+      "aoo": "Appels d'offres ouverts"
+    },
+    "decompte": {
+      "facture": "Facturés",
+      "approuve": "Approuvés",
+      "propose": "Proposés",
+      "brouillon": "Brouillons"
+    },
+    "client": {
+      "private": "Privés",
+      "public": "Publics"
+    },
+    "contract": {
+      "resilie": "Résiliés",
+      "solde": "Soldés",
+      "recu_definitif": "Réception définitive",
+      "recu_provisoire": "Réception provisoire",
+      "ajourne": "Ajournés",
+      "en_cours": "En cours",
+      "notifie": "Notifiés"
+    },
+    "guarantee": {
+      "saisie": "Saisies",
+      "liberee": "Libérées",
+      "a_liberer": "À libérer",
+      "active": "Actives",
+      "a_constituer": "À constituer"
+    },
+    "stage": {
+      "annule": "Annulés",
+      "perdu": "Perdus",
+      "gagne": "Gagnés",
+      "depose": "Déposés",
+      "preparation": "Préparation",
+      "etude": "Étude",
+      "repere": "Repérés"
+    }
+  },
   "configNav": {
     "domains": "Domaines",
     "trades": "Métiers",
@@ -8,7 +53,7 @@
     "jump": "Aller à…",
     "profile": "Profil",
     "qualifications": "Qualifications",
-    "buyers": "Acheteurs",
+    "buyers": "Maîtres d'ouvrage",
     "templates": "Modèles",
     "wordHint": "Mots séparés par des virgules",
     "amounts": "Montants TTC et caution bancaire"
@@ -32,8 +77,8 @@
   "sizeGroup": "Taille habituelle du marché (DH)",
   "timeGroup": "Délais et charge de travail",
   "zeroLimit": "Plafond mensuel communiqué · 0 USD. Vérifiez la configuration du budget avant une nouvelle lecture.",
-  "startContract": "Choisissez un contrat, puis ouvrez ses attachements pour définir la période.",
-  "chooseContract": "Choisir un contrat",
+  "startContract": "Choisissez un marché, puis ouvrez ses attachements pour définir la période.",
+  "chooseContract": "Choisir un marché",
   "paymentDetail": "Dates et calcul des intérêts",
   "unreadable": "Champ non reconnu",
   "reviewDropped": "Vérifiez cette donnée dans le document source.",
@@ -274,7 +319,7 @@
   },
   "go": {
     "title": "Répondre à cet appel d'offres ?",
-    "body": "« Go » passe l'appel d'offres en préparation. Rien n'est envoyé au maître d'ouvrage."
+    "body": "Répondre fait passer l’appel d’offres en préparation. Rien n’est envoyé au maître d’ouvrage."
   },
   "nogo": {
     "title": "Ne pas répondre ?",
@@ -325,8 +370,8 @@
     "passed": "Date limite passée. Offre déposée à temps sur le portail ? Notez-le avec « Marquer comme déposé ».",
     "allOk": "Tout est prêt pour marquer l'offre déposée.",
     "go": {
-      "ok": "Décision « Go » prise",
-      "ko": "Décision « Go » pas encore prise"
+      "ok": "Décision de répondre prise",
+      "ko": "Décision de répondre pas encore prise"
     },
     "papers": {
       "ok": "Toutes les pièces sont prêtes pour le jour du dépôt",
@@ -825,7 +870,7 @@
   },
   "retenueBasis": {
     "ttc": "Montant TTC",
-    "ht": "Montant HT"
+    "ht": "Total HT"
   },
   "contract": {
     "title": "Marché",
@@ -1165,7 +1210,8 @@
     "paidOn": "Payé le",
     "daysLate": "Jours de retard",
     "interest": "Intérêts moratoires (estimation)",
-    "missingRate": "Taux du trimestre manquant",
+    "missingRate": "Taux manquant",
+    "missingRateHint": "Taux du trimestre manquant : {{quarters}}",
     "private": "Marché privé",
     "state": "État",
     "states": {
@@ -1319,7 +1365,7 @@
   },
   "ai": {
     "read": "Lire le dossier (IA)",
-    "go": "Avis IA (go / no-go)",
+    "go": "Avis IA : répondre ou non ?",
     "help": "L'IA lit les fichiers et propose. Rien n'est enregistré tant que vous n'avez pas relu et appliqué.",
     "budgetBlocked": "Budget IA du mois atteint",
     "budgetWarn": "Budget IA à 80 %",
@@ -1355,8 +1401,8 @@
     "advice": {
       "title": "Avis de l'IA",
       "rec": {
-        "go": "Go conseillé",
-        "no_go": "No-go conseillé",
+        "go": "Répondre : conseillé",
+        "no_go": "Ne pas répondre : conseillé",
         "a_voir": "À voir"
       },
       "side": {
@@ -1365,7 +1411,7 @@
         "a_verifier": "À vérifier"
       },
       "youDecide": "L'IA conseille, c'est vous qui décidez.",
-      "useButtons": "Pour décider, utilisez les boutons Go / No-go en haut de la fiche.",
+      "useButtons": "Pour décider, utilisez les boutons « Répondre à l’appel d’offres » ou « Ne pas répondre » en haut de la fiche.",
       "open": "Voir l'avis"
     },
     "list": {
@@ -1381,7 +1427,7 @@
     },
     "task": {
       "tender_read": "Lecture du dossier",
-      "tender_go": "Avis go / no-go"
+      "tender_go": "Avis : répondre ou non"
     },
     "status": {
       "en_cours": "En cours",
@@ -1487,6 +1533,7 @@
       "limit": "Budget IA du mois",
       "spent": "Dépensé ce mois",
       "usd": "{{v}} USD",
+      "currency": "Tous les montants de cette page sont en dollars américains (USD), car le fournisseur d'IA facture en dollars.",
       "byMonth": "Par mois, tâche et modèle",
       "month": "Mois",
       "task": "Tâche",
@@ -1517,7 +1564,7 @@
       "billed": "Facturé (TTC)",
       "billedSub": "{{pct}} du marché",
       "paid": "Encaissé",
-      "outstanding": "Reste à encaisser :",
+      "outstanding": "Montant dû",
       "blocked": "Argent bloqué"
     },
     "amount": {
@@ -1539,7 +1586,7 @@
       "workNotBilled": "Travaux réalisés non facturés (HT)",
       "billedAhead": "Facturé en avance (HT)",
       "paid": "Encaissé",
-      "outstanding": "Reste à encaisser (net des retenues)"
+      "outstanding": "Montant dû (net des retenues)"
     },
     "blocked": {
       "title": "Argent bloqué",
@@ -1706,7 +1753,7 @@
     "standing": "Indication calculée par Mosaid. La décision reste la vôtre.",
     "watch": {
       "title": "À surveiller",
-      "paper": "{{doc}} {{state}} — {{tenders}}",
+      "paper": "{{doc}} : pièce {{state}} — {{tenders}}",
       "paperState": {
         "expire": "expirée à la date limite",
         "manquant": "manquante"
@@ -1766,8 +1813,8 @@
       "none": "non définie"
     },
     "band": {
-      "b0": "moins de 500 000 DH",
-      "b1": "500 000 à 2 M DH",
+      "b0": "moins de 500 000 DH",
+      "b1": "500 000 à 2 M DH",
       "b2": "2 M à 5 M DH",
       "b3": "5 M à 20 M DH",
       "b4": "plus de 20 M DH"
@@ -1822,7 +1869,8 @@
       "charge_other": "{{count}} autres dates limites à 3 jours près (votre maximum : {{max}} par semaine).",
       "caution_pour": "Caution {{caution}} — reste {{headroom}} sous votre plafond de {{ceiling}} (bloquées {{blocked}}, à constituer {{toSetUp}}).",
       "caution_contre": "Caution {{caution}} — dépasse votre marge de {{headroom}} (plafond {{ceiling}}, bloquées {{blocked}}, à constituer {{toSetUp}}).",
-      "papiers": "{{valid}} pièces sur {{total}} valides à la date limite.",
+      "papiers_one": "{{count}} pièce sur {{total}} valide à la date limite.",
+      "papiers_other": "{{count}} pièces sur {{total}} valides à la date limite.",
       "papiers_missing": "Manquent : {{missing}}.",
       "historique": "Vous avez gagné {{won}} sur {{decided}} ({{segment}}).",
       "retours_liked_one": "Vous avez suivi un avis similaire ({{count}})",
@@ -1916,7 +1964,8 @@
       "a_etudier": "Bonne correspondance",
       "faible": "Correspondance faible"
     },
-    "matchLine": "{{match}} critères sur {{count}} correspondent",
+    "matchLine_one": "{{count}} critère sur {{total}} correspond",
+    "matchLine_other": "{{count}} critères sur {{total}} correspondent",
     "tradeLine": "{{families}} : {{words}}",
     "tradeWords": "Mots du métier : {{words}}",
     "tradeTitle": "Mots de votre métier trouvés dans l’objet",
@@ -2009,8 +2058,8 @@
         "label": "Parties de l’analyse",
         "ensemble": "Vue d’ensemble",
         "marche": "Marché public",
-        "acheteurs": "Acheteurs et concurrents",
-        "contrats": "Contrats",
+        "acheteurs": "Maîtres d'ouvrage et concurrents",
+        "contrats": "Marchés",
         "resultats": "Gagné / perdu",
         "prix": "Prix",
         "anciens": "Anciens résultats"
@@ -2026,13 +2075,13 @@
           "m36": "3 ans"
         },
         "span": "Du {{from}} au {{to}}. Montants TTC.",
-        "days": "{{n}} j",
+        "days": "{{n}} j", "days_one": "{{n}} j", "days_other": "{{n}} j",
         "before": "Période d’avant : {{value}}",
         "more": "Voir les {{n}} autres",
         "nothing": "Rien à montrer sur cette période.",
         "unknown": "Non précisée",
         "point": "{{name}} : {{value}}",
-        "worst": "Le plus en retard : {{n}} j",
+        "worst": "Le plus en retard : {{n}} j", "worst_one": "Le plus en retard : {{n}} j", "worst_other": "Le plus en retard : {{n}} j",
         "lastOn": "Dernière activité",
         "shown": "Les {{n}} premiers sur {{total}}.",
         "measure": {
@@ -2096,16 +2145,16 @@
         },
         "last": {
           "title": "Derniers résultats",
-          "winnerPrice": "Prix du gagnant",
+          "winnerPrice": "Montant de l’attributaire",
           "rank": "Votre rang",
-          "winner": "Gagnant",
+          "winner": "Attributaire",
           "why": "Raison de la perte"
         },
         "gaps": {
           "title": "De combien vous perdez",
-          "info": "Marchés perdus où les deux prix sont connus : votre prix comparé à celui du gagnant.",
+          "info": "Marchés perdus où les deux prix sont connus : votre prix comparé à celui de l’attributaire.",
           "none": "Aucun marché perdu avec les deux prix sur cette période.",
-          "under": "Pas plus cher que le gagnant",
+          "under": "Pas plus cher que l’attributaire",
           "to2": "Jusqu’à 2 % plus cher",
           "to5": "2 à 5 % plus cher",
           "to10": "5 à 10 % plus cher",
@@ -2116,9 +2165,9 @@
         "rivals": {
           "top": "Qui vous bat le plus souvent",
           "title": "Concurrents",
-          "info": "Les gagnants des marchés que vous avez perdus, quand leur nom est saisi.",
+          "info": "Les attributaires des marchés que vous avez perdus, quand leur nom est saisi.",
           "name": "Concurrent",
-          "count": "Fois gagnant contre vous",
+          "count": "Fois attributaire contre vous",
           "total": "Montant remporté",
           "gap": "Votre prix contre le sien"
         },
@@ -2230,9 +2279,12 @@
       "count": "{{reason}} : {{count}}"
     },
     "price": {
-      "above": "{{cut}} : votre prix est en médiane {{pct}} % au-dessus du moins-disant ({{n}} dossiers)",
-      "below": "{{cut}} : votre prix est en médiane {{pct}} % en dessous du moins-disant ({{n}} dossiers)",
-      "level": "{{cut}} : votre prix est en médiane au niveau du moins-disant ({{n}} dossiers)",
+      "above_one": "{{cut}} : votre prix est en médiane {{pct}} % au-dessus du moins-disant ({{count}} dossier)",
+      "above_other": "{{cut}} : votre prix est en médiane {{pct}} % au-dessus du moins-disant ({{count}} dossiers)",
+      "below_one": "{{cut}} : votre prix est en médiane {{pct}} % en dessous du moins-disant ({{count}} dossier)",
+      "below_other": "{{cut}} : votre prix est en médiane {{pct}} % en dessous du moins-disant ({{count}} dossiers)",
+      "level_one": "{{cut}} : votre prix est en médiane au niveau du moins-disant ({{count}} dossier)",
+      "level_other": "{{cut}} : votre prix est en médiane au niveau du moins-disant ({{count}} dossiers)",
       "few_one": "{{cut}} : {{count}} dossier — trop peu pour une médiane, voir la liste",
       "few_other": "{{cut}} : {{count}} dossiers — trop peu pour une médiane, voir la liste",
       "short": { "above": "au-dessus du moins-disant", "below": "en dessous du moins-disant", "level": "au niveau du moins-disant" },
@@ -2391,7 +2443,7 @@
       "noValue": "À renseigner",
       "billed": "Facturé",
       "received": "Encaissé",
-      "owed": "Reste à encaisser",
+      "owed": "Montant dû",
       "overdue": "dont {{amount}} en retard",
       "pending": "dont {{amount}} en chèques ou LCN à encaisser",
       "cost": "Dépenses",
@@ -2414,10 +2466,10 @@
     "byKind": "Dépenses par catégorie",
     "seeExpenses": "Voir les dépenses",
     "contract": {
-      "title": "Contrat",
-      "rule": "Ce dossier suit son contrat : la référence, le client, les dates, la valeur et le statut viennent de lui.",
-      "several": "Ce dossier regroupe {{count}} contrats. La référence, le client et le statut viennent du plus récent.",
-      "open": "Ouvrir le contrat",
+      "title": "Marché",
+      "rule": "Ce dossier suit son marché : la référence, le client, les dates, la valeur et le statut viennent de lui.",
+      "several": "Ce dossier regroupe {{count}} marchés. La référence, le client et le statut viennent du plus récent.",
+      "open": "Ouvrir le marché",
       "papers": "Documents et déroulement"
     },
     "status": {
@@ -2471,9 +2523,9 @@
       "archived": "Voir les archives",
       "clear": "Effacer les filtres",
       "searchHint": "Titre, référence, client",
-      "allStatuses": "Tous",
-      "allPayments": "Tous",
-      "allClients": "Tous",
+      "allStatuses": "Tous les statuts",
+      "allPayments": "Tous les paiements",
+      "allClients": "Tous les clients",
       "totals": "Total des dossiers trouvés",
       "count": "Dossiers",
       "withoutValue_one": "{{count}} dossier sans valeur",
@@ -2500,7 +2552,7 @@
       "value": "Valeur du marché TTC (DH)",
       "notes": "Notes",
       "start": "Démarrer tout de suite (statut En cours)",
-      "contractRules": "Ce dossier suit un contrat : ici, seuls le titre et les notes se modifient.",
+      "contractRules": "Ce dossier suit un marché : ici, seuls le titre et les notes se modifient.",
       "problem": {
         "code": "Indiquez une référence.",
         "title": "Indiquez un titre.",
@@ -2543,9 +2595,9 @@
       "counted": "Comptée",
       "waiting": "À confirmer",
       "onlyWaiting": "À confirmer seulement",
-      "allKinds": "Toutes",
-      "amountHt": "Montant HT",
-      "amountTtc": "Montant TTC",
+      "allKinds": "Toutes les catégories",
+      "amountHt": "Total HT",
+      "amountTtc": "Total TTC",
       "confirm": "Confirmer",
       "confirmNamed": "Confirmer la dépense {{name}}",
       "seeReceipt": "Reçu",
@@ -2611,7 +2663,7 @@
       "noneFound": "Aucun résultat.",
       "do": "Classer ici",
       "done": "Classé dans ce dossier.",
-      "off": "Retirer du dossier",
+      "off": "Retirer",
       "offNamed": "Retirer {{name}} du dossier",
       "offDone": "Retiré du dossier. Rien n'est supprimé."
     },
@@ -2625,18 +2677,20 @@
       "due": "Échéance",
       "ht": "Total HT",
       "ttc": "Total TTC",
-      "owed": "Reste",
+      "owed": "Montant dû",
       "credited": "dont {{amount}} d'avoir",
       "situation": "Décompte n° {{n}}",
       "deposit": "Acompte",
       "pdf": "PDF",
       "pdfBusy": "Préparation…",
+      "htLine": "HT {{amount}}",
+      "vatLine": "TVA {{amount}}",
       "pdfNamed": "Ouvrir le PDF de {{name}}",
       "pdfFailed": "Le PDF n'a pas pu être préparé. Réessayez.",
       "state": {
         "draft": "Brouillon",
-        "sent": "À payer",
-        "partial": "Payée en partie",
+        "sent": "Non payée",
+        "partial": "Partiellement payée",
         "paid": "Payée",
         "overdue": "En retard",
         "credited": "Annulée par avoir"
@@ -2667,8 +2721,8 @@
       "do": "Encaisser",
       "named": "Encaisser {{name}}",
       "which": "Quelle facture le client a-t-il payée ?",
-      "none": "Aucune facture à payer dans ce dossier. Créez puis validez d'abord une facture.",
-      "owed": "Reste",
+      "none": "Aucune facture non payée dans ce dossier. Créez puis validez d'abord une facture.",
+      "owed": "Montant dû",
       "list": "Paiements reçus",
       "noneYet": "Aucun paiement reçu pour l'instant.",
       "on": "Date",
@@ -2695,7 +2749,7 @@
     "searchHint": "Nom du client",
     "hint": "Le maître d'ouvrage avec qui le marché sera conclu.",
     "none": "— Aucun client lié —",
-    "public": "Acheteurs publics",
+    "public": "Maîtres d'ouvrage publics",
     "others": "Autres clients",
     "create": "Créer le client « {{name}} »",
     "unlinked": "Aucun client lié",
@@ -2711,7 +2765,7 @@
     "non": "Non"
   },
   "buyers": {
-    "title": "Acheteurs publics",
+    "title": "Maîtres d'ouvrage publics",
     "help": "Les clients marqués comme maîtres d'ouvrage publics sont proposés comme maître d'ouvrage d'un nouvel appel d'offres.",
     "add": "Ajouter un maître d'ouvrage public",
     "edit": "Modifier le maître d'ouvrage public",
@@ -2735,7 +2789,7 @@
     "saved": "Maître d'ouvrage public enregistré",
     "removed": "Maître d'ouvrage public retiré",
     "noneYet": "Aucun maître d'ouvrage public n'est encore enregistré.",
-    "goConfig": "Ajouter des acheteurs publics"
+    "goConfig": "Ajouter des maîtres d'ouvrage publics"
   },
   "next": {
     "projectTitle": "Créer le projet",

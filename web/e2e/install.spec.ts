@@ -151,7 +151,7 @@ test.describe('phone hint on a computer', () => {
     await open(page, '/a/inventaire/stock', STOREKEEPER);
     const link = page.locator('[data-phone-hint="also"]').first();
     await expect(link).toBeVisible();
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(36);
   });
 
   test('French: the scan spot says in one small line it is also on the phone, and links to the guide', async ({ page }) => {

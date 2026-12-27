@@ -52,6 +52,7 @@ import {
   type PadKey,
 } from './logic';
 import './poste.css';
+import { unitLabel } from '../../i18n/seed-label';
 
 type Face = OpOutput<typeof employeesFaces>[number];
 type Tap = 'start' | 'pause' | 'done';
@@ -475,7 +476,7 @@ function Material({ run, me, onBack, onSent }: { run: BoardRun; me: string; onBa
     );
   }
 
-  const unit = units.data?.find((u) => u.id === item.baseUnitId)?.code ?? '';
+  const unit = unitLabel(units.data?.find((u) => u.id === item.baseUnitId)?.code ?? '');
   const qty = padQty(text);
   const send = async () => {
     if (sending.current || qty === null) return;

@@ -22,13 +22,13 @@ import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useSession } from '../../auth/session';
-import { useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { telHref, whatsappHref, whatsappText } from './relances-quick';
+import './journals.css';
 import './relances.css';
 
 type QueueRow = OpOutput<typeof collectionQueue>[number];
@@ -92,7 +92,6 @@ function errorKey(err: unknown): string {
 }
 
 export function RelancesPage() {
-  const journal = useAction().app.id === 'comptabilite' ? 'journal' : undefined;
   const { t } = useTranslation('compta');
   const client = useApiClient();
   const { transport } = useSession();
@@ -115,6 +114,8 @@ export function RelancesPage() {
   /** Customer whose quick action was just used: shows « Fait — suivant » on that card. */
   const [preferred, setPreferred] = useState<Record<string, string>>({});
   const [doneId, setDoneId] = useState<string | null>(null);
+  /** Marquer comme relancé writes a reminder that cannot be taken back: it asks first. */
+  const [markRow, setMarkRow] = useState<QueueRow | null>(null);
 
   if (settings.isPending || (settings.data?.enabled && queue.isPending)) {
     return <Loading rows={4} />;
@@ -124,7 +125,7 @@ export function RelancesPage() {
   }
   if (!settings.data?.enabled) {
     return (
-      <div className="mo-rel-page" data-bureau={journal} data-relances-page="">
+      <div className="mo-rel-page" data-bureau="journal" data-relances-page="">
         <Empty title={t('relances.offTitle')} help={t('relances.offHelp')} />
         {settings.data?.isOwner && (
           <p>
@@ -326,7 +327,7 @@ export function RelancesPage() {
   };
 
   return (
-    <div className="mo-rel-page" data-bureau={journal} data-relances-page="">
+    <div className="mo-rel-page" data-bureau="journal" data-relances-page="">
       <header className="mo-rel-header">
         <div>
           <h1>{t('relances.title')}</h1>
@@ -374,7 +375,8 @@ export function RelancesPage() {
 
             const contact = (action: typeof primary, main = false) => {
               if (!action) return null;
-              const cls = main ? 'o-btn o-btn--primary mo-rel-quick__btn' : 'o-btn o-btn--secondary';
+              // one card per customer: the way they prefer stands out, but a column of solid indigo would outshout the page
+              const cls = main ? 'o-btn o-btn--light-primary mo-rel-quick__btn' : 'o-btn o-btn--secondary';
               return 'href' in action ? (
                 <a key={action.id} className={cls} href={action.href} target={action.id === 'whatsapp' ? '_blank' : undefined} rel="noopener noreferrer" onClick={() => setDoneId(row.customerId)}>{action.name}</a>
               ) : (
@@ -494,7 +496,7 @@ export function RelancesPage() {
                       type="button"
                       className="o-btn o-btn--secondary mo-rel-quick__btn"
                       disabled={busy}
-                      onClick={() => void onMark(row)}
+                      onClick={() => setMarkRow(row)}
                     >
                       {t('relances.quick.mark')}
                     </button>
@@ -551,6 +553,27 @@ export function RelancesPage() {
             );
           })}
         </div>
+      )}
+
+      {markRow && (
+        <Dialog
+          title={t('relances.markConfirm.title', { name: markRow.customerName })}
+          onClose={() => setMarkRow(null)}
+          buttons={[
+            {
+              label: t('relances.quick.mark'),
+              primary: true,
+              onClick: () => {
+                const row = markRow;
+                setMarkRow(null);
+                void onMark(row);
+              },
+            },
+            { label: t('relances.pause.cancel'), onClick: () => setMarkRow(null) },
+          ]}
+        >
+          <p>{t('relances.markConfirm.body')}</p>
+        </Dialog>
       )}
 
       {emailPreview && (

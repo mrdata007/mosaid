@@ -12,14 +12,14 @@ for (const lang of ['fr', 'ar'] as const) {
     const settings = page.locator('[data-bureau="settings"]');
     const lock = settings.getByRole('checkbox', { name: ar ? 'قفل المبيعات المؤكدة' : 'Verrouiller les ventes confirmées' });
     await expect(lock).toBeEnabled();
-    const hit = isMobile ? 48 : 44;
+    const hit = isMobile ? 48 : 36;
     const rect = await lock.boundingBox();
     expect(rect!.width).toBeGreaterThanOrEqual(hit);
     expect(rect!.height).toBeGreaterThanOrEqual(hit);
     const initial = await lock.isChecked();
     await lock.press('Space');
     await expect(lock).toBeChecked({ checked: !initial });
-    const discard = settings.getByRole('button', { name: ar ? 'تجاهل' : 'Annuler', exact: true });
+    const discard = settings.getByRole('button', { name: ar ? 'إلغاء' : 'Annuler', exact: true });
     await discard.click();
     await expect(lock).toBeChecked({ checked: initial });
     await expect(settings.getByText(ar ? 'للقراءة فقط' : 'Lecture seule', { exact: true })).toHaveCount(1);

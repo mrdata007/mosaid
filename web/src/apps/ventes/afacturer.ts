@@ -9,6 +9,7 @@
 //   Inventaire delivery form, screens.ts).
 // - Commandes faisant l'objet d'une vente incitative (V-09): no upsell rule in the database, so the list is
 //   always empty: the header and the reference's help box (verdict A3 V5-15).
+import { showStubs } from '../../views/replica';
 import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import { deliveriesList } from '@erp/contract';
@@ -108,7 +109,7 @@ const col = (id: string, extra: Partial<ColumnDef<never>> = {}): ColumnDef<never
 
 export const VENTES_INCITATIVES_LIST = defineEmptyList({
   key: 'ventes.ventesIncitatives',
-  columns: [col('number', { width: 110 }), col('orderDate', { width: 160 }), col('customer', { grow: true }), col('activity', { width: 63 }), col('total', { width: 122 }), col('invoiceStatus', { width: 139 })],
+  columns: [col('number', { width: 110 }), col('orderDate', { width: 160 }), col('customer', { grow: true }), col('activity', { width: 63 }), col('total', { width: 122 }), col('invoiceStatus', { width: showStubs() ? 139 : 170 })],
   search: { filters: [], groupBys: [], searchFields: [], defaultFilters: [], maxGroupBys: 1 },
   sortFields: [],
   defaultSort: { field: 'date', dir: 'desc' },

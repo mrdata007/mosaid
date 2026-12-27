@@ -38,7 +38,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="o-field" data-readonly="">
       <span className="o-field__label">{label}</span>
-      <div className="o-field__value">{children}</div>
+      <div className="o-field__value">{typeof children === 'string' ? <bdi>{children}</bdi> : children}</div>
     </div>
   );
 }

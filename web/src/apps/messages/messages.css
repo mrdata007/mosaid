@@ -14,8 +14,8 @@
   color: var(--mo-text);
 }
 
-/* the light accent of the dark theme is for text; a whole message takes the darker one of the buttons */
-[data-theme="dark"] .mo-msg { --msg-mine: var(--btn-top); }
+/* the light accent of the dark theme is for text; a whole message takes the solid colour of the main button */
+[data-theme="dark"] .mo-msg { --msg-mine: var(--mo-indigo); }
 
 /* Only the list and the conversation scroll, never the page. It keeps its room at the bottom for the floating assistant
    button, so that button never sits on the writing box. */

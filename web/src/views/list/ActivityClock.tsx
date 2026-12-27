@@ -20,6 +20,7 @@ export function ActivityClock({ state, className, written }: { state: unknown; c
   return (
     <><span className={className ? `o-activity-clock ${className}` : 'o-activity-clock'} data-state={s} role="img" aria-label={label} title={label}>
       <ClockIcon />
-    </span>{written && s !== 'none' && <span className="o-activity-text">{label}</span>}</>
+    </span>{/* short words beside the clock: the whole sentence (the clock's name) was cut in a column */}
+    {written && s !== 'none' && <span className="o-activity-text">{t(`activityView.due.${s}`)}</span>}</>
   );
 }

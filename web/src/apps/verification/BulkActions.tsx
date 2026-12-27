@@ -79,10 +79,10 @@ export function BulkActions({ selected, selecting, onClear, onProcessed, onBusy 
         <progress max={run.cards.length} value={results.length} aria-label={t('bulk.progress')} />
         <span dir="ltr">{t('bulk.completed', { n: results.length, total: run.cards.length })}</span>
         {phase === 'error' && <p role="alert">{t('bulk.interrupted')}</p>}
-        <p>{t('bulk.approved', { n: counts.approved })}</p>
-        <p>{t('bulk.rejected', { n: counts.rejected })}</p>
-        <p>{t('bulk.skipped', { n: counts.skipped })}</p>
-        {!running && results.length < run.cards.length && <p>{t('bulk.remaining', { n: run.cards.length - results.length })}</p>}
+        <p>{t('bulk.approved', { count: counts.approved })}</p>
+        <p>{t('bulk.rejected', { count: counts.rejected })}</p>
+        <p>{t('bulk.skipped', { count: counts.skipped })}</p>
+        {!running && results.length < run.cards.length && <p>{t('bulk.remaining', { count: run.cards.length - results.length })}</p>}
         {skipped.length > 0 && <ul>{skipped.map(r => {
           if (r.outcome === 'approved' || r.outcome === 'rejected') return null;
           const card = cards.get(r.checkId)!;

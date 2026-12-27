@@ -29,4 +29,5 @@
 
   ul { padding-inline-start: var(--mo-s-4); }
   details > * + * { margin-block-start: var(--mo-s-2); }
+  h2 { font: var(--mo-weight-bold) var(--mo-text-md) / var(--mo-leading-tight) var(--mo-font-ui); }
 }

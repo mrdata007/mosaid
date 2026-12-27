@@ -26,7 +26,7 @@ async function pdfOf(page: Page, trigger: () => Promise<void>, tag: string): Pro
   const path = join(tmpdir(), `fc-${tag}.pdf`);
   writeFileSync(path, buf);
   const text = buf.subarray(0, 4).toString() === '%PDF' ? execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8' }) : '';
-  return { text: text.replace(/[  ]/g, ' '), bytes: buf.length, url };
+  return { text: text.replace(/[ ]/g, ' '), bytes: buf.length, url };
 }
 
 test('Invoice PDF: number, customer, ICE and totals match the sheet', async () => {

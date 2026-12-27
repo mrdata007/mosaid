@@ -115,7 +115,7 @@ describe('desktop (owner)', () => {
     show(estimate());
     expect(screen.queryByRole('button', { name: 'Enlever' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Actions de la ligne « Profilé IPE 200 »' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Article du stock', 'Prix depuis mes achats', 'Enlever']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Produit du stock', 'Prix depuis mes achats', 'Enlever']);
     // a labour line has no stock item to pick
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Actions de la ligne « Soudeur »' }));

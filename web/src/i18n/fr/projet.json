@@ -1,4 +1,10 @@
 {
+  "filterSets": {
+    "validatedLines": "Validées",
+    "draftLines": "Brouillons",
+    "archivedTasks": "Archivées",
+    "unassignedTasks": "Non assignées"
+  },
   "jumpStage": "Aller à une étape",
   "pendingHours": "En attente",
   "reviewEntry": "Examiner",
@@ -39,9 +45,9 @@
   "taskState": {
     "in_progress": "En cours",
     "changes_requested": "Changements demandés",
-    "approved": "Approuvé",
-    "done": "Terminé",
-    "cancelled": "Annulé"
+    "approved": "Approuvée",
+    "done": "Terminée",
+    "cancelled": "Annulée"
   },
   "priority": {
     "0": "Normale",
@@ -49,14 +55,18 @@
   },
   "lineStatus": {
     "draft": "Brouillon",
-    "validated": "Validé"
+    "validated": "Validée"
   },
   "filters": {
+    "draft": "Brouillons",
+    "accepted": "Acceptés",
+    "closed": "Clôturés",
+    "cancelled": "Annulés",
     "mine": "Mes projets",
-    "open": "En cours",
+    "open": "Ouverts",
     "favourites": "Mes favoris",
     "unassigned": "Non assigné",
-    "archived": "Archivé",
+    "archived": "Archivés",
     "myTasks": "Mes tâches",
     "high": "Prioritaires",
     "late": "En retard",
@@ -125,6 +135,7 @@
   },
   "directory": {
     "all": "Tous",
+    "allTasks": "Toutes",
     "filters": "Filtres des projets",
     "byStatus": "Par statut",
     "sheet": "Fiche projet",
@@ -380,7 +391,7 @@
     "task_done": "Tâche terminée",
     "task_cancelled": "Tâche annulée",
     "quote": "Devis",
-    "sales_order": "Bon de commande",
+    "sales_order": "Commande client",
     "delivery_posted": "Livraison validée",
     "invoice_posted": "Facture validée",
     "credit_note_posted": "Avoir validé",
@@ -396,6 +407,9 @@
     "moveRefused": "Déplacement refusé : la carte reste à sa place.",
     "newStage": "+ Étape",
     "noProject": "Projet introuvable.",
+    "title": "Tâches du projet",
+    "pick": "Choisissez un projet pour voir ses tâches.",
+    "seeProjects": "Voir les projets",
     "noStage": "Aucune étape pour l'instant. Créez-en une.",
     "quickCreate": "Créer une tâche",
     "quickPlaceholder": "par ex. Découper les panneaux",
@@ -412,7 +426,7 @@
     "name": "Nom de l'étape",
     "folded": "Repliée dans le tableau",
     "closed": "Étape de clôture",
-    "closedNote": "Déposée ici, une tâche passe à « Terminé » ; sortie, elle repasse « En cours ». Les tâches déjà présentes ne changent pas."
+    "closedNote": "Déposée ici, une tâche passe à « Terminée » ; sortie, elle repasse « En cours ». Les tâches déjà présentes ne changent pas."
   },
   "subtasks": {
     "empty": "Aucune sous-tâche.",

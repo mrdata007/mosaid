@@ -20,6 +20,7 @@ import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { refusalText } from './receptions';
 import { isStockSiteScoped } from './site-scope';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:lots.${s}` as LabelKey;
 const s = (x: string) => `inventaire:stockSettings.${x}` as LabelKey;
@@ -57,7 +58,7 @@ export const LOTS_LIST = defineList({
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (r) => (r.expired ? 'expired' : 'valid'), badge: lotBadge, width: 130 },
     { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), sort: 'location', width: 170, priority: 4 },
     { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110 },
-    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80, priority: 2 },
+    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => unitLabel(r.unitCode), width: 80, priority: 2 },
   ],
   search: {
     filters: [

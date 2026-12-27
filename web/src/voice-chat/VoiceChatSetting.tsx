@@ -118,7 +118,7 @@ export function VoiceChatSetting() {
           <div className="o-settings__left" />
           <div className="o-settings__right">
             <div className="o-settings__title">{t('voice.idle')}</div>
-            <div className="o-settings__desc">{s.on ? t('voice.settingOn', { month: minutes(s.monthSecondsLeft), day: minutes(s.daySecondsLeft) }) : t('voice.settingOff')}</div>
+            <div className="o-settings__desc">{s.on ? t('voice.settingOn', { month: t('voice.minutes', { count: minutes(s.monthSecondsLeft) }), day: t('voice.minutes', { count: minutes(s.daySecondsLeft) }) }) : t('voice.settingOff')}</div>
             <label className="mo-talk-setting__switch">
               <input type="checkbox" role="switch" className="o-check" checked={s.on} aria-checked={s.on} disabled={busy} onChange={toggle} />
               {s.on ? t('voice.disable') : t('voice.enable')}

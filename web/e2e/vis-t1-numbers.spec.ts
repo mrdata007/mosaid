@@ -181,7 +181,7 @@ for (const w of WIDTHS) {
         expect(await splitWords(page, '.o-list__row > [data-col="number"]')).toEqual([]);
         expect(await splitNumbers(page, '.o-list__row')).toEqual([]);
         // the audit saw the list cut behind the Nouvelle facture dialog (fw1 new-invoice-leave at 894 px)
-        await page.locator('.o-cp__start .o-btn--primary').first().click();
+        await page.locator(':is(.o-cp__start, .o-cp__actions) .o-btn--primary').first().click();
         await expect(page.getByRole('dialog')).toHaveCount(1);
         await settle(page);
         await shot(page, 'factures-list-dialog', w, lang);

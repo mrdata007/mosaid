@@ -173,20 +173,20 @@ export function ChequesEmis() {
 
   return (
     <div className="o-pf-view" data-bureau="journal">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} actions={
+        <button type="button" className="o-btn o-btn--secondary" disabled={!q.data} onClick={() => setExporting(true)}>
+          {label('compta:portefeuille.export' as LabelKey)}
+        </button>
+      } />
       <div className="o-content o-pf-content">
-        <p className="o-pf-note" role="note">
-          {label(k('note'))}
-        </p>
         {q.data?.length === 0 && body}
         <Totals />
         <ChequeAlertsBanner />
-        <div className="o-pf-header__actions">
-          <button type="button" className="o-btn o-btn--secondary" disabled={!q.data} onClick={() => setExporting(true)}>
-            {label('compta:portefeuille.export' as LabelKey)}
-          </button>
-        </div>
         {q.data?.length !== 0 && body}
+        {/* below the list, so that its first line stays high on the screen */}
+        <p className="o-pf-note" role="note">
+          {label(k('note'))}
+        </p>
       </div>
     </div>
   );

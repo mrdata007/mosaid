@@ -40,7 +40,7 @@ export function BillingPeriod({ period, onChange, freeMonths }: {
       <button type="button" aria-pressed={period === 'semiannual'} onClick={() => onChange('semiannual')}>{t('pricing.semiannual')}</button>
       <button type="button" aria-pressed={period === 'yearly'} onClick={() => onChange('yearly')}>
         {t('pricing.annual')}
-        <span>{t('pricing.free', { months: freeMonths })}</span>
+        <span>{t('pricing.free', { count: freeMonths })}</span>
       </button>
     </div>
   );

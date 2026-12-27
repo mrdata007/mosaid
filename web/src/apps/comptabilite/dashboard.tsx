@@ -11,7 +11,7 @@ import { lazy, Suspense, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { grants } from '../permissions';
-import { i18n } from '../../i18n';
+import { i18n, withArabic } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { formatBigIntMoney } from '../../i18n/format';
 import { usePlan } from '../../plan/context';
@@ -36,7 +36,7 @@ import '../../views/bureau/bureau.css';
 import './dashboard.css';
 
 type Dashboard = OpOutput<typeof accountingDashboard>;
-const NewInvoiceDialog = lazy(() => import('../ventes/factures.new').then(m => ({ default: m.NewInvoiceDialog })));
+const NewInvoiceDialog = lazy(() => withArabic(import('../ventes/factures.new')).then(m => ({ default: m.NewInvoiceDialog })));
 const k = (s: string) => `compta:dashboard.${s}` as LabelKey;
 const mk = (s: string) => `compta:money.${s}` as LabelKey;
 const BASE = '/a/comptabilite';
@@ -240,7 +240,7 @@ function DueChart({ values }: { values: NonNullable<Card['due']> }) {
       <figcaption>{label(k('dueChart'))}</figcaption>
       <dl>
         {amounts.map(({ period, amount }) => (
-          <div key={period}>
+          <div key={period} data-past={period === 'earlier' || period === 'lastWeek' || undefined}>
             <dt>{label(k(`buckets.${period}`))}</dt>
             <dd><bdi dir="ltr">{formatBigIntMoney(amount)}</bdi></dd>
             <svg aria-hidden="true" viewBox="0 0 1000 1" preserveAspectRatio="none">

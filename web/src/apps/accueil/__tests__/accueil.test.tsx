@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, planStatus, moneyDirectorAccess, moneyFinanceWeekly, moneyWeekly, moneyWeeklyEmail, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, planStatus, moneyDirectorAccess, moneyFinanceWeekly, moneyWeekly, moneyWeeklyEmail, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, chantiersList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ import { addDays, todayIso } from '../../pointage/logic';
 import { ordersAggregateFixture } from '../../ventes/commandes.fixtures';
 import { invoicesAggregateFixture } from '../../ventes/factures.fixtures';
 
-const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
+const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, chantiersList.name];
 
 function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}, company = companyServer({ isOwner: false })) {
   const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...company, ...accueilServer(permissions, { today: todayIso(), ...o })], {
@@ -67,7 +67,7 @@ describe('Mosaid Finance access', () => {
   it('offers a single link from Accueil without reading financial detail', async () => {
     const { inputs } = renderAt('/a/accueil/accueil', OWNER, [access(true)], {}, companyServer({ isOwner: true }));
     await tileIds();
-    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/resume"]')).toHaveAccessibleName('Mosaid Finance, Beta'));
+    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/resume"]')).toHaveAccessibleName('Mosaid Finance, Bêta'));
     expect(document.querySelector('[data-next-receipts]')).toBeInTheDocument();
     expect(inputs(moneyWeekly.name)).toEqual([]);
     expect(inputs(moneyFinanceWeekly.name)).toEqual([]);
@@ -166,8 +166,8 @@ describe('logic', () => {
   it('asks only the ops this person may call', () => {
     const none = { attendance: false, requests: false, papers: false };
     expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, expiry: true, sites: true, photos: false, activities: true, ...none, requests: true });
-    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, expiry: false, sites: true, photos: false, activities: true, ...none });
-    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, expiry: false, sites: true, photos: false, activities: true, ...none });
+    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, expiry: false, sites: false, photos: false, activities: true, ...none });
+    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, expiry: false, sites: false, photos: false, activities: true, ...none });
     // S7: sheets to validate need both the list's code and the validating screen's; papers need drive.view
     expect(wanted(new Set(['attendance.approve']))).toMatchObject({ attendance: false });
     expect(wanted(new Set(['attendance.approve', 'attendance.draft']))).toMatchObject({ attendance: true });
@@ -177,7 +177,7 @@ describe('logic', () => {
     expect(wanted(new Set(['employees.view']))).toMatchObject({ photos: false });
   });
 
-  it('shop phone / site device (only shop-safe codes): projects.list and stock.reorder never asked', () => {
+  it('shop phone / site device (only shop-safe codes): chantiers.list and stock.reorder never asked', () => {
     const src = readFileSync(join(process.cwd(), '../db/src/permissions.ts'), 'utf8');
     const db = [...src.matchAll(/code: '([a-z_]+\.[a-z_]+)'[^}]*shopSafe: true/g)].map((m) => m[1]);
     expect([...SHOP_SAFE_CODES].sort()).toEqual(db.sort());
@@ -185,7 +185,8 @@ describe('logic', () => {
     expect(isOfficeMember(shop)).toBe(false);
     expect(isOfficeMember(new Set())).toBe(false);
     expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, expiry: false, sites: false, photos: false, activities: false, attendance: false, requests: false, papers: false });
-    expect(wanted(new Set(['stock.view_movements', 'sales.view']))).toMatchObject({ stock: true, sites: true });
+    expect(wanted(new Set(['stock.view_movements', 'sales.view']))).toMatchObject({ stock: true, sites: false });
+    expect(wanted(new Set(['sites.view']))).toMatchObject({ sites: true });
   });
 
   it('a null section or a figure not asked has no tile (never a 0)', () => {
@@ -322,7 +323,7 @@ describe('Accueil page', () => {
     const owed = tile('owed');
     expect(within(owed).getByText('Les clients me doivent')).toBeInTheDocument();
     expect(within(tile('owe')).getByText('Je dois payer')).toBeInTheDocument();
-    expect(owed.textContent).toContain('7 factures impayées');
+    expect(owed.textContent).toContain('7 factures non payées');
     // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in this tile
     expect(owed.querySelector('[data-line="late"]')).toBeNull();
     expect(owed.querySelector('a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
@@ -339,7 +340,7 @@ describe('Accueil page', () => {
       ['J-12', 'green'],
     ]);
     expect(tile('tenders').querySelector('a')?.getAttribute('href')).toBe('/a/marches/echeances');
-    expect(tile('sites').querySelector('a')?.getAttribute('href')).toBe('/a/projet/projets?f=accepted');
+    expect(tile('sites').querySelector('a')?.getAttribute('href')).toBe('/a/chantiers/chantiers?f=ongoing');
     expect(tile('stock').querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/reassort');
     expect(within(tile('stock')).getByText('Stock bas')).toBeInTheDocument();
     expect(tile('purchases').querySelector('[data-line="orders"]')?.textContent).toContain('à recevoir');
@@ -418,8 +419,8 @@ describe('Accueil page', () => {
 
   it('ventes: only what sales and payments show; ops of other rights never called', async () => {
     const { asked } = renderAt('/a/accueil/accueil', VENTES_ONLY);
-    await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'next', 'sites']));
-    expect(asked()).toEqual([accountingDashboard.name, projectsList.name].sort());
+    await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'next']));
+    expect(asked()).toEqual([accountingDashboard.name]);
     // one primary action on the page: Nouveau devis at the top; the late-invoices button is secondary
     expect(document.querySelector('.design-strip[data-urgent] a')).toHaveClass('o-btn--secondary');
     expect(document.querySelector('.o-home__head a')).toHaveClass('o-btn--primary');
@@ -430,16 +431,16 @@ describe('Accueil page', () => {
     expect(screen.queryByText('Trésorerie')).toBeNull();
   });
 
-  it('checker: À vérifier and the jobs; the dashboard is not even asked', async () => {
+  it('checker: À vérifier; the dashboard is not even asked, nor the sites without sites.view', async () => {
     const { asked } = renderAt('/a/accueil/accueil', CHECKER_ONLY);
-    await waitFor(async () => expect(await tileIds()).toEqual(['check', 'sites']));
-    expect(asked()).toEqual([checksWaitingAny.name, projectsList.name].sort());
+    await waitFor(async () => expect(await tileIds()).toEqual(['check']));
+    expect(asked()).toEqual([checksWaitingAny.name]);
     expect(tile('check').querySelector('a')?.getAttribute('href')).toBe('/a/verification/attente');
   });
 
   it('employees.edit: the photos to take, opening Employés › Photo manquante', async () => {
     renderAt('/a/accueil/accueil', ['employees.view', 'employees.edit']);
-    await waitFor(async () => expect(await tileIds()).toEqual(['photos', 'sites']));
+    await waitFor(async () => expect(await tileIds()).toEqual(['photos']));
     expect(tile('photos').querySelector('.o-accueil__big')?.textContent).toBe('3');
     expect(within(tile('photos')).getByText('Photos à prendre')).toBeInTheDocument();
     expect(tile('photos').querySelector('a')?.getAttribute('href')).toBe('/a/employes/photo-manquante');
@@ -508,7 +509,7 @@ describe('Accueil page', () => {
   });
 
   it('everything fails: the error state with Réessayer', async () => {
-    renderAt('/a/accueil/accueil', CHECKER_ONLY, [failure(checksWaitingAny, 403, 'forbidden'), failure(projectsList, 403, 'forbidden')]);
+    renderAt('/a/accueil/accueil', CHECKER_ONLY, [failure(checksWaitingAny, 403, 'forbidden')]);
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
   });
@@ -620,7 +621,8 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
     expect(money(card.querySelector('[data-next="week"]')?.textContent)).toContain('Dans les 7 prochains jours4 500,00 DH');
     expect(money(card.querySelector('[data-next="later"]')?.textContent)).toContain('Après 30 jours20 075,50 DH');
     expect(card.textContent).toContain('Sous 30 jours');
-    expect(within(card).getByRole('link', { name: 'Argent attendu' }).getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
+    // no list shows exactly these invoices, so the card opens none
+    expect(within(card).queryByRole('link')).toBeNull();
     expect(inputs(receivablesAging.name).map((i) => i.asOf).sort()).toEqual(Object.values(upcomingAsOf(todayIso())).sort());
   });
 
@@ -665,13 +667,13 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
       renderAt('/a/accueil/accueil', OWNER, [fixture(accountingDashboard, { ...dashboardFor(OWNER), sales: { draft: { count: 0, centimes: 0 }, unpaid: { count: 812, centimes: 2_366_351_240 }, overdue: { count: 3, centimes: 960_000 } } })]);
       await waitFor(() => expect(tile('owed')).toBeInTheDocument());
       expect(within(tile('owed')).getByText('الزبناء مدينون لي')).toBeInTheDocument();
-      expect(within(tile('owe')).getByText('عليّ أن أدفع')).toBeInTheDocument();
+      expect(within(tile('owe')).getByText('عليّ أداؤه')).toBeInTheDocument();
       const fit = tile('owed').querySelector('.o-accueil__big .o-fit') as HTMLElement;
       // the app writes money with Latin digits in both languages (format.ts LOCALE fr-MA): the hint counts those
       expect(money(fit.textContent)).toBe('23 663 512,40 DH');
-      expect(fit.textContent).toMatch(/^[0-9  ,DH]+$/);
+      expect(fit.textContent).toMatch(/^[0-9  ,DH]+$/);
       expect(fit.getAttribute('dir')).toBe('ltr');
-      expect(money(fit.getAttribute('title'))).toBe('23 663 512,40 DH');
+      expect(money(fit.getAttribute('title'))).toBe('\u206623 663 512,40 DH\u2069');
       expect(fit.style.getPropertyValue('--o-fit-chars')).toBe('16');
       expect(fit.querySelectorAll('wbr')).toHaveLength(2);
       const card = (await screen.findByText('مال منتظر', {}, { timeout: 10_000 })).closest('li') as HTMLElement;

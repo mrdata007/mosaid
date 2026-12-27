@@ -82,8 +82,8 @@ describe('C1a Configuration › Acheteurs publics', { timeout: 60_000 }, () => {
   it('lists the buyers; adds an existing customer with its type; takes a mark off', async () => {
     const customer = demoCustomers()[0]!;
     const { user, calls } = renderAt('/a/marches/configuration', { first: [fixture(publicBuyersSet, { ok: true })] });
-    const block = await screen.findByRole('region', { name: 'Acheteurs publics' }, { timeout: 20_000 });
-    const table = await within(block).findByRole('table', { name: 'Acheteurs publics' });
+    const block = await screen.findByRole('region', { name: "Maîtres d'ouvrage publics" }, { timeout: 20_000 });
+    const table = await within(block).findByRole('table', { name: "Maîtres d'ouvrage publics" });
     expect(within(table).getByText('Commune Démo')).toBeInTheDocument();
     expect(within(table).getByText('Collectivité')).toBeInTheDocument();
     await user.click(within(block).getByRole('button', { name: "Ajouter un maître d'ouvrage public" }));
@@ -107,7 +107,7 @@ describe('C1a Configuration › Acheteurs publics', { timeout: 60_000 }, () => {
 
   it('read only without partners.edit (no add, no remove)', async () => {
     renderAt('/a/marches/configuration', { codes: ROLE_CODES.owner.filter((c) => c !== 'partners.edit') });
-    const block = await screen.findByRole('region', { name: 'Acheteurs publics' }, { timeout: 20_000 });
+    const block = await screen.findByRole('region', { name: "Maîtres d'ouvrage publics" }, { timeout: 20_000 });
     await within(block).findByText('Commune Démo');
     expect(within(block).queryByRole('button', { name: "Ajouter un maître d'ouvrage public" })).toBeNull();
     expect(within(block).queryByRole('button', { name: /^Retirer/ })).toBeNull();

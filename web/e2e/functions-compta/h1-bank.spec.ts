@@ -71,7 +71,7 @@ test('Tableau de bord: Solde bancaire, Caisse par défaut, Versement en banque',
   await pinIfAsked(o, 1500);
   await expect(o.getByText(/Solde bancaire enregistré/)).toBeVisible({ timeout: 10_000 }).catch(() => undefined);
   await o.waitForTimeout(1000);
-  const txt = (await o.locator('main').innerText()).replace(/[  ]/g, ' ');
+  const txt = (await o.locator('main').innerText()).replace(/[ ]/g, ' ');
   const shown = txt.includes('125 000,50');
   rec('comptabilite', 'Saisir le solde bancaire / Mettre à jour le solde (primary)', shown ? '✅' : '❌', shown ? 'balance 125 000,50 DH shown on the Banque card' : 'balance not shown after saving');
   await shot(o, 'comptabilite', 'dash-solde');

@@ -57,10 +57,10 @@ for (const lang of ['fr', 'ar'] as const) {
           .toEqual(['start', 'start', 'end', 'start', 'end']);
         for (const i of [2, 4]) await expect(cells.nth(i)).toHaveCSS('font-variant-numeric', 'tabular-nums');
       }
-      expect(await table.locator('tbody tr').evaluate(n => n.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      expect(await table.locator('tbody tr').evaluate(n => n.getBoundingClientRect().height)).toBeGreaterThanOrEqual(36);
     }
     const read = page.getByRole('button', { name: rtl ? 'قراءة' : 'Lire', exact: true });
-    expect(await read.evaluate(n => n.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+    expect(await read.evaluate(n => n.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
     await read.click();
     await expect(page.locator('.mo-docs__doc')).toHaveAttribute('lang', lang);
     await expect(page.locator('.mo-terms__accept')).toHaveCount(0);

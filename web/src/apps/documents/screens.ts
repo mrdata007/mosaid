@@ -2,6 +2,7 @@
 // lists are pages of their own (the workspace panel and the inspector are not generic views); M-DO-31 is a
 // generic list over drive_documents.list; DO-90 a settings page; DO-21 workspace workflows; DO-22 / 23 stub lists (replica only).
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/parametres';
 import '../../i18n/ns/documents';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';
@@ -17,6 +18,7 @@ import { EspacesPage, ESPACE_FORM } from './espaces';
 import { EtiquettesPage } from './etiquettes';
 import { docTypeName } from './Inspector';
 import { PaperFilters } from './PaperFilters';
+import { folderNameLabel } from './folder-label';
 import { WorkspaceActionsPage } from './WorkspaceActions';
 import '../../views/bureau/bureau.css';
 import './documents.css';
@@ -28,7 +30,7 @@ const k = (s: string) => `documents:${s}` as LabelKey;
 type Doc = RowOf<typeof driveDocumentsList>;
 const EXPIRY = {
   expired: { tone: 'danger', s: 'danger', labelKey: k('expiry.expired') },
-  soon: { tone: 'warning', s: 'warning', labelKey: k('expiry.soon') },
+  soon: { tone: 'warning', s: 'warn', labelKey: k('expiry.soon') },
   valid: { tone: 'success', s: 'ok', labelKey: k('expiry.valid') },
 } as const;
 const expiryGroup = codeGroups({ expiry: k('expiry') });
@@ -44,7 +46,7 @@ export const PIECES_LIST = defineList({
     { id: 'name', labelKey: k('pieces.columns.name'), widget: 'text', value: (r: Doc) => r.name, sort: 'name', grow: true, strong: true },
     // the type in words (FR / AR), not its code: a vault type's name, a free type's own code (audit 2026-12-01)
     { id: 'docType', labelKey: k('pieces.columns.docType'), widget: 'text', value: (r: Doc) => (r.docType ? docTypeName(r.docType) : null), width: 180 },
-    { id: 'folder', labelKey: k('pieces.columns.folder'), widget: 'text', value: (r: Doc) => r.folderName, width: 140 },
+    { id: 'folder', labelKey: k('pieces.columns.folder'), widget: 'text', value: (r: Doc) => (r.folderName ? folderNameLabel(r.folderName) : null), width: 140 },
     { id: 'issuedOn', labelKey: k('pieces.columns.issuedOn'), widget: 'date', value: (r: Doc) => r.issuedOn, width: 110 },
     { id: 'expiresOn', labelKey: k('pieces.columns.expiresOn'), widget: 'date', value: (r: Doc) => r.expiresOn, sort: 'expires', width: 110 },
     { id: 'expiry', labelKey: k('pieces.columns.expiry'), widget: 'badge', value: (r: Doc) => r.expiryState, badge: (r: Doc) => (r.expiryState ? EXPIRY[r.expiryState] : null), width: 120 },
@@ -64,7 +66,7 @@ export const PIECES_LIST = defineList({
     defaultFilters: [],
     maxGroupBys: 1,
   },
-  groupLabel: (by, key, label) => (by === 'doc_type' && key ? docTypeName(key) : expiryGroup(by, key, label)),
+  groupLabel: (by, key, label) => (by === 'doc_type' && key ? docTypeName(key) : by === 'folder' && label ? folderNameLabel(label) : expiryGroup(by, key, label)),
   sortFields: ['name', 'expires'],
   defaultSort: { field: 'expires', dir: 'asc' },
   pageSize: 80,

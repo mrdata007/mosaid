@@ -25,7 +25,7 @@ test('Relevé client: choose a customer, balances, PDF and Excel', async () => {
     await box.pressSequentially(cu.name.slice(0, 5), { delay: 60 });
     await o.getByRole('option').first().dispatchEvent('mousedown');
     await o.waitForTimeout(1500);
-    const txt = (await o.locator('main').innerText()).replace(/[  ]/g, ' ').replace(/\s+/g, ' ');
+    const txt = (await o.locator('main').innerText()).replace(/[ ]/g, ' ').replace(/\s+/g, ' ');
     console.log('RELEVE', txt.slice(0, 700));
     await shot(o, C, 'releve-client');
     const files: string[] = [];

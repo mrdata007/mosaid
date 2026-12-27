@@ -164,7 +164,7 @@ a.o-accueil__tile:focus-visible {
 
 .o-accueil__chip {
   display: inline-block;
-  min-inline-size: 44px;
+  min-inline-size: var(--design-hit, 44px);
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
@@ -175,8 +175,8 @@ a.o-accueil__tile:focus-visible {
 }
 
 .o-accueil__chip[data-chip="green"] {
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
 }
 
 .o-accueil__chip[data-chip="orange"] {
@@ -185,8 +185,8 @@ a.o-accueil__tile:focus-visible {
 }
 
 .o-accueil__chip[data-chip="red"] {
-  background: var(--o-color-badge-danger);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
 }
 
 .o-accueil__none {
@@ -239,7 +239,7 @@ a.o-accueil__tile:focus-visible {
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid currentcolor;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: 700;
 }
 .o-accueil__read {
@@ -306,7 +306,7 @@ a.o-accueil__tile:focus-visible {
 .o-accueil__next-link {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   color: var(--o-color-link);
   font-weight: var(--o-font-weight-strong);
 }
@@ -327,8 +327,8 @@ a.o-accueil__tile:focus-visible {
 
 /* Make the next action reachable even for a profile with no dashboard tiles. */
 [data-customer] .o-accueil-view :is(.o-state__actions .o-btn, .o-state--error .o-btn, .o-accueil__retry) {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-hit);
+  min-inline-size: var(--design-hit);
 }
 
 /* Accueil, owner decision 2026-12-17 (option A "Aujourd'hui d'abord"): money row, Aujourd'hui (late invoices + the
@@ -340,9 +340,10 @@ html[data-customer] .o-accueil:has(.o-homepage) {
   --home-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent), 0 0 0 var(--o-hairline) var(--home-rule);
   --home-danger-wash: color-mix(in srgb, var(--design-danger) 9%, var(--mo-surface));
   --home-radius: var(--mo-s-5);
-  background: var(--mo-surface-2);
+  background: var(--design-page); /* the page colour of every other app */
   padding: var(--mo-s-7);
   color: var(--mo-text);
+  @media (width >= 48em) { --home-shadow: 0 0 0 var(--o-hairline) var(--home-rule); }
 }
 
 .o-homepage {
@@ -351,7 +352,7 @@ html[data-customer] .o-accueil:has(.o-homepage) {
   gap: var(--mo-s-7);
   inline-size: 100%;
   min-inline-size: 0;
-  max-inline-size: 72rem;
+  max-inline-size: 100rem;
   margin-inline: auto;
 }
 
@@ -370,7 +371,7 @@ html[data-customer] .o-accueil:has(.o-homepage) {
 
 html[data-customer] .o-homepage .o-home-title {
   margin: 0;
-  font: 800 var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+  font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
 }
 
 .o-homepage section { display: flex; flex-direction: column; gap: var(--mo-s-4); }
@@ -396,7 +397,10 @@ html[data-customer] .o-homepage .o-home-title {
 
 /* cards: one look for every row */
 .o-homepage .o-accueil__grid { gap: var(--mo-s-4); }
-.o-home__money,
+/* the page's own gap spaces the blocks */
+[data-customer] .o-homepage .o-accueil__grid { margin-block-start: 0; }
+/* three figures take the whole row; a lone task tile stays small */
+.o-home__money { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .o-home__tasks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .o-home__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
@@ -655,6 +659,9 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 
 .o-homepage .o-accueil__start { align-self: start; }
 
+/* the greeting where every list has its title (12 px under the bar) */
+html[data-customer] .o-accueil:has(.o-homepage) { padding-block-start: var(--mo-s-4); }
+
 @media (width < 64em) {
   .o-home__money,
   .o-home__tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -730,4 +737,9 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
   .o-home-stat > .o-home-hint { position: static; }
 
   .o-home-dates .o-accueil__ref { min-block-size: var(--mo-s-10); }
+}
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .o-accueil .o-homepage { margin-inline: 0 auto; }
 }

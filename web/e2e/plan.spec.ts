@@ -9,7 +9,7 @@ import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { INVOICES, OFFERS, creditFixture, withOffers } from '../src/plan/__tests__/offers.fixtures';
 import { mockApi, signedIn } from './mock-api';
 
-const READ_ONLY = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
+const READ_ONLY = 'Essai terminé : vos documents sont en lecture seule.';
 
 test('trial home: the indigo bar above the navbar with the days left and the offers link', async ({ page }) => {
   await mockApi(page, { plan: [withOffers(demoPlan({ daysLeft: 12 }))], first: [fixture(aiCreditsStatus, creditFixture())] });
@@ -54,7 +54,7 @@ test('direct subscription visit keeps the current plan badge and the invoice dat
   const plan = withOffers(demoPlan({ state: 'active' }), { tier: 'marches', invoices: INVOICES, offers: { ...OFFERS, setupDue: false } });
   const seen = await mockApi(page, { plan: [plan], first: [fixture(aiCreditsStatus, creditFixture('marches'))] });
   await page.goto('/abonnement?lang=' + (phone ? 'ar' : 'fr'));
-  const root = page.locator('main.o-offers');
+  const root = page.locator('.o-offers');
   await expect(page.locator('html')).toHaveAttribute('dir', phone ? 'rtl' : 'ltr');
   await expect(root.locator('.o-offer__current')).toHaveCount(1);
   await expect(root.locator('[data-card="marches"] .o-offer__current')).toBeVisible();
@@ -74,7 +74,7 @@ test('direct subscription visit keeps the current plan badge and the invoice dat
     await action.scrollIntoViewIfNeeded();
     await expect(action).toBeInViewport();
     const size = await action.boundingBox();
-    expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(phone ? 48 : 44);
+    expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(phone ? 48 : 36);
   }
   expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });

@@ -183,3 +183,5 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.o-list-empty > .o-btn { margin-block-start: var(--mo-s-3); }

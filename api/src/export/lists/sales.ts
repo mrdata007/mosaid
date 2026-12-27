@@ -20,7 +20,7 @@ export const sales: Record<string, Column[]> = {
   'quotes.list': [
     column('number', 'Numéro', 'الرقم', 'code', 'displayNumber'),
     column('createdAt', 'Créé le', 'تاريخ الإنشاء', 'datetime'),
-    column('quoteDate', 'Date du devis', 'تاريخ عرض السعر', 'date'),
+    column('quoteDate', 'Date du devis', 'تاريخ عرض الأثمان', 'date'),
     column('customer', 'Client', 'الزبون', 'text', 'customerName'),
     choice('activity', 'Activité', 'النشاط', 'activity', 'activityState'),
     column('ht', 'Montant HT', 'المبلغ دون الضريبة', 'money', 'htCentimes'),

@@ -204,7 +204,7 @@ export const InvoiceRow = z.strictObject({
  * 'invoice' and 'opening') AND (payment filters OR-ed: 'unpaid' = something owed, 'paid' = paid or in
  * payment, 'overdue' = owed and past due; they match nothing for a caller without payments.view).
  * Search: customer (contains) or number (the printed number or opening_ref, exact). Groups: customer /
- * status with server sums.
+ * status with server sums. With withOpening, a status group 'opening' holds the opening balances apart from 'posted'.
  */
 export const InvoicesQuery = listQuery({
   filters: ['mine', 'draft', 'posted', 'cancelled', 'invoices', 'credit_notes', 'unpaid', 'paid', 'overdue'],

@@ -36,8 +36,9 @@
   max-inline-size: 100%;
   padding: var(--mo-s-4);
   background: var(--o-color-surface);
-  border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-dropdown-radius);
+  border: 0;
+  border-radius: var(--mo-s-5);
+  box-shadow: var(--bureau-shadow, 0 0 0 var(--o-hairline) var(--o-color-border));
 }
 
 .mo-profile__box .o-settings__title {
@@ -161,4 +162,15 @@
   .mo-profile .mo-lang__btn {
     min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
   }
+}
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, in the one title font, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .mo-profile.mo-profile { padding-inline-start: var(--mo-s-7); }
+  html[data-customer] .mo-profile .mo-profile__title { font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display); }
+}
+
+/* With a mouse these controls are 36 px like the rest; the bar above keeps its own height. */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .mo-profile.mo-profile { --shell-target: var(--design-target); }
 }

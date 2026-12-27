@@ -548,7 +548,7 @@ describe('Dépenses: who sees what, and the states of the page', () => {
     expect(within(row).getByText(/240,00/)).toHaveAttribute('dir', 'ltr');
     await user.click(within(row).getByRole('button', { name: 'تأكيد' }));
     const dialog = await screen.findByRole('dialog', { name: 'تأكيد المصروف' });
-    expect(await within(dialog).findByLabelText('المبلغ المدفوع مع الضريبة (DH)')).toHaveValue('240,00');
+    expect(await within(dialog).findByLabelText('المبلغ المؤدى مع الضريبة (DH)')).toHaveValue('240,00');
     expect(document.body.textContent).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
     expect(document.body.textContent).not.toMatch(/expenses\.|money\./);
     await user.click(within(dialog).getByRole('button', { name: 'تأكيد المصروف' }));

@@ -134,7 +134,7 @@ describe('the other refusals of these screens', () => {
   it.each([
     [409, 'invalid_ice', /ICE n'est pas accepté.*15 chiffres/],
     [400, 'invalid_event', /vérifiez le nom, les numéros \(IF, RC, patente\) et le délai de paiement/],
-    [500, 'internal', /^Une erreur est survenue\. Réessayez\.$/],
+    [500, 'internal', /^Le serveur a rencontré un problème\. Réessayez dans un instant\.$/],
   ] as const)('a new customer: %s %s', async (status, code, text) => {
     const { user } = renderAt('/a/ventes/clients/new', { first: [failure(customersCreate, status, code)] });
     await user.type(await screen.findByRole('textbox', { name: 'Nom' }), 'Menuiserie Test');
@@ -159,7 +159,7 @@ describe('the other refusals of these screens', () => {
     [409, 'too_large', { markedSent: true }, /Le devis est maintenant numéroté et marqué envoyé/],
     [409, 'too_large', { markedSent: false }, /Le PDF est trop lourd pour un e-mail\. Rien n'a été envoyé/],
     // nobody knows the reason: no invented one, and no promise about the mail
-    [500, 'internal', {}, /^L'envoi n'a pas abouti\. Réessayez\.$/],
+    [500, 'internal', {}, /^Le serveur a rencontré un problème\. Réessayez dans un instant\. Rien n'a été envoyé\.$/],
   ] as const)('« Envoyer par e-mail »: %s %s %o', async (status, code, more, text) => {
     const { user } = renderAt(`/a/ventes/devis/${EMPTY}`, { routes: { [SEND]: refuse(status, code, more) } });
     await user.click(await screen.findByRole('button', { name: 'Envoyer par e-mail' }));

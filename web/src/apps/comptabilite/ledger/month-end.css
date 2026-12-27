@@ -122,7 +122,7 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
     border-radius: var(--mo-r-md);
     color: var(--mo-muted);
     background: var(--bureau-card);
-    border-inline-start: var(--mo-s-2) solid var(--bureau-link);
+    border: var(--bureau-border);
   }
   [role="alert"] {
     color: var(--o-color-text-danger);

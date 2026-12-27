@@ -134,7 +134,7 @@ export function ScoreBadge({ reco }: { reco: Pick<RecoDetail, 'score' | 'tier' |
 }
 
 function tenderList(ts: readonly AlertTender[]): string {
-  return ts.map((t) => mt('reco.watch.tender', { ref: t.reference, chip: daysText(t.daysLeft) })).join(', ');
+  return ts.map((t) => (t.daysLeft === null ? t.reference : mt('reco.watch.tender', { ref: t.reference, chip: daysText(t.daysLeft) }))).join(', ');
 }
 
 const amountTtc = (c: number | null) => (c === null ? mt('reco.missing') : mt('reco.amountTtc', { amount: formatMoney(c) }));
@@ -643,7 +643,7 @@ function AlertDialog({ alert, onClose }: { alert: Alert | null; onClose: () => v
             <option value="">{label(rk('alerts.anyRegion'))}</option>
             {RECO_REGIONS.map((r) => (
               <option key={r.code} value={r.code}>
-                {r.name}
+                {mt(`configRegion.${r.code}`, { defaultValue: r.name })}
               </option>
             ))}
           </select>

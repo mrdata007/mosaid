@@ -28,11 +28,8 @@ export function ProjectsFilters() {
   const active = activeFilters(search, a.state);
   const tabs = [
     { id: 'all', label: t('directory.all'), filters: [] },
-    { id: 'open', label: label(pk('filters.open')), filters: ['open'] },
-    { id: 'draft', label: label(statusKey('draft')), filters: ['draft'] },
-    { id: 'accepted', label: label(statusKey('accepted')), filters: ['accepted'] },
-    { id: 'closed', label: label(statusKey('closed')), filters: ['closed'] },
-    { id: 'cancelled', label: label(statusKey('cancelled')), filters: ['cancelled'] },
+    // 'open' is drafts and accepted together, so it is not called "En cours" (that means accepted)
+    ...(['open', 'draft', 'accepted', 'closed', 'cancelled'] as const).map((id) => ({ id, label: label(pk(`filters.${id}`)), filters: [id] })),
   ];
   return (
     <div className="o-bureau-filterbar">
@@ -154,7 +151,7 @@ export function TasksFilters() {
   const tabs = [
     { id: 'open', label: label(pk('filters.openTasks')), filters: ['open'] },
     { id: 'closed', label: label(pk('filters.closedTasks')), filters: ['closed'] },
-    { id: 'all', label: t('directory.all'), filters: [] },
+    { id: 'all', label: t('directory.allTasks'), filters: [] },
   ];
   return (
     <div className="o-bureau-filterbar" data-bureau="filters">

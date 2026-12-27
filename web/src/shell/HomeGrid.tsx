@@ -1,6 +1,7 @@
 // Home (G-01): one tile per app the person may open — a branded symbol and a caption.
 // Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
+import { withArabic } from '../i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
@@ -30,11 +31,11 @@ import './bureau-launcher.css';
 import { legacyCodesFor, useLabel, useLegacyModules, useLegacyPending, usePermissions, useShellConfig } from './context';
 
 // the same lazy dialog the navbar opens
-const GlobalSearch = lazy(() => import('./GlobalSearch'));
+const GlobalSearch = lazy(() => withArabic(import('./GlobalSearch')));
 // F11: the existing "talk to Mosaid IA" mic, loaded only for who may use it
-const TalkToSaid = lazy(() => import('../voice-chat/TalkToSaid').then((m) => ({ default: m.TalkToSaid })));
+const TalkToSaid = lazy(() => withArabic(import('../voice-chat/TalkToSaid')).then((m) => ({ default: m.TalkToSaid })));
 // F1: the camera shortcut (stock scanner), loaded only for who may open the stock screen
-const HomeScan = lazy(() => import('./HomeScan').then((m) => ({ default: m.HomeScan })));
+const HomeScan = lazy(() => withArabic(import('./HomeScan')).then((m) => ({ default: m.HomeScan })));
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 const ACCUEIL_PATH = '/a/accueil/accueil';
 const isStartPref = (v: unknown): v is 'apps' | 'accueil' => v === 'apps' || v === 'accueil';

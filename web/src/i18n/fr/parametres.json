@@ -1,4 +1,10 @@
 {
+  "filterSets": {
+    "connector": "Assistants IA (connecteurs)",
+    "shop": "Téléphones d'atelier",
+    "web": "Navigateurs",
+    "phone": "Téléphones"
+  },
   "enrolStatus": "État du code",
   "codeActive": "Actif",
   "codeExpired": "Expiré",
@@ -45,7 +51,7 @@
   "menu": {
     "general": "Paramètres généraux",
     "documents-acceptes": "Documents acceptés",
-    "utilisateurs-societes": "Utilisateurs & Sociétés",
+    "utilisateurs-societes": "Utilisateurs et sociétés",
     "utilisateurs": "Utilisateurs",
     "roles": "Rôles",
     "appareils": "Appareils",
@@ -83,7 +89,7 @@
     "emailNeeded": "Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte.",
     "emailPending": "Tant que cette adresse n’est pas vérifiée, aucun code de récupération ne peut être envoyé.",
     "pending": "À vérifier",
-    "checkHint": "Saisissez les 6 chiffres reçus dans votre boîte mail.",
+    "checkHint": "Saisissez les 6 chiffres reçus dans votre boîte e-mail.",
     "example": "contact@exemple.ma",
     "missing": "Adresse à ajouter",
     "verifyNeeded": "Confirmez votre adresse pour recevoir un code de récupération."
@@ -143,7 +149,7 @@
     "companies": "Sociétés",
     "companyHelp": "Les informations légales (ICE, IF, RC…) figurent sur les factures.",
     "updateInfo": "Mise à jour de l'information",
-    "oneCompany": "1 Société",
+    "oneCompany": "1 société",
     "manageCompanies": "Gérer des sociétés",
     "connectors": "Assistants IA",
     "connector": {
@@ -365,7 +371,7 @@
       "help": "Le nouveau nom apparaît partout dans Mosaid.",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "required": "Obligatoire.",
+      "required": "Ce champ est obligatoire.",
       "done": "Nom corrigé"
     },
     "face": {
@@ -392,7 +398,7 @@
     "faceOptional": "Photo du visage (facultatif)",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "required": "Obligatoire.",
+    "required": "Ce champ est obligatoire.",
     "badPhone": "Numéro de mobile non reconnu (ex. 06 12 34 56 78).",
     "phonePlaceholder": "06 12 34 56 78",
     "faceRequired": "Choisissez la photo du visage.",
@@ -430,7 +436,8 @@
     "scan": "Faites scanner ce QR avec l'appareil, ou ouvrez le lien sur l'appareil.",
     "qrLabel": "QR du lien d'inscription",
     "link": "Lien d'inscription",
-    "once": "Valable {{minutes}} minutes, une seule fois.",
+    "once_one": "Valable {{count}} minute, une seule fois.",
+    "once_other": "Valable {{count}} minutes, une seule fois.",
     "neverSent": "Mosaid n'envoie ce lien à personne (ni e-mail, ni SMS) : vous le montrez ou le donnez vous-même.",
     "copy": "Copier le lien",
     "copied": "Lien copié",
@@ -513,7 +520,7 @@
       "state": "Statut"
     },
     "filters": {
-      "shop": "Téléphone d'atelier",
+      "shop": "Téléphones d'atelier",
       "archived": "Archivés"
     },
     "search": {
@@ -565,7 +572,7 @@
       "saved": "Droits enregistrés",
       "shopHint": "Brouillons seulement : les autres droits sont grisés.",
       "shopBad": "Un téléphone d'atelier ne peut pas avoir : {{codes}}.",
-      "sitePrices": "Attention : droits de chantier et de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (ex. réceptions du dépôt).",
+      "sitePrices": "Attention : droits de chantier et de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (ex. réceptions de l’entrepôt).",
       "later": "arrive avec les assistants IA",
       "calcPriceNote": "Prix de vente et devis. Les coûts et les marges demandent aussi « Voir les coûts ».",
       "refused": {
@@ -631,7 +638,8 @@
     },
     "problems": {
       "digitsExact": "Il faut exactement {{max}} chiffres (les espaces ne comptent pas).",
-      "digits": "Il faut de {{min}} à {{max}} chiffres (les espaces ne comptent pas).",
+      "digits_one": "Il faut de {{min}} à {{count}} chiffre (les espaces ne comptent pas).",
+      "digits_other": "Il faut de {{min}} à {{count}} chiffres (les espaces ne comptent pas).",
       "iceRepeated": "L'ICE ne peut pas être composé d'un seul chiffre répété.",
       "cityRequired": "Avec un RC, indiquez la ville du tribunal.",
       "capital": "Montant non reconnu (ex. 100 000).",
@@ -1015,7 +1023,7 @@
     "tooLarge": "Choisissez une image de 5 Mo maximum.",
     "vat": "Régime de TVA",
     "vatHint": "Indiquez le libellé figurant dans vos documents. Ce champ est descriptif.",
-    "invalidVat": "Saisissez un libellé sur une ligne de {{max}} caractères maximum.",
+    "invalidVat": "Saisissez une désignation sur une ligne de {{max}} caractères maximum.",
     "save": "Enregistrer le logo et le régime de TVA",
     "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
     "saved": "Informations enregistrées."
@@ -1077,7 +1085,7 @@
   },
   "offline": {
     "title": "Travailler sans internet",
-    "desc": "Le dépôt et les chantiers continuent quand le réseau coupe. Leur travail part tout seul au retour du réseau. Chaque téléphone personnel garde les noms et les quantités pendant 7 jours, jamais les prix. En cas de perte d'un téléphone, retirez-le dans Appareils.",
+    "desc": "L’entrepôt et les chantiers continuent quand le réseau coupe. Leur travail part tout seul au retour du réseau. Chaque téléphone personnel garde les noms et les quantités pendant 7 jours, jamais les prix. En cas de perte d'un téléphone, retirez-le dans Appareils.",
     "error": "Le changement n'a pas été enregistré. Réessayez.",
     "ownerOnly": "Seul le propriétaire peut changer ce choix.",
     "open": "Voir le travail en attente",

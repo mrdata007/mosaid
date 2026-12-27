@@ -57,15 +57,22 @@ export function CreditMeter({ usedCredits, totalCredits, pctUsed, level, ...opti
 }) {
   const { t } = useTranslation('plan');
   const counts = `${formatNumber0(usedCredits)} / ${formatNumber0(totalCredits)}`;
+  // no credits at all, or a separate spending limit reached while credits are left
+  const closed = totalCredits <= 0 || (level === 'exhausted' && usedCredits < totalCredits);
   return (
     <div className="mo-credits">
-      <div className="mo-credits__summary">
-        <span>{t('credits.label')}</span>
-        <bdi dir="ltr"><strong>{counts}</strong></bdi>
-      </div>
-      <UsageMeter percent={pctUsed} level={level} label={t('credits.label')} />
+      {totalCredits > 0 && (
+        <div className="mo-credits__summary">
+          <span>{t('credits.label')}</span>
+          <bdi dir="ltr"><strong>{counts}</strong></bdi>
+        </div>
+      )}
+      {/* 100 % "used up" beside credits that are left would contradict the count: say what closes the AI instead */}
+      {closed
+        ? <p role="status">{t(totalCredits <= 0 ? 'credits.none' : usedCredits === 0 ? 'credits.off' : 'credits.limit')}</p>
+        : <UsageMeter percent={pctUsed} level={level} label={t('credits.label')} />}
       {level === 'near' && <CreditWarning {...options} />}
-      {level === 'exhausted' && <p role="status">{t('credits.exhausted')}</p>}
+      {level === 'exhausted' && !closed && <p role="status">{t('credits.exhausted')}</p>}
     </div>
   );
 }

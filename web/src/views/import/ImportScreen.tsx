@@ -558,7 +558,7 @@ function FileStep({ meta, busy, onFile }: { meta: TargetMeta; busy: boolean; onF
         </button>
         <ul className="o-import__limits">
           <li>{tk('file.formats')}</li>
-          <li>{tk('file.limits', { rows: formatCount(meta.maxRows) })}</li>
+          <li>{tk('file.limits', { count: meta.maxRows, rows: formatCount(meta.maxRows) })}</li>
           {!meta.partial && <li>{tk('file.allOrNothing')}</li>}
           {required.length > 0 && <li>{tk('file.required', { fields: required.join(', ') })}</li>}
         </ul>

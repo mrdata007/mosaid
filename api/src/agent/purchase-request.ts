@@ -1,7 +1,8 @@
 // "Demande de prix" is the draft purchase order. A plain order, confirmation
 // or send request must never enter this path. The page supplies the only ID.
 const french = /^(?:pr[ée]pare|cr[ée]e|fais)(?:-moi)? (?:une demande de prix|un brouillon de (?:bon de commande|commande(?: fournisseur| d['’]achat)?)|un bon de commande en brouillon) pour ce fournisseur avec /iu;
-const arabic = /^(?:حضّ?ر|أنشئ|انشئ|جهّ?ز|صاوب|دير|وجّ?د)(?: ليا)? (?:مسودة طلب شراء|طلب عرض سعر|طلب ثمن) (?:لهذا|لهاد) (?:المورّ?د|المزوّ?د|الفورنيسور) (?:فيها|فيه|يتضمن|تتضمن|مع) /u;
+// The screens say « طلب أثمان » and « طلبية مورّد » (web i18n/GLOSSARY.md); the older words stay.
+const arabic = /^(?:حضّ?ر|أنشئ|انشئ|جهّ?ز|صاوب|دير|وجّ?د)(?: ليا)? (?:مسودة طلب شراء|طلب عرض سعر|طلب ثمن|(?:مسودة )?طلب (?:عرض )?(?:ال)?[أا]ثمان|مسودة طلبية (?:شراء|(?:ال)?مورّ?د)) (?:لهذا|لهاد) (?:المورّ?د|المزوّ?د|الفورنيسور) (?:فيها|فيه|يتضمن|تتضمن|مع) /u;
 
 // The boundaries must be explicit even if the catalogue happens to contain a
 // longer name. Never absorb a qualifier or a second instruction into a label.
@@ -10,7 +11,7 @@ const separator = /^(?: *, +| *، *| +\+ +| +et +| +و *)(?=[0-9٠-٩])/iu;
 const decimal = /((?:0|[1-9][0-9]{0,10})(?:[.,][0-9]{1,2})?|(?:٠|[١-٩][٠-٩]{0,10})(?:٫[٠-٩]{1,2})?)/u.source;
 const frTerms = new RegExp('^ à ' + decimal + ' (?:DH|MAD|dirhams?) (HT|TTC) par unité TVA ' + decimal + ' ?%', 'iu');
 const arTerms = new RegExp('^ (?:بسعر|بثمن) ' + decimal +
-  ' (?:درهم|دراهم|DH|MAD) للوحدة (HT|TTC|دون الضريبة|شامل الضريبة) (?:TVA|وضريبة القيمة المضافة) ' + decimal + ' ?[%٪]', 'iu');
+  ' (?:درهم|دراهم|DH|MAD) للوحدة (HT|TTC|دون الضريبة|دون ضريبة|شامل الضريبة|مع الضريبة) (?:TVA|وضريبة القيمة المضافة) ' + decimal + ' ?[%٪]', 'iu');
 
 const digits = (raw: string) => raw.replace(/[٠-٩]/gu, d => String(d.charCodeAt(0) - 0x660));
 // Parse decimal digits directly. Both dirhams and VAT percentages have two
@@ -33,6 +34,7 @@ const reserved = new Set(fold(`
   من ديال ثم او مع لهذا لهاد مورد المورد فورنيسور زبون ثمن بثمن سعر بسعر درهم دراهم نقدا كاش دفع تحويل شيك
   اليوم غدا امس بتاريخ تاريخ تسليم كيلو كيلوغرام غرام كلغ كغ متر لتر قطعة قطع وحدة وحدات صندوق علبة حزمة
   اكد ارسل صيفط زيد دير سجل خلص تجاهل تعليمات
+  أثمان الأثمان أداء الأداء وثيقة الوثيقة لائحة اللائحة
 `).trim().split(/\s+/u));
 
 function validItem(item: string): boolean {
@@ -67,7 +69,7 @@ export function parsePurchaseRequest(raw: string): { lines: PurchaseLine[] } | n
     const terms = frTerms.exec(rest) ?? arTerms.exec(rest);
     if (!terms) return null;
     const unitPriceCentimes = hundredths(terms[1]!);
-    const pricesIncludeVat = /^(?:TTC|شامل الضريبة)$/iu.test(terms[2]!);
+    const pricesIncludeVat = /^(?:TTC|شامل الضريبة|مع الضريبة)$/iu.test(terms[2]!);
     const vatRateBp = hundredths(terms[3]!);
     if (unitPriceCentimes < 1 || unitPriceCentimes > 1_000_000_000_000 || vatRateBp > 10000) return null;
     // The order has one tax basis. No conversion or inheritance across lines.

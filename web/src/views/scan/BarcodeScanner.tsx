@@ -21,6 +21,7 @@ import { linkCode, lookupCode, type ScanHit } from './resolve';
 import { useBarcodeScan, useCameraOffered, type CameraStatus } from './useBarcodeScan';
 import { PhoneAlsoHint, PhoneHint } from '../../pwa/PhoneHint';
 import './scan.css';
+import { unitLabel } from '../../i18n/seed-label';
 
 /** What a screen answers to a scan: a good one (beep) or a plain refusal / warning (low tone). */
 export type ScanApplied = { tone: 'ok' | 'warn'; text: string };
@@ -60,7 +61,8 @@ export function BarcodeScanButton(props: ScannerOptions & { className?: string; 
   const { t } = useTranslation('views');
   const [open, setOpen] = useState(false);
   const offered = useCameraOffered();
-  if (offered === undefined) return null;
+  // the button's place while the devices are read, so nothing under it moves on a phone when it appears
+  if (offered === undefined) return <span className={`o-btn o-scan__open o-scan__open--wait${props.className ? ` ${props.className}` : ''}`} aria-busy="true" />;
   if (!offered) return props.quietWithoutCamera ? <PhoneAlsoHint /> : <PhoneHint />;
   return (
     <>
@@ -301,7 +303,7 @@ function QtyPrompt({ hit, onDone, onCancel }: { hit: ScanHit; onDone: (qty: numb
     >
       <label htmlFor={id} className="o-scan__ask-label">
         <strong><bdi>{hit.itemName}</bdi></strong>
-        <span><BidiText text={t('scan.howMany', { unit: iso(hit.unitCode) })} /></span>
+        <span><BidiText text={t('scan.howMany', { unit: iso(unitLabel(hit.unitCode)) })} /></span>
       </label>
       <input
         id={id}

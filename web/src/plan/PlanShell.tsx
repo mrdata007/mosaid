@@ -281,10 +281,10 @@ export function LockPage({ guideLink }: { guideLink?: ReactNode }) {
 
 const SubscriptionLayout = lazy(() => import('./SubscriptionLayout'));
 
-export function SubscriptionPage() {
+export function SubscriptionPage({ standalone = false }: { standalone?: boolean }) {
   return (
     <Suspense fallback={<Loading rows={6} />}>
-      <SubscriptionLayout>
+      <SubscriptionLayout standalone={standalone}>
         <TransferInstructions />
       </SubscriptionLayout>
     </Suspense>

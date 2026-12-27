@@ -72,7 +72,8 @@ describe('Contacts app', () => {
   it('keeps the number in reading order and omits missing parts on partner cards', () => {
     expect(SCREENS.contacts!.kanban?.className).toBe('o-contacts-page');
     expect(SCREENS.fournisseurs!.kanban?.className).toBe('o-contacts-page');
-    expect(contactSubtitle('+212 600 00 00 00', 'فاس')).toBe('\u2066+212 600 00 00 00\u2069 · فاس');
+    // the card writes the number as the list does
+    expect(contactSubtitle('+212600000000', 'فاس')).toBe('\u2066+212 6 00 00 00 00\u2069 · فاس');
     expect(contactSubtitle('06 00 00 00 00', '')).toBe('\u206606 00 00 00 00\u2069');
     expect(contactSubtitle(null, 'Fès')).toBe('Fès');
     expect(contactSubtitle(null, '')).toBe('');
@@ -196,7 +197,8 @@ describe('Contacts classification', () => {
         return { id: id(20) };
       }),
     ]);
-    await user.click(await screen.findByRole('button', { name: 'Nouveau' }, { timeout: 8000 }));
+    // the header's Nouveau comes first; a kind with no entry yet also offers it in the empty box
+    await user.click((await screen.findAllByRole('button', { name: 'Nouveau' }, { timeout: 8000 }))[0]!);
     const d = within(screen.getByRole('dialog'));
     await user.type(d.getByLabelText(field), 'TEST');
     if (details.kind === 'country') await user.type(d.getByLabelText(/Code du pays/), 'fr');

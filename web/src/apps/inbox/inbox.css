@@ -120,6 +120,18 @@
   transform: scaleX(-1);
 }
 
+/* the arrows of both pagers: the icon brings no size of its own, so without this the button is empty. Mirrored in Arabic. */
+.o-inbox__pager .o-btn svg,
+.o-inbox-item__pager .o-btn svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+[dir='rtl'] .o-inbox__prev {
+  transform: none;
+}
+
 .o-inbox__muted {
   color: var(--o-color-muted);
 }
@@ -433,9 +445,10 @@
   .o-inbox__main { padding-block-end: calc(5rem + env(safe-area-inset-bottom)); }
 }
 
-/* visual audit T2 (E6): on a tablet (and up to 1279 px, where the menu takes room) the inbox table keeps each date, status and amount whole and scrolls sideways
-   inside its box (styles/table-fit.css shows the shade) instead of cutting every cell at 82 px */
-@media (48em <= width < 80em) {
+/* visual audit T2 (E6) and UI audit round 7 (M1): up to about 1500 px, where the menu and the filing panel take room,
+   the inbox table keeps each date, reference, status and amount whole (the names take a second line) and, if it must,
+   scrolls sideways inside its box (styles/table-fit.css shows the shade) instead of cutting every cell */
+@media (48em <= width < 94em) {
   .o-inbox__list {
     table-layout: auto;
   }
@@ -444,4 +457,25 @@
     overflow: visible;
     text-overflow: clip;
   }
+
+  /* who sent it, its type and the other party */
+  .o-inbox__list td:is([data-rank="1"], [data-rank="2"], [data-rank="5"]) {
+    white-space: normal;
+    min-inline-size: calc(var(--mo-s-11) + var(--mo-s-6));
+  }
+}
+
+@media (width >= 48em) {
+  html[data-customer] .o-proposals > p.o-inbox__muted { margin-inline: var(--mo-s-7); }
+}
+
+/* the description takes what the two figures leave, and is read whole */
+.o-inbox-item__lines.o-list {
+  table-layout: auto;
+}
+
+.o-inbox-item__lines.o-list tr > :first-child {
+  inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

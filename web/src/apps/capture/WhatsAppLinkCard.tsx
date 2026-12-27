@@ -231,7 +231,7 @@ export function WhatsAppLinkCard() {
         </div>
         <button
           type="submit"
-          className="mo-cap__btn mo-cap__btn--primary"
+          className="mo-cap__btn mo-cap__btn--secondary"
           disabled={linkSet.isPending}
         >
           {linkSet.isPending ? t('whatsapp.generating') : t('whatsapp.generateBtn')}

@@ -25,7 +25,7 @@ export const DEVICES_LIST = defineLocalList({
   key: 'parametres.devices.list',
   rowId: (d: Device) => d.id,
   columns: [
-    { id: 'label', labelKey: k('columns.label'), widget: 'text', value: (d: Device) => d.label, sort: 'label', grow: true },
+    { id: 'label', labelKey: k('columns.label'), widget: 'text', value: (d: Device) => d.label, sort: 'label', grow: true, strong: true },
     { id: 'person', labelKey: k('columns.person'), widget: 'text', value: (d: Device) => d.displayName, sort: 'person', width: 220 },
     { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, width: 200 },
     { id: 'enrolledAt', labelKey: k('columns.enrolledAt'), widget: 'date', value: (d: Device) => d.enrolledAt, sort: 'enrolledAt', optional: 'show', width: 170 },
@@ -34,7 +34,7 @@ export const DEVICES_LIST = defineLocalList({
   ],
   page: (all, query) => devicesPage(all, query),
   search: {
-    filters: [...DEVICE_KINDS.map((x) => ({ id: x, labelKey: `parametres:deviceKind.${x}` as LabelKey, group: 1 })), { id: 'revoked', labelKey: k('filters.revoked'), group: 2 }],
+    filters: [...DEVICE_KINDS.map((x) => ({ id: x, labelKey: `parametres:filterSets.${x}` as LabelKey, group: 1 })), { id: 'revoked', labelKey: k('filters.revoked'), group: 2 }],
     groupBys: [],
     searchFields: [
       { id: 'label', labelKey: k('search.label') },

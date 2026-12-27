@@ -60,7 +60,7 @@ test('Unités de mesure without catalog.edit: no Nouveau, read-only unit', async
 test('Paramètres: the pilot sections (Devis & Commandes, Facturation); Prix TTC editable; Facturation en service read-only; TVA rates', async ({ page }) => {
   const seen = await mockApi(page, { permissions: ADMIN });
   await page.goto('/a/ventes/parametres');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Devis & Commandes', 'Facturation']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Devis et commandes', 'Facturation']);
   await expect(page.getByRole('checkbox', { name: 'Verrouiller les ventes confirmées' })).toBeEnabled();
   await expect(page.getByRole('checkbox', { name: 'Prix TTC' })).toBeEnabled();
   await expect(page.getByRole('checkbox', { name: 'Prix TTC' })).not.toBeChecked();

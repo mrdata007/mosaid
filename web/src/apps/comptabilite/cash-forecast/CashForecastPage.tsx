@@ -25,6 +25,7 @@ import { Money } from '../../../i18n/Money';
 import { usePermissions } from '../../../shell/context';
 import { formatDateValue } from '../../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
+import { PageTitle } from '../../page-title';
 import './cash-forecast.css';
 import { DateInput } from '../../../views/form/DateInput';
 import { normalizeNumberText } from '../../../views/form/parse';
@@ -544,7 +545,7 @@ export function CashForecastPage() {
     return (
       <div className="mo-cf-page" data-bureau="journal">
         <section className="mo-cf-card">
-        <h2>{t('cashForecast.offTitle')}</h2><p>{t('cashForecast.offHelp')}</p>
+        <PageTitle>{t('cashForecast.offTitle')}</PageTitle><p>{t('cashForecast.offHelp')}</p>
         {company.data.isOwner && (
           <p>
             <button
@@ -575,7 +576,7 @@ export function CashForecastPage() {
     <div className="mo-cf-page" data-bureau="journal">
       <header className="mo-cf-header">
         <div>
-          <h1>{t('cashForecast.title')}</h1>
+          <PageTitle>{t('cashForecast.title')}</PageTitle>
           <p className="mo-cf-sub">{t('cashForecast.subtitle')}</p>
         </div>
       </header>

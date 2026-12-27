@@ -50,11 +50,17 @@
     "regionHint": "1 à 12 lettres latines, chiffres ou tirets",
     "bicHint": "8 ou 11 caractères. Laissez vide si le code est inconnu.",
     "saveDone": "Classement enregistré",
-    "countryFirst": "Ajoutez un pays pour continuer.",
+    "addCountry": "Ajouter un pays",
+    "countryFirst": {
+      "bank": "Les banques de vos contacts apparaîtront ici. Ajoutez d’abord un pays.",
+      "region": "Les États et régions de vos contacts apparaîtront ici. Ajoutez d’abord un pays.",
+      "country_group": "Vos groupes de pays apparaîtront ici. Ajoutez d’abord un pays."
+    },
     "derived": "Groupes du pays",
     "active": "Actif",
     "fields": "Complétez les champs et vérifiez les codes.",
     "archived": "Archivé",
+    "archivedFilter": "Archivés",
     "handle": "Ordre",
     "etiquettes": { "name": "Nom", "color": "Couleur" },
     "civilites": { "title": "Titre", "short": "Abréviation" },
@@ -63,7 +69,7 @@
     "etats": { "name": "Nom de l'État", "code": "Code de l'État", "country": "Pays" },
     "groupesPays": { "name": "Nom" },
     "banques": { "name": "Nom", "bic": "Code BIC (SWIFT)", "country": "Pays" },
-    "comptes": { "number": "Numéro de compte", "bank": "Banque", "holder": "Titulaire du compte", "send": "Envoyer de l'argent", "prepare": "Préparer un ordre de virement", "explain": "Choisissez les paiements fournisseurs à inclure dans le PDF à remettre à la banque. Aucun virement n’est effectué ici." }
+    "comptes": { "number": "Numéro de compte", "bank": "Banque", "send": "Envoyer de l'argent" }
   },
   "fieldErrors": {
     "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78 ou +212 6 12 34 56 78).",

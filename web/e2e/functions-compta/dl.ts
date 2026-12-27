@@ -21,5 +21,5 @@ export async function downloadText(dl: Download, tag: string): Promise<{ path: s
     } catch { text = '(zip not unpacked)'; }
   } else text = buf.toString('utf8');
   writeFileSync(path + '.txt', text);
-  return { path, name, bytes: buf.length, text: text.replace(/[  ]/g, ' ') };
+  return { path, name, bytes: buf.length, text: text.replace(/[ ]/g, ' ') };
 }

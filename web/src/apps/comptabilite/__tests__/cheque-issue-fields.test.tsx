@@ -69,7 +69,7 @@ function open(extra: FixtureEntry[] = []) {
 }
 async function dialogOf(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-  const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
   await within(dialog.getByLabelText('Chéquier')).findByRole('option', { name: /0000001/ });
   return dialog;
 }

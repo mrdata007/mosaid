@@ -87,7 +87,7 @@ describe('the line picker', () => {
     expect(screen.getByText('Profilé IPE 200')).toBeTruthy();
     expect(screen.getByText('Tôle 10 mm')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Utiliser ce prix' })).toHaveLength(1); // kg only: not m², not the row with no unit
-    expect(screen.getByText(/Seuls les articles dans l’unité de la ligne \(kg\)/)).toBeTruthy();
+    expect(screen.getByText(/Seuls les produits dans l’unité de la ligne \(kg\)/)).toBeTruthy();
     expect(document.body.textContent).toMatch(/Réf\. IPE200/);
     expect(document.body.textContent).toMatch(/TVA 20 %/);
     await userEvent.click(screen.getAllByRole('button', { name: 'Utiliser ce prix' })[0]!);

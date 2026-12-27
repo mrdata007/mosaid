@@ -87,8 +87,8 @@ it('displays the base unit and source amount in Arabic', async () => {
   });
   await user.click(await screen.findByRole('button', { name: 'أثمان الشراء' }));
   await user.click(await screen.findByRole('button', { name: 'Atlas' }));
-  expect(await screen.findByText('300,01 DH')).toHaveAttribute('dir','ltr');
-  expect(screen.getByText('600,02 DH')).toBeVisible();
+  expect(await screen.findByText('\u2066300,01 DH\u2069')).toHaveAttribute('dir','ltr');
+  expect(screen.getByText('\u2066600,02 DH\u2069')).toBeVisible();
   expect(screen.getByText('kg')).toBeVisible();
   expect(document.documentElement.dir).toBe('rtl');
 });

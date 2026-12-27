@@ -17,6 +17,7 @@
 //   stock moved since the start the server posts nothing and lists the lines: they turn orange ("le stock a bougé,
 //   recompter") with Rafraîchir (re-reads the expected quantity, clears the count). Values only with stock_value.view.
 // - A posted sheet is read only (a wrong line is corrected by a new sheet); a draft can be cancelled.
+import { showStubs } from '../../views/replica';
 import { locationLabel } from './location-label';
 import {
   itemsList,
@@ -62,6 +63,7 @@ import { PICKING_STATE, refusalText } from './receptions';
 import { refreshKept } from '../../offline/kept';
 import { sendOrKeep } from '../../offline/slot';
 import { InfoHint } from '../../views/info/InfoHint';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:counts.${s}` as LabelKey;
 const MINUS = String.fromCharCode(0x2212);
@@ -196,15 +198,15 @@ export const AJUSTEMENTS_LIST = defineList({
     { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), sort: 'location', grow: true },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.startedAt.slice(0, 10), sort: 'date', width: 130 },
     { id: 'lines', labelKey: k('columns.lines'), widget: 'text', value: (r) => String(r.lineCount), width: 80, optional: 'show' },
-    { id: 'counted', labelKey: k('columns.counted'), widget: 'text', value: (r) => i18n.t('countProgress', { ns: 'inventaire', n: r.countedCount, total: r.lineCount }), width: 150 },
+    { id: 'counted', labelKey: k('columns.counted'), widget: 'text', value: (r) => i18n.t('countProgress', { ns: 'inventaire', n: r.countedCount, count: r.lineCount }), width: 150 },
     { id: 'differences', labelKey: k('columns.differences'), widget: 'text', value: (r) => !r.countedCount && r.status === 'draft' ? i18n.t('pendingCount', { ns: 'inventaire' }) : String(r.differenceCount), width: 135 },
-    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => COUNT_STATE[r.status], sort: 'status', width: 90 },
+    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => COUNT_STATE[r.status], sort: 'status', width: showStubs() ? 90 : 120 },
   ],
   search: {
     filters: [
-      { id: 'draft', labelKey: k('status.draft'), group: 1 },
-      { id: 'posted', labelKey: k('status.posted'), group: 1 },
-      { id: 'cancelled', labelKey: k('status.cancelled'), group: 1 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.countDraft', group: 1 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.countPosted', group: 1 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.countCancelled', group: 1 },
     ],
     groupBys: [
       { id: 'location', labelKey: k('columns.location') },
@@ -355,8 +357,8 @@ function useLineSaver(sheet: CountSheet) {
         const sent = await sendOrKeep(client, stockCountsSaveLines, { countId: sheet.id, lines: [change] }, {
           kind: 'line',
           title: line.batchNumber ? `${line.itemName} · ${line.batchNumber}` : line.itemName,
-          ...(change.countedQtyBase == null ? {} : { amount: `${qtyInput(String(change.countedQtyBase))} ${line.unitCode}` }),
-          place: sheet.locationName,
+          ...(change.countedQtyBase == null ? {} : { amount: `${qtyInput(String(change.countedQtyBase))} ${unitLabel(line.unitCode, change.countedQtyBase)}` }),
+          place: locationLabel(sheet.locationName),
           path: `/a/inventaire/ajustements/${sheet.id}`,
           seen: line.countedQtyBase,
           key: `line:${line.id}`,
@@ -400,7 +402,7 @@ export async function scanCountLine(client: ApiClient, sheet: Pick<CountSheet, '
   if (offset < total) return { tone: 'warn', text: i18n.t('scan.countTooMany', { ns: 'inventaire', item }) };
   const todo = countScan(lines, hit, qty);
   const line = todo.kind === 'add' ? lines.find((l) => l.id === todo.lineId) : undefined;
-  const unit = lines[0]?.unitCode ?? hit.baseUnitCode;
+  const unit = (qty: string | number) => unitLabel(lines[0]?.unitCode ?? hit.baseUnitCode, qty);
   const words = { ns: 'inventaire' as const, item };
   if (todo.kind === 'choose') return { tone: 'warn', text: i18n.t('scan.countChoose', words), choose: true };
   const counted = todo.kind === 'add' ? todo.total : milli(qty * hit.factor);
@@ -410,7 +412,7 @@ export async function scanCountLine(client: ApiClient, sheet: Pick<CountSheet, '
     if (todo.kind === 'missing' && stockCode(e) === 'batch_required') return { tone: 'warn', text: i18n.t('scan.countLotNeeded', words) };
     return { tone: 'warn', text: i18n.t('scan.countRefused', { ...words, error: overlapText(e) ?? refusalText(e) }) };
   }
-  const amount = iso(`${qtyText(counted)} ${unit}`);
+  const amount = iso(`${qtyText(counted)} ${unit(counted)}`);
   if (todo.kind === 'missing') return { tone: 'ok', text: i18n.t('scan.countAddedNew', { ...words, amount }) };
   // review S2-3: the lot counted is named
   if (line?.batchNumber) return { tone: 'ok', text: i18n.t('scan.countAddedLot', { ...words, lot: iso(line.batchNumber), amount }) };
@@ -751,7 +753,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
           {firstTag}
         </div>
         <div className="o-count__card-row">
-          <span className="o-count__muted">{label(k('sheet.expected'))} {qtyInput(line.expectedQtyBase)} {line.unitCode}</span>
+          <span className="o-count__muted">{label(k('sheet.expected'))} {qtyInput(line.expectedQtyBase)} {unitLabel(line.unitCode, line.expectedQtyBase)}</span>
           {diffCell}
         </div>
         {qty}
@@ -776,7 +778,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
         {stale && <div>{stale}</div>}
       </td>
       <td>{line.batchNumber ?? ''}</td>
-      <td data-num>{qtyInput(line.expectedQtyBase)} {line.unitCode}</td>
+      <td data-num>{qtyInput(line.expectedQtyBase)} {unitLabel(line.unitCode, line.expectedQtyBase)}</td>
       <td data-num>
         {qty}
         {bad && <div className="o-inv-refusal" role="alert">{label(k('sheet.qtyInvalid'))}</div>}

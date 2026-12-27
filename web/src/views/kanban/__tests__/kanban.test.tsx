@@ -86,7 +86,7 @@ describe('kanban view (W13)', () => {
 
   it('grouped by Statut: one column per server group with its badge label and count, cards loaded per group', async () => {
     const { queries } = renderKanban('/a/ventes/devis?view=kanban&g=status&f=');
-    const col = await screen.findByRole('region', { name: 'Bon de commande' });
+    const col = await screen.findByRole('region', { name: 'Commande client' });
     expect(within(col).getByText('19')).toBeInTheDocument();
     await waitFor(() => expect(col.querySelectorAll('.o-kanban__card')).toHaveLength(19));
     expect(screen.getByRole('region', { name: 'Devis envoyé' })).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('kanban view (W13)', () => {
 
   it('empty state', async () => {
     renderKanban('/a/ventes/devis?view=kanban&q=customer:introuvable');
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
   });
 
   it('empty and not filtered: says what to do next (the list\'s words), not a bare title (UI sweep round 2)', async () => {

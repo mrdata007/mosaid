@@ -144,7 +144,9 @@ function OfferCard({ tier, current, period }: { tier: PaidTier; current: boolean
 }
 
 /** Keep the comparison layout and its styles off the first load of every other page. */
-export default function SubscriptionLayout({ children }: { children: ReactNode }) {
+export default function SubscriptionLayout({ children, standalone }: { children: ReactNode; standalone?: boolean }) {
+  // inside the shell the shell's <main> is the page's one main region; a blocked company has no shell
+  const Root = standalone ? 'main' : 'div';
   const { t } = useTranslation('plan');
   const plan = usePlan();
   const href = contactHref();
@@ -157,7 +159,7 @@ export default function SubscriptionLayout({ children }: { children: ReactNode }
   const hasOffers = !!plan?.offers?.tiers.length;
   const current = plan?.state === 'active' ? status?.currentTier : undefined;
   return (
-    <main className="o-offers" data-bureau="offers">
+    <Root className="o-offers" data-bureau="offers">
       <div className="o-offers__head">
         <h1 className="o-offers__title">{t('offers.title')}</h1>
         <Link className="o-offers__back" to="/">
@@ -221,6 +223,6 @@ export default function SubscriptionLayout({ children }: { children: ReactNode }
         </OfferAnchor>
       )}
       <InvoicesList />
-    </main>
+    </Root>
   );
 }

@@ -11,7 +11,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { normalizeDigits } from '../../views/form/parse';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon } from '../../views/icons';
@@ -23,6 +23,7 @@ import { stageLabel, ck } from './logic';
 import { Refusal, Row } from './ui';
 import { InfoHint } from '../../views/info/InfoHint';
 import './config.css';
+import { lostReasonLabel } from '../../i18n/seed-label';
 
 /** Mes devis: the Ventes quotes, mine first (the Ventes filter "Mes devis"). */
 export function MesDevisRedirect() {
@@ -126,10 +127,9 @@ function ConfigPage({ kind, count, onNew, children }: {
             {count !== undefined && count > 0 && <InfoHint label={label(ck(`menu.${CONFIG_ROUTE[kind]}`))}>{label(ck(`${kind}.description`))}</InfoHint>}
           </>
         }
-        end={create && count !== undefined && count > 0 && (
+        create={create && count !== undefined && (
           <button type="button" className="o-btn o-btn--primary" onClick={create.onClick}>
-            <PlusIcon />
-            {create.label}
+            <NewLabel>{create.label}</NewLabel>
           </button>
         )}
       />
@@ -414,7 +414,7 @@ export function ReasonsPage() {
         <tbody>
           {q.data.map((r) => (
             <tr key={r.id} onClick={canWrite ? () => setEditing(r) : undefined}>
-              <td><ConfigName name={r.name} onEdit={canWrite ? () => setEditing(r) : undefined} /></td>
+              <td><ConfigName name={lostReasonLabel(r.name)} onEdit={canWrite ? () => setEditing(r) : undefined} /></td>
               <td>
                 <span className="o-crm-config-caption" aria-hidden="true">{label(ck('reasons.active'))}</span>
                 <span className="o-crm-config-status" data-positive={r.active || undefined}>

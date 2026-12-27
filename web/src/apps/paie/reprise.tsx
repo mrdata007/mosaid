@@ -309,7 +309,7 @@ function CsvImport({ people, year }: { people: readonly OpeningYtdPerson[]; year
       {badHeader && <Note tone="danger" alert>{t('reprise.csvHeader')}</Note>}
       {lines && (
         <>
-          <p className="o-pa-help">{t('reprise.csvReady', { n: ready, total: lines.length })}</p>
+          <p className="o-pa-help">{t('reprise.csvReady', { count: ready, total: lines.length })}</p>
           <ul aria-label={t('reprise.csvLines')}>
             {lines.filter((l) => !l.ok).map((l) => (
               <li key={l.line}>
@@ -319,14 +319,14 @@ function CsvImport({ people, year }: { people: readonly OpeningYtdPerson[]; year
           </ul>
           <div className="o-pa-occ-actions">
             <button type="button" className="o-btn o-btn--primary" disabled={busy || ready === 0} aria-busy={busy || undefined} onClick={() => void send()}>
-              {t('reprise.csvSend', { n: ready })}
+              {t('reprise.csvSend', { count: ready })}
             </button>
           </div>
         </>
       )}
       {sent && (
         <Note tone={sent.refused.length ? 'warning' : 'success'}>
-          {t('reprise.csvDone', { n: sent.ok })}
+          {t('reprise.csvDone', { count: sent.ok })}
           {sent.refused.map((r) => ` · ${t('reprise.csvLine', { line: r.line })} ${t(`reprise.errors.${r.why}`)}`).join('')}
         </Note>
       )}

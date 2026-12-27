@@ -127,7 +127,7 @@ export function TenantDrawer({ id, name, activate, onActivate, onClose, onChange
             <section className="mo-tn-sec" aria-labelledby={`${titleId}-seats`}>
               <h3 id={`${titleId}-seats`}>{t('drawer.seats')}</h3>
               <p style={{ margin: 0 }} className="mo-tn-num">
-                {t('drawer.seatsLine', { used: formatCount(o.seats.activeLogins), max: o.seats.maxLogins === null ? '∞' : formatCount(o.seats.maxLogins) })}
+                {t('drawer.seatsLine', { count: o.seats.activeLogins, n: formatCount(o.seats.activeLogins), max: o.seats.maxLogins === null ? '∞' : formatCount(o.seats.maxLogins) })}
               </p>
               {o.seats.maxLogins !== null && <div
                 className="mo-tn-meter"

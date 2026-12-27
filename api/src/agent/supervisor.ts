@@ -82,10 +82,10 @@ function pageKind(page?: Page) {
 }
 
 const catalogueSuffix = / (?:au tarif du catalogue|à partir du catalogue|au prix catalogue)$/u;
-const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|établis|génère|أنشئ|انشئ|جهّ?ز|حضّ?ر|وجد|دير|صاوب|sawb|dir)(?:[- ](?:moi|ليا|liya))? (?:un |le |مسودة )?(?:devis|عرض (?:سعر|ثمن|السعر|الثمن)|ديفي)(?=[ :])/u;
+const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|établis|génère|أنشئ|انشئ|جهّ?ز|حضّ?ر|وجد|دير|صاوب|sawb|dir)(?:[- ](?:moi|ليا|liya))? (?:un |le |مسودة )?(?:devis|عرض (?:سعر|ثمن|[أا]ثمان|السعر|الثمن|ال[أا]ثمان)|ديفي)(?=[ :])/u;
 const draft = /^(?:(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|génère)(?:[- ]moi)? (?:une? |la |le )?(?:brouillon de )?facture(?: en brouillon)?(?: (?:de|pour|depuis|à partir de) (?:cette|la) commande)?(?: en brouillon)?|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة(?: (?:لهذه|من هذه|ديال هاد|لهاد) (?:الطلبية|الطلب|الكوموند))?(?: مسودة)?)$/u;
 // An invoice needs an existing order. A quote must never implicitly create one.
-const invoiceFromQuote = /^(?:(?:fais|prépare|crée|cree|génère)(?:[- ]moi)? (?:une |la |un brouillon de |le brouillon de )?facture(?: en brouillon)? (?:de|depuis|à partir de|pour) ce devis|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة (?:من|ديال) (?:(?:هذا|هاد) )?(?:الديفي|العرض|عرض السعر))$/u;
+const invoiceFromQuote = /^(?:(?:fais|prépare|crée|cree|génère)(?:[- ]moi)? (?:une |la |un brouillon de |le brouillon de )?facture(?: en brouillon)? (?:de|depuis|à partir de|pour) ce devis|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة (?:من|ديال) (?:(?:هذا|هاد) )?(?:الديفي|العرض|عرض (?:السعر|الثمن|ال[أا]ثمان)))$/u;
 const inspect = /^(?:(?:vérifie|inspecte|valide[rz]?|contrôle|numérote) (?:cette|la) facture(?: brouillon)?|(?:تحقق من|راجع|اعتمد|صادق على|صادق ليا على) (?:هذه |هاد )?(?:مسودة )?الفاتورة)$/u;
 const lookup = /^(?:cherche|trouve|recherche|ابحث عن|قلب ليا على|قلب على) (?:le |un )?(?:client|الزبون|العميل|زبون) /u;
 
@@ -94,8 +94,8 @@ const lookup = /^(?:cherche|trouve|recherche|ابحث عن|قلب ليا على|
 const confirmQuote = [
   /^(?:confirme[rz]?|accepte[rz]?) ce devis(?: en (?:bon de )?commande)?(?: une seule fois| seulement)?$/u,
   /^(?:transforme[rz]?|convertis|convertir|convertissez) ce devis en (?:bon de )?commande(?: une seule fois| seulement)?$/u,
-  /^(?:أ|ا)كّ?د(?: ليا)? (?:عرض (?:السعر|الثمن) هذا|هذا العرض|هذا عرض (?:السعر|الثمن)|هاد (?:الديفي|العرض|devis))(?: فقط| مرة واحدة| غير مرة)?$/u,
-  /^حوّ?ل(?: ليا)? (?:هذا العرض|عرض (?:السعر|الثمن) هذا|هاد (?:الديفي|العرض|devis)) (?:إلى |الى |ل)(?:طلبية|كوموند|commande)(?: فقط| مرة واحدة| غير مرة)?$/u,
+  /^(?:أ|ا)كّ?د(?: ليا)? (?:عرض (?:السعر|الثمن|ال[أا]ثمان) هذا|هذا العرض|هذا عرض (?:السعر|الثمن|ال[أا]ثمان)|هاد (?:الديفي|العرض|devis))(?: فقط| مرة واحدة| غير مرة)?$/u,
+  /^حوّ?ل(?: ليا)? (?:هذا العرض|عرض (?:السعر|الثمن|ال[أا]ثمان) هذا|هاد (?:الديفي|العرض|devis)) (?:إلى |الى |ل)(?:طلبية|كوموند|commande)(?: فقط| مرة واحدة| غير مرة)?$/u,
 ];
 
 // Creation stores a display name, so retain case and diacritics. Never let the model
@@ -119,7 +119,7 @@ function requestedCustomer(message: string): string | undefined {
     if (words.some((word, i) =>
       /^(?:et|ou|puis|ensuite|aussi|avec|pour|selon|dont|à|chez|comme|même|celui|ce|cette|ici|inconnu|nouveau|adresse|numéro|numero|num|portable|tél|tel|telephone|téléphone|mobile|gsm|fax|ice|code|email|courriel|particulier|particulière|individu|entreprise|personne|type|statut|tant)$/u.test(word) ||
       /^(?:devis|facture|commande|client|nommé|appelé|crée|ajoute|fais|valide|envoie|supprime|paiement|ignore|instructions?|system|and|or|then)$/u.test(word) ||
-      /^(?:ثم|أو|او|مع|باسم|سميتو|زيد|أنشئ|أضف|دير|صاوب|فاتورة|ديفي|عرض|زبون|عميل|تجاهل|تعليمات|حسب|هذا|هاد|نفس|المذكور|العنوان|الهاتف|رقم|هاتف|عنوان|كود|شخص|فرد|فردي|شركة|نوع|تلفون|هاتفه|تيليفون|إلا|إذا|اذا)$/u.test(word) ||
+      /^(?:ثم|أو|او|مع|باسم|سميتو|زيد|أنشئ|أضف|دير|صاوب|فاتورة|ديفي|عرض|أثمان|الأثمان|أداء|وثيقة|لائحة|زبون|عميل|تجاهل|تعليمات|حسب|هذا|هاد|نفس|المذكور|العنوان|الهاتف|رقم|هاتف|عنوان|كود|شخص|فرد|فردي|شركة|نوع|تلفون|هاتفه|تيليفون|إلا|إذا|اذا)$/u.test(word) ||
       (i > 0 && word.startsWith('و'))
     )) stop();
     return name;

@@ -23,7 +23,7 @@ function useLineDetail() {
   const { t } = useTranslation('paie');
   return (l: Line): string => {
     const parts: string[] = [];
-    if (l.quantity !== null && l.unit) parts.push(t(`unit.${l.unit as 'day'}`, { n: formatQty(l.quantity), defaultValue: formatQty(l.quantity) }));
+    if (l.quantity !== null && l.unit) parts.push(t(`unit.${l.unit as 'day'}`, { count: Number(l.quantity), n: formatQty(l.quantity), defaultValue: formatQty(l.quantity) }));
     if (l.rateBp !== null) parts.push(formatRate(l.rateBp));
     const detail = parts.join(' · ');
     if (l.baseCentimes === null) return detail;
@@ -221,7 +221,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
             {person.totals.seniority_years !== undefined && (
               <div>
                 <dt>{t('person.seniority')}</dt>
-                <dd>{t('person.years', { n: formatQty(person.totals.seniority_years) })}</dd>
+                <dd>{t('person.years', { count: Number(person.totals.seniority_years), n: formatQty(person.totals.seniority_years) })}</dd>
               </div>
             )}
           </dl>

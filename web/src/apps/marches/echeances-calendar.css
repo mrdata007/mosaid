@@ -85,8 +85,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 2px 4px;
-  border-inline-start: 3px solid var(--o-mp-grey-line);
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--o-mp-grey-bg);
   color: var(--o-color-text);
   text-decoration: none;
@@ -97,19 +96,15 @@
 }
 
 .o-mp-cal__ev[data-tone="red"] {
-  border-inline-start-color: var(--o-mp-red-line);
+  background: var(--o-mp-red-bg);
 }
 
 .o-mp-cal__ev[data-tone="orange"] {
-  border-inline-start-color: var(--o-mp-orange-line);
+  background: var(--o-mp-orange-bg);
 }
 
 .o-mp-cal__ev[data-tone="green"] {
-  border-inline-start-color: var(--o-mp-green-line);
-}
-
-.o-mp-cal__ev[data-tone="neutral"] {
-  border-inline-start-color: var(--o-color-border);
+  background: var(--o-mp-green-bg);
 }
 
 .o-mp-cal__ref {
@@ -130,7 +125,7 @@
 
 .o-mp-cal__kind {
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   color: var(--o-color-text);
   text-overflow: ellipsis;
@@ -143,7 +138,7 @@
 
 .o-mp-cal .o-mp-cal__urgency {
   padding: 0 6px;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
 }
 
 .o-mp-cal__more {
@@ -232,7 +227,7 @@
 }
 
 .o-mp-agenda__day[data-today] {
-  border-inline-start: 4px solid var(--o-color-primary);
+  border-color: var(--o-color-primary);
 }
 
 .o-mp-agenda__title {

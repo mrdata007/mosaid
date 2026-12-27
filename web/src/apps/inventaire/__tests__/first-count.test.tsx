@@ -57,7 +57,7 @@ async function startArea(r: ReturnType<typeof renderAt>, fill: (u: typeof r.user
   await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }, { timeout: 15_000 }));
   const location = await screen.findByRole('combobox', { name: 'Emplacement' });
   await r.user.selectOptions(location, await within(location).findByRole('option', { name: 'Dépôt principal' }));
-  await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
+  await r.user.selectOptions(screen.getByRole('combobox', { name: 'Produits' }), 'Une zone');
   await fill(r.user);
   await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
   await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
@@ -110,7 +110,7 @@ describe('first count screens', () => {
     const r = renderAt('/a/inventaire/ajustements');
     await startArea(r, async (user) => {
       await user.selectOptions(await screen.findByRole('combobox', { name: 'Catégorie' }), 'Quincaillerie (20)');
-      expect(await screen.findByText('20 articles à compter dans cette zone.')).toBeInTheDocument();
+      expect(await screen.findByText('20 produits à compter dans cette zone.')).toBeInTheDocument();
     });
     expect(r.calls('stock_counts.start')[0]!.input).toMatchObject({ itemIds: null, area: { category: 'Quincaillerie', codePrefix: null, search: null } });
     expect(await screen.findByText('Zone : Quincaillerie')).toBeInTheDocument();
@@ -134,12 +134,12 @@ describe('first count screens', () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
     await startArea(r, async (user) => {
       await user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'e');
-      expect(await screen.findByText('50 articles à compter dans cette zone.')).toBeInTheDocument();
+      expect(await screen.findByText('50 produits à compter dans cette zone.')).toBeInTheDocument();
     });
     expect(await screen.findByText('1–40 sur 50')).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Suivantes' }));
     expect(await screen.findByText('41–50 sur 50')).toBeInTheDocument();
-    await r.user.type(screen.getByRole('searchbox', { name: 'Chercher un article ou un code-barres' }), 'Charnière 7');
+    await r.user.type(screen.getByRole('searchbox', { name: 'Chercher un produit ou un code-barres' }), 'Charnière 7');
     await waitFor(() => expect(r.calls('stock_counts.lines').some((c) => (c.input as { search: string | null }).search === 'Charnière 7')).toBe(true));
     // the cost is labelled with the company's basis
     expect(await screen.findByRole('textbox', { name: /^Coût unitaire HT Charnière 7$/ })).toHaveValue('3,07');
@@ -157,7 +157,7 @@ describe('first count screens', () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
     await startArea(r, async (user) => {
       await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-02');
-      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+      expect(await screen.findByText('1 produit à compter dans cette zone.')).toBeInTheDocument();
     });
     // QUI-020 has no import cost: empty field, flagged, said at the bottom with a link to those lines
     const cost = await screen.findByRole('textbox', { name: /^Coût unitaire HT Charnière 20$/ });
@@ -181,7 +181,7 @@ describe('first count screens', () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
     await startArea(r, async (user) => {
       await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-001');
-      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+      expect(await screen.findByText('1 produit à compter dans cette zone.')).toBeInTheDocument();
     });
     const cost = await screen.findByRole('textbox', { name: /^Coût unitaire HT Charnière 1$/ });
     expect(cost).toHaveValue('3,01');
@@ -196,14 +196,14 @@ describe('first count screens', () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
     await startArea(r, async (user) => {
       await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-02');
-      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+      expect(await screen.findByText('1 produit à compter dans cette zone.')).toBeInTheDocument();
     });
     await r.user.type(await screen.findByRole('textbox', { name: /^Compté Charnière 20$/ }), '6');
     await r.user.tab();
     await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(1));
     await r.user.click(screen.getByRole('button', { name: 'Valider l’inventaire' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Articles sans coût' });
-    expect(within(dialog).getByText('1 article sera entré à 0 DH (aucun coût connu). Valider quand même ?')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Produits sans coût' });
+    expect(within(dialog).getByText('1 produit sera entré à 0 DH (aucun coût connu). Valider quand même ?')).toBeInTheDocument();
     expect(r.calls('stock_counts.post')).toHaveLength(0);
     await r.user.click(within(dialog).getByRole('button', { name: 'Valider à 0 DH' }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'INV-2026-0007' })).toBeInTheDocument());
@@ -213,7 +213,7 @@ describe('first count screens', () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true, basis: 'ttc' } });
     await startArea(r, async (user) => {
       await user.type(screen.getByRole('textbox', { name: 'Référence commence par' }), 'QUI-001');
-      expect(await screen.findByText('1 article à compter dans cette zone.')).toBeInTheDocument();
+      expect(await screen.findByText('1 produit à compter dans cette zone.')).toBeInTheDocument();
     });
     expect(await screen.findByRole('textbox', { name: /^Coût unitaire TTC Charnière 1$/ })).toHaveValue('3,01');
     expect(screen.getAllByText('Coût à vérifier').length).toBeGreaterThan(0);
@@ -223,10 +223,10 @@ describe('first count screens', () => {
     const r = renderAt('/a/inventaire/ajustements');
     await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
-    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
+    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Produits' }), 'Une zone');
     await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'zzz');
     await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
-    expect(await screen.findByText(/Aucun article dans cette zone/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucun produit dans cette zone/)).toBeInTheDocument();
   });
 });
 
@@ -240,13 +240,13 @@ describe('Inventaire header', () => {
     expect(areaLink).toHaveAttribute('href', '/a/inventaire/ajustements/new');
     // A6: clicking "Compter une zone" preselects "Une zone" (scope: 'area') on the new count sheet
     await r.user.click(areaLink);
-    expect(await screen.findByRole('combobox', { name: 'Articles' })).toHaveValue('area');
+    expect(await screen.findByRole('combobox', { name: 'Produits' })).toHaveValue('area');
   });
 
   it('A6: plain Nouveau on Inventaires still starts with "Tout le stock" (scope: all)', async () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK });
     await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
-    expect(await screen.findByRole('combobox', { name: 'Articles' })).toHaveValue('all');
+    expect(await screen.findByRole('combobox', { name: 'Produits' })).toHaveValue('all');
   });
 
   it('without stock_value.view: no value; without stock.post: no link', async () => {
@@ -300,7 +300,7 @@ describe('Block C count sheets (C1 & C6)', () => {
       await r.router.navigate('/a/inventaire/ajustements/new');
     });
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }, { timeout: 5000 }), 'Dépôt principal');
-    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Articles' }), 'Une zone');
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Produits' }), 'Une zone');
     await r.user.type(await screen.findByRole('textbox', { name: 'Nom ou référence contient' }), 'Charnière');
     expect(await screen.findByText(/à compter dans cette zone/, {}, { timeout: 5000 })).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
@@ -308,7 +308,7 @@ describe('Block C count sheets (C1 & C6)', () => {
     // Switch to disjoint zone "Bois" -> succeeds!
     await r.user.clear(screen.getByRole('textbox', { name: 'Nom ou référence contient' }));
     await r.user.selectOptions(screen.getByRole('combobox', { name: 'Catégorie' }), 'Bois (30)');
-    expect(await screen.findByText('30 articles à compter dans cette zone.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('30 produits à compter dans cette zone.', {}, { timeout: 5000 })).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000003$/), { timeout: 5000 });
   }, 20_000);
@@ -317,12 +317,12 @@ describe('Block C count sheets (C1 & C6)', () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true, noCategories: true } });
     await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
-    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
+    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Produits' }), 'Une zone');
     await waitFor(() => expect(r.calls('stock_counts.area_options').length).toBeGreaterThan(0));
     expect(screen.queryByRole('combobox', { name: 'Catégorie' })).toBeNull();
     expect(screen.getByText('Indiquez un début de référence ou un mot.')).toBeInTheDocument();
     await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'Planche');
-    expect(await screen.findByText('30 articles à compter dans cette zone.')).toBeInTheDocument();
+    expect(await screen.findByText('30 produits à compter dans cette zone.')).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
   });

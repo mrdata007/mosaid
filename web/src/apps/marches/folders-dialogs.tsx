@@ -17,7 +17,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { ApiFailure } from '../../api/errors';
 import { useSession } from '../../auth/session';
 import { i18n } from '../../i18n';
-import { formatNumber } from '../../i18n/format';
+import { formatNumber, isolated } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -87,7 +87,7 @@ function VatSelect({ id, value, onChange }: { id: string; value: string; onChang
     <select id={id} className="o-field__input" value={value} onChange={(e) => onChange(e.target.value)}>
       {[...ALLOWED_RATES_2026].reverse().map((bp) => (
         <option key={bp} value={bp}>
-          {rateText(bp)}
+          {isolated(rateText(bp))}
         </option>
       ))}
     </select>

@@ -65,6 +65,16 @@ export function keepsWhole(widget: ColumnDef<unknown>['widget']): boolean {
   return widget === 'money' || widget === 'number' || widget === 'date' || widget === 'phone';
 }
 
+/** A text that is only a date, a number or an amount ("23/01/2027", "0001-2026", "6 000,00 DH"): it never breaks. */
+export function isFigure(text: string): boolean {
+  return /^[-+−]?\d[\d\s/.,:-]*(?:DH|%)?$/.test(text);
+}
+
+/** A document reference ("BCF-2026-0002", "TEST-FACT-2"): the browser would break it at its hyphens. */
+export function isReference(text: string): boolean {
+  return /^(?:[A-Z]{1,8}[-/])+\d[\d/.-]*$/.test(text);
+}
+
 /** Estimated drawn width of a text in px. */
 export function textWidth(text: string, fontPx: number, strong = false): number {
   return Math.ceil(text.length * CHAR_EM * fontPx * (strong ? STRONG : 1));
@@ -110,7 +120,7 @@ export interface FitColumn {
 export function columnNeeds<Row>(
   c: ColumnDef<Row>,
   sample: ColumnSample,
-  opts: { fontPx: number; pad: number; grow: boolean; measured?: number | undefined; measure?: Measure | undefined; identity?: boolean },
+  opts: { fontPx: number; pad: number; headPad?: number | undefined; grow: boolean; measured?: number | undefined; measure?: Measure | undefined; identity?: boolean },
 ): { min: number; pref: number; piece: number } {
   const { fontPx, pad } = opts;
   const m = opts.measure ?? estimate;
@@ -131,7 +141,7 @@ export function columnNeeds<Row>(
   };
   // the header may wrap on two lines, never inside a word
   const head = twoLines(sample.header, fontPx, true);
-  const headMin = Math.ceil(head + pad + (sample.sorted ? SORT_ARROW * scale : 0));
+  const headMin = Math.ceil(head + (opts.headPad ?? pad) + (sample.sorted ? SORT_ARROW * scale : 0));
   if (keepsWhole(c.widget)) {
     // a date with its time may put the time under the date (each part whole), the rest stays on one line
     const parts = c.widget === 'date' ? words(sample.texts) : sample.texts;
@@ -163,6 +173,8 @@ export function columnNeeds<Row>(
   const pieces = badge && c.singleLineBadge ? sample.texts : words(sample.texts);
   const word = widest(pieces, fp, bold) + extra + pad;
   min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
+  // a date or an amount said as text (a due date) is one piece; what the browser drew wins over the estimate
+  if (!badge) min = Math.max(min, opts.measured ?? widest(sample.texts.filter((t) => isFigure(t) || isReference(t)), fp, bold) + (opts.headPad ?? pad));
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
   // A person moved under the record shares a line with the field label and avatar.

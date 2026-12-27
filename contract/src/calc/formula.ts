@@ -43,7 +43,7 @@ type Fn = (typeof FORMULA_FUNCTIONS)[number];
 const ARITY: Record<Fn, number> = { min: 2, max: 2, arrondi: 2, arrondi_sup: 2, arrondi_inf: 2, si_positif: 1 };
 
 type Tok =
-  | { t: 'num'; v: Dec }
+  | { t: 'num'; v: Dec; s: string }
   | { t: 'name'; v: string }
   | { t: 'op'; v: '+' | '-' | '*' | '/' }
   | { t: '('; v: '(' }
@@ -75,7 +75,7 @@ function tokenize(src: string): Tok[] {
       const m = /^[0-9]+(\.[0-9]+)?/.exec(src.slice(i))!;
       const v = parseDec(m[0]);
       if (v === null) throw new FormulaError('too_big');
-      out.push({ t: 'num', v });
+      out.push({ t: 'num', v, s: m[0] });
       i += m[0].length;
       continue;
     }
@@ -168,7 +168,10 @@ export function parseFormula(src: string): Node {
   }
 
   const tree = expr(0);
-  if (p !== toks.length) throw new FormulaError('syntax', `« ${toks[p]!.v} » inattendu`);
+  if (p !== toks.length) {
+    const at = toks[p]!; // a number is named as typed, not by its scaled value
+    throw new FormulaError('syntax', `« ${at.t === 'num' ? at.s : at.v} » inattendu`);
+  }
   return tree;
 }
 

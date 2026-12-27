@@ -57,6 +57,8 @@ export interface ColumnDef<Row> {
   grow?: boolean;
   /** Width in CSS px as measured on the reference (table-layout: fixed); none = shares the rest. */
   width?: number;
+  /** When the column does not fit, its value is said under the record (a date the person must still see). */
+  sayUnder?: boolean;
   /** Width of a leading column on the phone layout. */
   phoneWidth?: number;
   /** Left out of the table on a narrow screen (64em and under, not the phone cards): a less important column, so the list does not scroll sideways. */
@@ -118,6 +120,9 @@ export interface SelectionAction {
   needs?: readonly PermissionCode[];
 }
 
+/** One document of the reading page's side list: who, its number (null = a draft) and, where the list has one, a status pill. */
+export type RecordPreview = { id: string; name: string; number: string | null; status: string; badge?: { tone: BadgeTone; s?: Status; labelKey: LabelKey } | null };
+
 export interface ListViewDef<T extends OpDef = OpDef> {
   op: T;
   /** Prefs key (optional columns, favourites) — one per screen. */
@@ -134,8 +139,10 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   bureauList?: { partner: string; amount: string };
   rowId: (row: RowOf<T>) => string;
   /** Identity in the document switcher, from the already loaded result page. */
-  recordPreview?: (row: RowOf<T>) => { id: string; name: string; number: string | null; status: string };
+  recordPreview?: (row: RowOf<T>) => RecordPreview;
   columns: ColumnDef<RowOf<T>>[];
+  /** Columns and search fields (by id) that leave the screen while the company's construction pack is off (0175). */
+  packColumns?: readonly string[];
   search: SearchDef;
   sortFields: readonly string[];
   defaultSort: { field: string; dir: 'asc' | 'desc' };

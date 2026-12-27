@@ -63,7 +63,7 @@ function Deductions({ rows }: { rows: OpOutput<typeof ledgerVatDeductions> }) {
         id: String(r.orderNo),
         cells: [
           <Words key="supplier">{[r.supplierName, r.supplierIce, r.supplierIf].filter(Boolean).join(divider) || (r.description ?? '')}</Words>,
-          <Words key="bill">{[r.invoiceNo, r.invoiceDate && frDay(r.invoiceDate)].filter(Boolean).join(divider)}</Words>,
+          <span key="bill">{[r.invoiceNo, r.invoiceDate && frDay(r.invoiceDate)].filter(Boolean).map((x, n) => <bdi key={n} dir="ltr" className="mo-line">{x}</bdi>)}</span>,
           r.paymentDate && <bdi key="paid" dir="ltr">{frDay(r.paymentDate)}</bdi>,
           [r.status === 'excluded' && label(k('excluded')), why(r.missing), flags(r.flag)].filter(Boolean).join(divider),
           <bdi key="rate" dir="ltr">{rateLabel(r.vatRateBp)}</bdi>, money(r.htCentimes), money(r.vatCentimes), money(r.lostCentimes), money(r.ttcCentimes),

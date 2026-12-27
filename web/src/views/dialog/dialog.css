@@ -8,8 +8,11 @@
   align-items: flex-start;
   overflow: auto;
   padding: var(--o-dialog-top) var(--o-cp-pad-inline);
-  background: color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
+  background: color-mix(in srgb, var(--mo-ink) 45%, transparent);
 }
+
+/* a dark veil in both modes: the dialog is the brightest thing on the screen */
+[data-theme="dark"] .o-dialog-backdrop { background: color-mix(in srgb, var(--mo-ink) 60%, transparent); }
 
 .o-dialog-backdrop[data-centered] {
   align-items: safe center;
@@ -97,6 +100,12 @@ html[data-customer] .o-dialog .o-dialog__footer .o-btn--secondary[data-destructi
   color: var(--o-color-danger);
   border-color: var(--o-color-danger);
 }
+
+/* one start edge in a form dialog: a group's title sits on its labels' line, "add a line" under the first column */
+html[data-customer] .o-dialog__body legend { padding-inline: 0; font-weight: 600; }
+html[data-customer] .o-dialog__body fieldset > .o-link { justify-self: start; }
+/* the first label stands clear of the text above it */
+html[data-customer] .o-dialog__body .o-dialog__text:not(:last-child) { margin-block-end: var(--mo-s-4); }
 
 /* Keep the editable controls above the compact page and inventory row minima,
    including dialogs opened inside a record instead of a portal. */

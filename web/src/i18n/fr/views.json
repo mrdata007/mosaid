@@ -1,4 +1,36 @@
 {
+  "noAccess": {
+    "home": "Retour à l'accueil",
+    "pack": {
+      "title": "Les chantiers, le pointage et les marchés sont désactivés pour votre entreprise.",
+      "owner": "Activez-les dans les paramètres pour ouvrir cet écran. Rien n'a été supprimé.",
+      "other": "Demandez au propriétaire du compte de les activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "packScope": {
+      "title": "Cet écran ne s’ouvre que lorsque les chantiers sont activés.",
+      "owner": "Il concerne toute l’entreprise : activez les chantiers dans les paramètres pour l’ouvrir. Rien n’a été supprimé.",
+      "other": "Demandez au propriétaire du compte de les activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "payroll": {
+      "title": "La paie est désactivée pour votre entreprise.",
+      "owner": "Activez-la dans les paramètres pour ouvrir cet écran.",
+      "other": "Demandez au propriétaire du compte de l'activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "plan": {
+      "title": "Cet écran n'est pas ouvert à votre entreprise.",
+      "owner": "Il n'est pas compris dans votre formule ou n'est pas encore activé.",
+      "other": "Demandez au propriétaire du compte.",
+      "link": "Voir la formule"
+    },
+    "right": {
+      "title": "Vous n'avez pas accès à cet écran.",
+      "owner": "Il n'est pas disponible pour le moment.",
+      "other": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
+    }
+  },
   "noPhotoMissing": "Aucun employé sans photo",
   "showAllEmployees": "Voir tous les employés",
   "confirmedCount": "Pièces confirmées",
@@ -10,7 +42,7 @@
   "closePeriod": "Clôture prévue",
   "undated": "Sans date de clôture",
   "allPeriods": "Toutes les périodes",
-  "revenueTotal": "Revenu attendu",
+  "revenueTotal": "Total estimé",
   "emptyMonth": "Aucune commande sur cette période · {{period}}",
   "resetMonth": "Toutes les dates",
   "readOnlyNote": "Lecture seule : impossible d'ajouter ou de modifier.",
@@ -20,6 +52,7 @@
     "reload": "Abandonner ma saisie et recharger"
   },
   "refusals": {
+    "over_invoiced": "Le montant dépasse ce qui reste à facturer : vérifiez les quantités.",
     "team_chat_off": "Messages est désactivé dans votre société : le propriétaire peut l'activer dans Paramètres.",
     "team_chat_person_gone": "Cette personne ne fait plus partie de la société ou n'a plus accès à Messages.",
     "draft_changed": "Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.",
@@ -45,7 +78,7 @@
     "items": "Détail des lignes",
     "item": "Désignation",
     "price": "Qté × prix unitaire",
-    "amount": "Montant HT",
+    "amount": "Total HT",
     "draft": "Brouillon",
     "edit": "Modifier la ligne",
     "done": "Terminé",
@@ -57,7 +90,7 @@
     "htCentimes": "Total HT",
     "ttcCentimes": "Total TTC",
     "openingCentimes": "Soldes d'ouverture",
-    "openCentimes": "Reste à payer",
+    "openCentimes": "Montant dû",
     "toFix": "à corriger"
   },
   "exportFile": {
@@ -121,6 +154,8 @@
   },
   "list": {
     "related": "Autres écrans · {{app}}",
+    "emptyNamed": "Les éléments de la liste « {{name}} » apparaîtront ici.",
+    "noResult": "Aucun résultat pour cette recherche.",
     "emptyFiltered": "Essayez une recherche plus large ou retirez les filtres.",
     "emptyCreate": "Cliquez sur « Nouveau » pour ajouter le premier enregistrement.",
     "clearSearch": "Effacer la recherche et les filtres",
@@ -139,6 +174,7 @@
     "clearSelection": "Désélectionner",
     "printFailed": "Le document n'a pas pu être préparé.",
     "selectAllTotal": "Tout sélectionner ({{total}})",
+    "columnTooNarrow": "Masquée : écran trop étroit",
     "optionalColumns": "Colonnes optionnelles",
     "addCustomField": "Ajouter un champ personnalisé",
     "groupRow": "{{label}} ({{count}})",
@@ -157,7 +193,7 @@
   "actionsMenu": {
     "inPayment": "Un paiement en cours couvre déjà le solde. Vérifiez son encaissement sur la facture d’origine.",
     "corrected": "Facture d’origine",
-    "remaining": "Reste à encaisser après déduction de l’avoir",
+    "remaining": "Montant dû après déduction de l’avoir",
     "creditDue": "Crédit en faveur du client. Aucun encaissement à enregistrer.",
     "creditUse": "Pour l’utiliser sur une autre facture de ce client :",
     "creditUseRelease": "Ouvrez la facture d’origine ci-dessus, menu « Actions », puis « Annuler le lettrage ».",
@@ -198,13 +234,14 @@
     "discard": "Annuler les modifications",
     "saved": "Enregistré",
     "newTitle": "Nouveau",
-    "required": "Ce champ est obligatoire",
+    "required": "Ce champ est obligatoire.",
     "invalidNumber": "Nombre invalide",
     "defaultWarehouse": "Seul un entrepôt peut être choisi comme emplacement par défaut.",
     "invalidDate": "Date invalide (jj/mm/aaaa)",
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
     "linePriceRequired": "Saisissez un prix sur chaque ligne sans prix proposé.",
     "noLines": "Ajoutez au moins une ligne",
+    "chooseProduct": "Choisissez un produit",
     "searchMore": "Rechercher plus…",
     "noResult": "Aucun résultat",
     "typeMore": "Tapez au moins 2 caractères (référence ou nom)",
@@ -263,6 +300,14 @@
     "confirm": "Confirmer"
   },
   "chatter": {
+    "active": "Actif", "archived": "Archivé", "yes": "Oui", "no": "Non",
+    "billStatuses": {
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "confirmed": "Comptabilisée",
+      "rejected": "Refusée",
+      "cancelled": "Annulée"
+    },
     "label": "Discussion",
     "sendMessage": "Envoyer un message",
     "note": "Note",
@@ -275,7 +320,7 @@
     "followerCount": "{{count}}",
     "short": { "search": "Rechercher", "followers": "Abonnés" },
     "follow": "Suivre",
-    "following": "Abonné(e)",
+    "following": "Abonné",
     "unfollow": "Se désabonner",
     "addFollowers": "Ajouter des abonnés",
     "editFollower": "Modifier l'abonnement",
@@ -320,6 +365,12 @@
       "save": "Enregistrer"
     },
     "fields": {
+      "deadline": "Échéance",
+      "expected_close": "Clôture prévue",
+      "expected_revenue": "Montant estimé",
+      "reference": "Référence",
+      "salesperson": "Vendeur",
+      "title": "Titre",
       "status": "Statut",
       "customer": "Client",
       "supplier": "Fournisseur",
@@ -335,13 +386,13 @@
       "ice": "ICE",
       "expected_date": "Date prévue",
       "quantity": "Quantité",
-      "active": "Actif",
+      "active": "Statut",
       "hourly_cost": "Coût horaire"
     },
     "statuses": {
       "draft": "Brouillon",
       "sent": "Devis envoyé",
-      "accepted": "Bon de commande",
+      "accepted": "Commande client",
       "refused": "Refusé",
       "expired": "Expiré",
       "cancelled": "Annulé",
@@ -355,7 +406,8 @@
       "confirmed": "Confirmé",
       "rejected": "Rejeté",
       "cleared": "Encaissé",
-      "bounced": "Rejeté",
+      "paidOut": "Payé",
+      "bounced": "Impayé",
       "in_progress": "En cours",
       "proposed": "Brouillon",
       "needs_check": "À compléter",
@@ -384,26 +436,29 @@
       "add": "Ajouter"
     },
     "systray": {
-      "late": "{{count}} en retard",
-      "today": "{{count}} aujourd'hui",
-      "future": "{{count}} à venir",
+      "late_one": "{{count}} en retard",
+      "late_other": "{{count}} en retard",
+      "today_one": "{{count}} aujourd'hui",
+      "today_other": "{{count}} aujourd'hui",
+      "future_one": "{{count}} à venir",
+      "future_other": "{{count}} à venir",
       "none": "Aucune activité à venir.",
       "requestDocument": "Demander un document"
     },
     "recordTypes": {
       "quote": "Devis",
-      "sales_order": "Bon de commande",
+      "sales_order": "Commande client",
       "delivery_note": "Bon de livraison",
       "invoice": "Facture",
       "customer": "Client",
       "supplier": "Fournisseur",
-      "purchase_order": "Bon de commande fournisseur",
+      "purchase_order": "Commande fournisseur",
       "receipt": "Réception",
       "supplier_invoice": "Facture fournisseur",
       "payment": "Paiement",
       "expense": "Dépense",
       "product": "Produit",
-      "item": "Article",
+      "item": "Produit",
       "production_run": "Ordre de fabrication",
       "project": "Projet",
       "employee": "Employé",
@@ -415,6 +470,115 @@
       "calc_estimate": "Calcul de devis",
       "public_contract": "Marché",
       "marche_folder": "Dossier"
+    },
+    "recordStatus": {
+      "quote": {
+        "draft": "Devis",
+        "sent": "Devis envoyé",
+        "accepted": "Commande client",
+        "refused": "Refusé",
+        "expired": "Expiré",
+        "cancelled": "Annulé"
+      },
+      "sales_order": {
+        "open": "Commande client",
+        "closed": "Clôturée",
+        "cancelled": "Annulée"
+      },
+      "invoice": {
+        "draft": "Brouillon",
+        "posted": "Comptabilisée",
+        "cancelled": "Annulée",
+        "opening": "Solde d'ouverture"
+      },
+      "delivery_note": {
+        "draft": "Brouillon",
+        "posted": "Validé",
+        "cancelled": "Annulé"
+      },
+      "purchase_order": {
+        "draft": "Demande de prix",
+        "sent": "Commande",
+        "closed": "Verrouillée",
+        "cancelled": "Annulée"
+      },
+      "receipt": {
+        "draft": "Brouillon",
+        "posted": "Validée",
+        "cancelled": "Annulée"
+      },
+      "expense": {
+        "proposed": "À confirmer",
+        "needs_check": "À compléter",
+        "confirmed": "Confirmée",
+        "rejected": "Rejetée",
+        "cancelled": "Annulée"
+      },
+      "payment": {
+        "recorded": "Enregistré",
+        "deposited": "Déposé",
+        "cleared": "Encaissé",
+        "paidOut": "Payé",
+        "bounced": "Impayé",
+        "cancelled": "Annulé",
+        "endorsed": "Endossé"
+      },
+      "production_run": {
+        "draft": "Brouillon",
+        "open": "En cours",
+        "closed": "Terminé",
+        "cancelled": "Annulé"
+      },
+      "opportunity": {
+        "open": "En cours",
+        "won": "Gagnée",
+        "lost": "Perdue"
+      },
+      "project": {
+        "draft": "Brouillon",
+        "accepted": "Accepté",
+        "closed": "Clôturé",
+        "cancelled": "Annulé"
+      },
+      "project_task": {
+        "in_progress": "En cours",
+        "changes_requested": "Changements demandés",
+        "approved": "Approuvée",
+        "done": "Terminée",
+        "cancelled": "Annulée"
+      },
+      "tender": {
+        "repere": "Repéré",
+        "etude": "Étude",
+        "preparation": "Préparation",
+        "depose": "Déposé",
+        "gagne": "Gagné",
+        "perdu": "Perdu",
+        "annule": "Annulé"
+      },
+      "public_contract": {
+        "notifie": "Notifié",
+        "en_cours": "En cours",
+        "ajourne": "Ajourné",
+        "recu_provisoire": "Réception provisoire",
+        "recu_definitif": "Réception définitive",
+        "solde": "Soldé",
+        "resilie": "Résilié"
+      },
+      "decompte": {
+        "brouillon": "Brouillon",
+        "propose": "Proposé",
+        "approuve": "Approuvé",
+        "facture": "Facturé"
+      },
+      "guarantee": {
+        "a_constituer": "À constituer",
+        "active": "Active",
+        "a_liberer": "À libérer",
+        "mainlevee_demandee": "Mainlevée demandée",
+        "liberee": "Libérée",
+        "saisie": "Saisie"
+      }
     }
   },
   "kanban": {
@@ -448,6 +612,7 @@
       "options": "Affichage",
       "empty": "Aucune donnée à afficher",
       "tooltip": "{{measure}} : {{value}}",
+      "singleMonth": "{{measure}} : un seul mois avec des données, {{month}}",
       "short": { "bar": "Barres", "line": "Linéaire", "pie": "Circulaire", "stacked": "Empilé", "desc": "Décroissant", "asc": "Croissant" }
     }
   },
@@ -565,12 +730,12 @@
     "vatRate": "TVA {{rate}} %",
     "discountRate": "{{rate}} %",
     "line": {
-      "description": "Description",
+      "description": "Désignation",
       "qty": "Quantité",
       "price": "Prix unitaire",
       "discount": "Rem. %",
       "vat": "TVA",
-      "ht": "Montant HT"
+      "ht": "Total HT"
     }
   },
   "email": {
@@ -639,7 +804,8 @@
       "sendAgain": "Renvoyer « {{name}} »",
       "template": "Télécharger le modèle",
       "formats": "Formats acceptés : .xlsx et .csv (pas de .xls ni de .xlsm).",
-      "limits": "5 Mo et {{rows}} lignes maximum. Au-delà, divisez le fichier.",
+      "limits_one": "5 Mo et {{rows}} ligne maximum. Au-delà, divisez le fichier.",
+      "limits_other": "5 Mo et {{rows}} lignes maximum. Au-delà, divisez le fichier.",
       "allOrNothing": "Import en bloc : si une seule ligne est refusée, rien n'est importé.",
       "required": "Colonnes obligatoires : {{fields}}."
     },
@@ -825,19 +991,19 @@
     "looking": "Recherche…",
     "done": "Terminé",
     "unknown": "Code inconnu : {{code}}",
-    "notACode": "Ce code n'est pas un code d'article : {{code}}",
+    "notACode": "Ce code n'est pas un code de produit : {{code}}",
     "failed": "Lecture impossible. Vérifiez la connexion et réessayez.",
     "typeQty": "Saisir la quantité après chaque scan",
     "howMany": "Combien ? (en {{unit}})",
     "qtyInvalid": "Tapez un nombre plus grand que 0.",
     "add": "Ajouter",
     "cancel": "Annuler",
-    "link": "Associer à un article",
+    "link": "Associer à un produit",
     "linkTitle": "Associer le code {{code}}",
-    "linkFind": "Cherchez l'article (nom ou référence), puis cliquez dessus.",
-    "linkNone": "Aucun article trouvé.",
-    "linkTaken": "Ce code est déjà sur un autre article.",
-    "linkForbidden": "Vous n'avez pas le droit de modifier les articles.",
+    "linkFind": "Cherchez le produit (nom ou référence), puis cliquez dessus.",
+    "linkNone": "Aucun produit trouvé.",
+    "linkTaken": "Ce code est déjà sur un autre produit.",
+    "linkForbidden": "Vous n'avez pas le droit de modifier les produits.",
     "linkFailed": "Le code n'a pas été enregistré. Réessayez.",
     "linked": "Code {{code}} associé à {{item}}.",
     "camera": {

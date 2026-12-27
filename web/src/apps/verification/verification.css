@@ -3,7 +3,7 @@
    worker's photos. Sizes are local properties (no reference to measure: our own baselines, gate 3). */
 .o-verif {
   --o-verif-gap: var(--mo-s-3);
-  --verif-hit: max(var(--mo-tap-min), calc(var(--mo-s-9) + var(--mo-s-2)));
+  --verif-hit: max(var(--mo-tap-min), var(--design-hit));
   --o-verif-photo: calc(3 * var(--mo-s-11));
 
   display: flex;
@@ -396,7 +396,7 @@ html[data-customer] .o-verif .o-dialog .o-btn,
 
 .o-verif__hint {
   color: var(--o-color-muted);
-  font-size: .8em;
+  font-size: var(--mo-text-xs);
 }
 
 .o-verif__list tr:has(input:checked) { background: var(--o-color-row-selected-bg); }
@@ -591,7 +591,7 @@ html[data-customer] .o-verif[data-bureau] .o-verif__content { padding: 0 var(--b
 
 .o-verif[data-bureau] .o-verif__tools {
   padding: var(--mo-s-4) var(--bureau-gap);
-  margin-block-end: var(--mo-s-4);
+  margin-block-end: var(--mo-s-7);
   background: var(--bureau-card);
   box-shadow: var(--bureau-shadow);
   border-radius: var(--bureau-radius);
@@ -615,6 +615,7 @@ html[data-customer] .o-verif__query input.o-field__input { padding-inline-start:
 }
 
 .o-verif__strip {
+  margin-block-end: var(--mo-s-7);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -628,7 +629,7 @@ html[data-customer] .o-verif[data-bureau] .o-status-tabs {
 }
 
 .o-verif .o-verif__actions { margin: 0; }
-html[data-customer] .o-verif[data-bureau] .o-verif__waiting { padding-inline: 0; }
+html[data-customer] .o-verif[data-bureau] .o-verif__waiting.o-list__scroll { margin-inline: 0; padding-inline: 0; }
 .o-verif[data-bureau] .o-verif__bill { text-align: start; }
 .o-verif[data-bureau] .o-verif__bill .mo-money {
   color: var(--design-positive-ink);
@@ -711,4 +712,21 @@ html[data-customer] .o-verif[data-bureau] .o-verif__waiting { padding-inline: 0;
     inset-block-start: var(--mo-s-2);
     padding: 0;
   }
+}
+
+/* Audit M11: on a computer the history's filters on one line */
+@media (width >= 64em) {
+  /* the last column is as wide as its long label, which would else take two lines */
+  html[data-customer] .o-verif .o-verif__tools[data-history] { grid-template-columns: repeat(5, minmax(0, 1fr)) max-content; }
+}
+
+@media (width >= 64em) {
+  html[data-customer] .o-verif .o-verif__content { padding-block-start: var(--mo-s-2); }
+  html[data-customer] .o-verif .o-verif__tools[data-history] { gap: var(--mo-s-2) var(--mo-s-3); margin-block-end: var(--mo-s-4); }
+  /* the title stands where every list's does, and the first check starts high */
+  html[data-customer] .o-verif[data-bureau="list"] > .o-cp { padding-block: var(--mo-s-4) var(--mo-s-1); }
+}
+@media (width >= 64em) {
+  html[data-customer] .o-verif .o-verif__tools[data-history] { padding-block: var(--mo-s-3); }
+  html[data-customer] .o-verif .o-verif__strip { margin-block: 0 var(--mo-s-4); padding-block: 0; }
 }

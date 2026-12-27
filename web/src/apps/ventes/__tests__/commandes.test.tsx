@@ -24,6 +24,7 @@ import { COMMANDES_LIST } from '../commandes.list';
 import { demoOrder, demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
 import { draftFromSale } from '../order-copy';
 import { salesServer } from '../fixtures';
+import { fullForm } from './full-form';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -59,10 +60,10 @@ describe('Commandes list (V-05)', () => {
     const { user, calls, router } = renderAt('/a/ventes/commandes');
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
     expect(calls('orders.list')[0]!.input).toMatchObject({ filters: [], groupBy: null, sort: { field: 'date', dir: 'desc' } });
-    expect(screen.getByText('Bons de commande')).toBeInTheDocument();
+    expect(screen.getByText('Commandes clients')).toBeInTheDocument();
     expect(screen.getAllByText(/^BC-2026-0\d{3}$/).length).toBe(80);
     expect(screen.getAllByText('À facturer', { selector: '.o-badge' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Entièrement facturé', { selector: '.o-badge' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Entièrement facturée', { selector: '.o-badge' }).length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'À facturer' }));
     const toInvoice = demoOrders().filter((o) => o.invoiceStatus === 'to_invoice').length;
@@ -80,36 +81,38 @@ const INVOICE = 'Créer une facture';
 const buttons = () => [...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent);
 
 describe('Order form (V-03 order states)', () => {
-  it('to invoice: number title, "Bon de commande" current, Livraison 1, read-only lines with Livré / Facturé, server totals', async () => {
-    renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+  it('to invoice: number title, "Commande client" current, Livraison 1, read-only lines with Livré / Facturé, server totals', async () => {
+    const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeInTheDocument();
-    expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     const smart = screen.getByRole('button', { name: /Livraison\s*1/ });
     expect(smart).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: /Factures/ })).toBeNull();
-    for (const h of ['Quantité', 'Livré', 'Facturé', 'Hors taxes']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Quantité', 'Livré', 'Facturé', 'Total HT']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-lines__row'));
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajouter un produit' })).toBeNull();
-    expect(screen.getByText('Total TTC :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
+    expect(screen.getByText('Total TTC', { selector: 'dt' }).closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // Both mail actions are available next to invoicing. Preview stays last.
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Créer une facture', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu']);
     // Livré / Facturé in the line unit (line 1 sold in packs of 12: base 24 delivered = 2 packs), never the base figure
     const cells = within(rows[0]!).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells.filter((c) => c === '2,00')).toHaveLength(2);
-    expect(cells).not.toContain('24,00');
+    expect(cells.filter((c) => c === '2')).toHaveLength(2);
+    expect(cells).not.toContain('24');
     // Nouveau on an order starts a quote (V-03)
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
     expect(screen.getByText('À facturer', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'info');
   });
 
   it('fully invoiced: Livraison 1 and Factures 1 (V5: opens the invoice)', async () => {
-    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+
     expect(await screen.findByRole('link', { name: /Factures\s*1/ })).toHaveAttribute('href', '/a/ventes/factures/00000000-0000-4000-8000-000000003960');
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
     // the invoice status in words, the list's chip
-    expect(screen.getByText('Entièrement facturé', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'ok');
+    expect(screen.getByText('Entièrement facturée', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'ok');
   });
 
   it('fully invoiced, nothing left to do: no action is promoted to the filled / pinned button', async () => {
@@ -120,9 +123,9 @@ describe('Order form (V-03 order states)', () => {
 
   it('cancelled: the Annulé step is current; only Aperçu (no Annuler, no Mettre en devis, no lock), even with the setting on', async () => {
     const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.cancelled}`, { lockSetting: true });
-    expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Annulée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     // next to the number: the word with the red square, not only the step dot
-    expect(screen.getByText('Annulé', { selector: '.o-sheet__badge' }).querySelector('.mo-shape')).toHaveAttribute('data-s', 'danger');
+    expect(screen.getByText('Annulée', { selector: '.o-sheet__badge' }).querySelector('.mo-shape')).toHaveAttribute('data-s', 'danger');
     expect(document.querySelector('.o-sheet__title-chip')).toBeNull();
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
@@ -180,7 +183,7 @@ describe('Order form (V-03 order states)', () => {
 
   it('an unknown order shows the empty state with the way back', async () => {
     renderAt('/a/ventes/commandes/00000000-0000-4000-8000-000000009999');
-    expect(await screen.findByRole('link', { name: 'Bons de commande' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/a/ventes/commandes');
   });
 });
 
@@ -202,7 +205,7 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
-    expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Annulée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(calls('orders.cancel').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
     // the BC number stays
     expect(screen.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeInTheDocument();
@@ -215,7 +218,7 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
     expect(await screen.findByText('Un bon de livraison ou une facture existe déjà pour cette commande.')).toBeInTheDocument();
-    expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
   it('without sales.manage: no Annuler, no Verrouiller (Aperçu stays), even with the setting on', async () => {
@@ -282,7 +285,7 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
     expect(screen.queryByText('Verrouillé')).toBeNull();
   });
 
-  it('setting on: Verrouiller after Annuler; one click locks, no dialog: badge, Déverrouiller, Annuler gone, still "Bon de commande"', async () => {
+  it('setting on: Verrouiller after Annuler; one click locks, no dialog: badge, Déverrouiller, Annuler gone, still "Commande client"', async () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { lockSetting: true });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
     await waitFor(() => expect(buttons()).toEqual([DELIVER, INVOICE, 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Verrouiller']));
@@ -293,7 +296,7 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
     expect(calls('orders.lock').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
     expect(screen.getByText('Verrouillé').closest('.o-sheet__badge')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
-    expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
   it('locked (setting off): badge + Déverrouiller where Annuler was; one click unlocks, no dialog, Annuler is back', async () => {
@@ -368,7 +371,7 @@ describe('Ventes › Configuration › Paramètres (V-20)', () => {
     const tick = await screen.findByRole('checkbox', { name: 'Verrouiller les ventes confirmées' });
     expect(tick).not.toBeChecked();
     expect(screen.getByText('Ne plus modifier les commandes une fois confirmées')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Devis & Commandes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Devis et commandes' })).toBeInTheDocument();
     // pilot build: the stub settings are not drawn
     expect(screen.queryByText('Variantes')).toBeNull();
     await user.click(tick);
@@ -398,7 +401,7 @@ describe('Ventes › Configuration › Paramètres (V-20)', () => {
     renderAt('/a/ventes/parametres', { permissions: ['sales.view', 'sales.manage'] });
     expect(await screen.findByRole('checkbox', { name: 'Prix TTC' })).toBeDisabled();
     expect(screen.queryByRole('checkbox', { name: 'Verrouiller les ventes confirmées' })).toBeNull();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Devis & Commandes' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Devis et commandes' })).toBeNull();
   });
 
   it('after Enregistrer the order form shows Verrouiller (same me.company)', async () => {

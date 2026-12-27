@@ -281,6 +281,6 @@ describe('Connecteurs IA autorisés', () => {
     await setLanguage('ar');
     renderAt({ owner: false });
     const heading = await screen.findByRole('heading', { name: 'مساعدو الذكاء الاصطناعي' });
-    expect(await within(heading.closest('section')!).findByText('وحده مالك المقاولة يمكنه رؤية هذا الإعداد وتغييره.')).toBeInTheDocument();
+    expect(await within(heading.closest('section')!).findByText('وحده مالك الشركة يمكنه رؤية هذا الإعداد وتغييره.')).toBeInTheDocument();
   });
 });

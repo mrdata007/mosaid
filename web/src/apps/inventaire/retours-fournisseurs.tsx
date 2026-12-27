@@ -8,6 +8,7 @@
 // the same right as posting a receipt), Annuler = supplier_returns.cancel (a reason; a posted return goes back into
 // stock, refused once a confirmed credit note is linked). Refusals in plain words (over_returned,
 // insufficient_stock: pick another lot, document_linked).
+import { showStubs } from '../../views/replica';
 import { locationLabel } from './location-label';
 import {
   batchesSuggest,
@@ -37,6 +38,7 @@ import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal, withStockEvent } from './events';
 import { PICKING_STATE, refusalText, type Receipt } from './receptions';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:supplierReturns.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -119,13 +121,13 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
     { id: 'receipt', labelKey: k('columns.receipt'), widget: 'text', value: (r) => r.receiptDisplayNumber, width: 140 },
     { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), width: 150, optional: 'show' },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.returnDate, sort: 'date', width: 120 },
-    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 85 },
+    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: showStubs() ? 100 : 130 },
   ],
   search: {
     filters: [
-      { id: 'draft', labelKey: p('status.draft'), group: 1 },
-      { id: 'posted', labelKey: p('status.done'), group: 1 },
-      { id: 'cancelled', labelKey: p('status.cancelled'), group: 1 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.returnDraft', group: 1 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.returnDone', group: 1 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.returnCancelled', group: 1 },
     ],
     groupBys: [
       { id: 'supplier', labelKey: k('columns.supplier') },
@@ -157,7 +159,7 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
 export function CustomerReturnsHint() {
   const label = useLabel();
   return (
-    <p className="o-form-banner" data-tone="info" role="note">
+    <p className="o-form-banner o-returns-hint" data-tone="info" role="note">
       {label(k('customerHint'))} <Link to="/a/inventaire/livraisons?f=posted">{label('inventaire:postedDeliveries')}</Link>
     </p>
   );
@@ -354,7 +356,7 @@ function SrLineRow({ line, row, locationId, withLot, editable, onChange }: { lin
           line.qty
         )}
       </td>
-      <td role="cell" data-label={label(k('lines.unit'))}>{line.unitCode}</td>
+      <td role="cell" data-label={label(k('lines.unit'))}>{unitLabel(line.unitCode)}</td>
     </tr>
   );
 }
@@ -535,7 +537,7 @@ export const RETOUR_FOURNISSEUR_FORM: FormDef<SupplierReturn, SrDraft, SrLineDra
       { id: 'max', labelKey: k('lines.max'), widget: 'number', width: 90, get: (l) => (l.max ? qtyInput(l.max) : ''), readOnlyFor: () => true },
       { id: 'qty', labelKey: k('lines.qty'), widget: 'number', width: 110, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
       { id: 'qtyDone', labelKey: k('lines.qtyDone'), widget: 'number', width: 110, get: (l) => l.qty, readOnlyFor: () => true },
-      { id: 'unit', labelKey: k('lines.unit'), widget: 'char', width: 80, get: (l) => l.unitCode, readOnlyFor: () => true },
+      { id: 'unit', labelKey: k('lines.unit'), widget: 'char', width: 80, get: (l) => unitLabel(l.unitCode), readOnlyFor: () => true },
     ],
   },
 };

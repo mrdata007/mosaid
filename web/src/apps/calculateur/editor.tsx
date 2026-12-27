@@ -44,7 +44,7 @@ import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { KindIcon, SendIcon } from './kinds';
 import {
-  bpOf, centimesOf, chunkPatch, dayText, errorDetailText, keyUnitValue, lineToPatch, linesOf, isEmptyCalc, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
+  bpOf, centimesOf, chunkPatch, dayText, lineErrorParts, keyUnitValue, lineToPatch, linesOf, isEmptyCalc, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
   type CalcLine, type CalcSection,
 } from './logic';
 import { CalcPdfActions } from './pdf';
@@ -63,7 +63,7 @@ const FOCUS_PRICE = 'calc-focus-price';
 let pendingPriceFocus: string | null = null;
 
 /** An input saved when left (blur or Enter), only when changed. */
-function CommitInput({ value, onCommit, label, numeric, className, disabled, priceField }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; className?: string; disabled?: boolean; priceField?: boolean }) {
+function CommitInput({ value, onCommit, label, numeric, ltr, className, disabled, priceField }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; ltr?: boolean; className?: string; disabled?: boolean; priceField?: boolean }) {
   const [v, setV] = useState(value);
   // the saved value changed (after a save or a reload): show it (state adjusted during render, no effect)
   const [shown, setShown] = useState(value);
@@ -81,7 +81,7 @@ function CommitInput({ value, onCommit, label, numeric, className, disabled, pri
       data-price-field={priceField || undefined}
       value={v}
       disabled={disabled}
-      dir={numeric ? 'ltr' : undefined}
+      dir={numeric || ltr ? 'ltr' : undefined}
       inputMode={numeric ? 'decimal' : undefined}
       autoComplete="off"
       onChange={(e) => setV(e.target.value)}
@@ -182,6 +182,13 @@ export function CalcEditor({ id }: { id: string }) {
           <div className="o-calc-desk__main">
             {e.variables.length > 0 && panel('mesures')}
             {panel('lignes')}
+            {/* aléas, « Et si… » and the versions compare two sets of figures: the wide column, not beside the lines */}
+            {e.canPrice && e.canSell && (
+              <details className="o-calc-more o-calc-tools">
+                <summary>{t('editor.tools')}</summary>
+                <div className="o-calc-more__tools"><ResultTools e={e} /></div>
+              </details>
+            )}
           </div>
           <div className="o-calc-desk__side">
             {panel('devis')}
@@ -592,9 +599,11 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
         ))}
         <details className="o-calc-advanced">
           <summary>{t('editor.advanced')}</summary>
-          <bdi dir="ltr" className="o-calc-formula">{l.qtyFormula}</bdi>
-          {perms.has('calc.templates') && !ro && (
-            <CommitInput value={l.qtyFormula} label={t('editor.formula')} onCommit={(v) => v.trim() && void s.line(l, { qtyFormula: v.trim() })} />
+          {/* who may change it reads it in the field: never the same formula twice */}
+          {perms.has('calc.templates') && !ro ? (
+            <CommitInput value={l.qtyFormula} label={t('editor.formula')} className="o-calc-formula" ltr onCommit={(v) => v.trim() && void s.line(l, { qtyFormula: v.trim() })} />
+          ) : (
+            <bdi dir="ltr" className="o-calc-formula">{l.qtyFormula}</bdi>
           )}
         </details>
       </span>
@@ -627,8 +636,9 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
       )}
     </>
   );
+  const problem = lineErrorParts(l.errorCode, l.errorDetail, l.inputLabels, lang, e);
   const errorNote = l.state === 'error' && (
-    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${l.errorCode ?? 'syntax'}` as 'lineErrors.syntax', { detail: errorDetailText(l.errorDetail, l.inputLabels, lang) })}</span>
+    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${problem.key}` as 'lineErrors.syntax', { detail: problem.detail })}</span>
   );
   const chips = (
     <span className="o-calc-tags">
@@ -831,7 +841,7 @@ function ItemPicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; lang
               <button type="button" className="o-calc-option" disabled={s.busy} onClick={async () => { if (await s.line(l, { itemId: it.id, label: it.name, unit: it.unitCode })) onDone(); }}>
                 <span>{it.name}</span>
                 <bdi dir="ltr" className="o-calc-help">{it.code}</bdi>
-                {it.qtyOnHand !== null && <span className="o-calc-help">{t('editor.onHand', { qty: qtyShow(it.qtyOnHand), unit: unitText(it.unitCode, lang) })}</span>}
+                {it.qtyOnHand !== null && <span className="o-calc-help">{t('editor.onHand', { qty: qtyShow(it.qtyOnHand), unit: unitText(it.unitCode, lang, it.qtyOnHand) })}</span>}
                 {it.noValue && <span className="o-calc-missing">{t('editor.noValue')}</span>}
                 {it.costPer100Centimes !== null && <bdi dir="ltr" className="o-calc-help">{t('editor.itemCost', { cost: money(Math.round(it.costPer100Centimes / 100)), unit: unitText(it.unitCode, lang) })}</bdi>}
               </button>
@@ -890,7 +900,7 @@ function PurchasePicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; 
                     <span>{p.supplierName ?? '—'}</span>
                     <bdi dir="ltr" className="o-calc-help">{p.docNumber ?? ''} {dayText(p.docDate)}</bdi>
                     <span className="o-calc-help">{p.description}</span>
-                    <bdi dir="ltr">{t(pp.data.valuationBasis === 'ttc' ? 'editor.purchaseLineTtc' : 'editor.purchaseLine', { qty: qtyShow(p.qty), unit: unitText(p.unitCode, lang), price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
+                    <bdi dir="ltr">{t(pp.data.valuationBasis === 'ttc' ? 'editor.purchaseLineTtc' : 'editor.purchaseLine', { qty: qtyShow(p.qty), unit: unitText(p.unitCode, lang, p.qty), price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
                   </button>
                 </li>
               ))}
@@ -942,7 +952,7 @@ export function BaseHint({ row, onUse, useLabel, named = true }: { row: CalcPric
   return (
     <p className="o-calc-hint o-calc-base" data-level={row.level}>
       {named && <>{t('base.name')}{SP}</>}
-      <span className="o-calc-badge" data-badge={row.level}>{t(`base.levels.${row.level}`, { n: row.nOwners ?? 0 })}</span>{SP}
+      <span className="o-calc-badge" data-badge={row.level}>{t(`base.levels.${row.level}`, { count: row.nOwners ?? 0 })}</span>{SP}
       {lang === 'ar' && row.labelAr ? row.labelAr : row.label}{SP}
       <bdi dir="ltr">{range}</bdi>{SP}
       {t('base.per', { unit: unitText(row.unit, lang), date: dayText(row.date) })}
@@ -1268,7 +1278,8 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
         </div>
       ) : (
         <>
-          <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
+          {/* once the quote is made, "open it" is the next step and the one solid button */}
+          <button type="button" className={`o-btn ${made ? 'o-btn--secondary' : 'o-btn--primary'} o-calc-big`} disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
             {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
           </button>
           {blocked && p.blockers.every((b) => b === 'to_price') && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
@@ -1384,7 +1395,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   if (phone) return quotePanel;
   return (
     <>
-      {e.canSell && <Result e={e} lang={lang} tools={e.canPrice ? <ResultTools e={e} /> : undefined} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
+      {e.canSell && <Result e={e} lang={lang} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
       {e.canPrice && <RatesStep e={e} lang={lang} />}
       {quotePanel}
     </>

@@ -8,3 +8,18 @@
 .o-invoice-needs__actions {
   margin: 0;
 }
+
+/* Customer > E-mails: one field under the other, each with room; the button apart from the checkbox */
+.mo-mail__customer {
+  display: grid;
+  gap: var(--mo-s-3);
+  justify-items: start;
+}
+
+.mo-mail__customer .o-field__input {
+  justify-self: stretch;
+}
+
+.mo-mail__customer :is(p, .o-settings__desc) {
+  margin: 0;
+}

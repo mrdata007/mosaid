@@ -58,15 +58,15 @@ async function prepare(tx: Pick<BatchTx, 'run'>, ctx: ToolContext, raw: unknown)
       'لن يُسجَّل أي دفع. يجب أن يؤكد شخص الاقتراح في المحاسبة.')],
     diff: [
       { field: 'invoice', label: t('Facture', 'الفاتورة'), before: null, after: displayNumber },
-      { field: 'method', label: t('Mode de paiement', 'طريقة الدفع'), before: null,
+      { field: 'method', label: t('Mode de paiement', 'طريقة الأداء'), before: null,
         after: cash ? t('Espèces', 'نقداً') : t('Virement', 'تحويل بنكي') },
-      { field: 'paidOn', label: t('Date du paiement', 'تاريخ الدفع'), before: null, after: paidOn },
+      { field: 'paidOn', label: t('Date du paiement', 'تاريخ الأداء'), before: null, after: paidOn },
     ],
     amounts: [
       { label: t('Solde actuel', 'الرصيد الحالي'), centimes: openCentimes, currency: 'MAD' },
       { label: t('Montant proposé', 'المبلغ المقترح'), centimes: amountCentimes, currency: 'MAD' },
     ],
-    records: [{ type: 'payment_proposal', id: null, label: t('Paiement proposé', 'الدفع المقترح'),
+    records: [{ type: 'payment_proposal', id: null, label: t('Paiement proposé', 'الأداء المقترح'),
       route: '/a/comptabilite/paiements-proposes', change: 'create' }],
     needsPin: false, reversible: false,
   });

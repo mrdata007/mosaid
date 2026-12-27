@@ -8,10 +8,10 @@
 // W2-C (EPI-003, BTP-004, BTP UX-006): the dialog asks the destination store (default warehouse; another one needs
 // purchases.manage, receipts.update) and, for a lot-tracked item, its lot and expiry; the receipt screen is the
 // Inventaire one (store, Lot / Péremption shown for lot-tracked lines). A refusal names the line, never "facture".
-import { purchaseOrdersGet, purchaseOrdersRemaining, receiptsCancel, receiptsDraft, receiptsList, receiptsPost, receiptsUpdate, type OpOutput } from '@erp/contract';
+import { purchaseOrdersRemaining, receiptsCancel, receiptsDraft, receiptsPost, receiptsUpdate } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { expectedOf } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -20,12 +20,12 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseDateText, parseStockQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef } from '../../views/form/types';
-import { RECEPTION_FORM as INV_RECEPTION_FORM, receiptPostAction, valuationBadge, valuationFilter, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
+import { RECEPTION_FORM as INV_RECEPTION_FORM, receiptPostAction, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
 import { allocationAction } from '../inventaire/picking-actions';
 import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, OverReceiptRefusal, receiptRefusalText, useReceivingLocations, useTrackedItems, type OverLine } from '../inventaire/receipt-lots';
 import { OverReceiptQuestion, overReceiptDialog } from '../inventaire/over-receipt';
 import type { ApiClient } from '../../api/client';
-import { defineList, type BadgeTone } from '../../views/list/types';
+import type { BadgeTone } from '../../views/list/types';
 import { Loading, ErrorState, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import { MoneyEvent, refusalOf, type Refusal } from '../comptabilite/money';
@@ -468,88 +468,10 @@ export function CancelReceiptDialog({ rec, onClose }: { rec: Receipt; onClose: (
   );
 }
 
-// ---- the receipt list and form ---------------------------------------------------------------------
-
-type ReceiptRow = OpOutput<typeof receiptsList>['rows'][number];
-/** The printed number the database builds (A3d: BRF-YYYY-NNNN); a draft has none ("Brouillon"). */
-export const receiptNumber = (r: { displayNumber: string | null }) => r.displayNumber ?? i18n.t('receipts.draftNumber', { ns: 'achats' });
-
-/** `?po=<order id>` (the order's "Reçu N" with several receipts): only that order's receipts (receipts.list purchaseOrderId). */
-function useOrderFilter(): { purchaseOrderId: string } | Record<string, never> {
-  const [params] = useSearchParams();
-  const po = params.get('po');
-  return po && UUID.test(po) ? { purchaseOrderId: po } : {};
-}
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The line over the rows while the list shows one order's receipts: which order, and the way back to all. */
-export function OrderReceiptsBanner() {
-  const label = useLabel();
-  const filter = useOrderFilter();
-  const id = 'purchaseOrderId' in filter ? filter.purchaseOrderId : null;
-  const order = useOp(purchaseOrdersGet, { purchaseOrderId: id ?? ITEM_NONE }, { enabled: id !== null });
-  if (id === null) return null;
-  const number = order.data ? poNumber(order.data) : '…';
-  return (
-    <p className="o-form-banner o-po-receipts-of" role="status" data-tone="info">
-      {i18n.t('receipts.ofOrder', { ns: 'achats', number })}
-      <Link className="o-link" to={`/a/achats/bons/${id}`}>
-        {label(k('openOrder'))}
-      </Link>
-      <Link className="o-link" to="/a/achats/receptions">
-        {label(k('allReceipts'))}
-      </Link>
-    </p>
-  );
-}
-
-export const RECEPTIONS_LIST = defineList({
-  op: receiptsList,
-  key: 'achats.receipts.list',
-  rowId: (r: ReceiptRow) => r.id,
-  columns: [
-    { id: 'number', labelKey: k('columns.number'), widget: 'text', value: receiptNumber, sort: 'number', strong: true, width: 110 },
-    { id: 'supplier', labelKey: k('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true },
-    { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 130 },
-    { id: 'reference', labelKey: k('columns.reference'), widget: 'text', value: (r) => r.supplierRef, optional: 'show', width: 140 },
-    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : RECEIPT_STATE[r.status] ?? null, sort: 'status', width: 210 },
-  ],
-  search: {
-    filters: [
-      { id: 'draft', labelKey: k('status.draft'), group: 1 },
-      { id: 'posted', labelKey: k('status.posted'), group: 1 },
-      { id: 'cancelled', labelKey: k('status.cancelled'), group: 1 },
-      { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 2 },
-      valuationFilter,
-    ],
-    groupBys: [
-      { id: 'supplier', labelKey: k('columns.supplier') },
-      { id: 'status', labelKey: k('columns.status') },
-    ],
-    searchFields: [
-      { id: 'supplier', labelKey: k('columns.supplier') },
-      { id: 'number', labelKey: k('columns.number') },
-      { id: 'reference', labelKey: k('columns.reference') },
-    ],
-    defaultFilters: [],
-    maxGroupBys: 1,
-  },
-  sortFields: ['date', 'number', 'supplier', 'status'],
-  defaultSort: { field: 'date', dir: 'desc' },
-  pageSize: 80,
-  selectionActions: [],
-  actionMenu: [],
-  createStub: false,
-  // a receipt starts from its order ("Recevoir les produits"); no free receipt here
-  noCreate: true,
-  useInput: useOrderFilter,
-  banner: OrderReceiptsBanner,
-});
+// ---- the receipt form (its list is Inventaire's, one definition for both apps) ---------------------------------------------------------------------
 
 export type ReceiptLineDraft = InvReceiptLineDraft;
 export type ReceiptDraft = InvReceiptDraft;
-
-const ITEM_NONE = '00000000-0000-4000-8000-000000000000';
 
 const ra = (id: string, extra: Partial<FormAction<Receipt>> = {}): FormAction<Receipt> => ({ id, labelKey: k(`actions.${id}`), ...extra });
 
@@ -611,7 +533,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   createStub: true,
   titleStar: false,
   titleLabelKey: k('subtitle'),
-  title: (r) => (r ? receiptNumber(r) : null),
+  title: (r) => (r ? r.displayNumber ?? i18n.t('receipts.draftNumber', { ns: 'achats' }) : null),
   canEdit: (r) => r !== null && r.status === 'draft',
   steps: [
     { id: 'draft', labelKey: k('status.draft') },

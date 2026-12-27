@@ -243,7 +243,7 @@ describe('UX-09: Phone navbar declutter (< 480px) & Profile menu utilities', () 
     expect(company).toHaveAttribute('dir', 'auto');
     expect(company).toHaveAttribute('title', 'Atelier Démo');
     // Theme toggle & Activités are NOT in the cramped phone top bar
-    expect(header.querySelector('.design-appearance')).toBeNull();
+    expect(within(header).queryByRole('button', { name: /Mode (clair|sombre)/ })).toBeNull();
     expect(within(header).queryByRole('button', { name: 'Activités' })).toBeNull();
 
     // Open phone Profile menu: Theme toggle + Activités (with badge) are inside
@@ -277,7 +277,7 @@ describe('UX-09: Phone navbar declutter (< 480px) & Profile menu utilities', () 
     expect(within(arMenu).getByRole('menuitem', { name: 'الوضع الفاتح' })).toBeInTheDocument();
   });
 
-  it('desktop (>= 480px): keeps Theme toggle and Activités in top bar and does not duplicate them in Profile menu', async () => {
+  it('desktop (>= 480px): Activités stays in the top bar, the theme choice is in the Profile menu only', async () => {
     const { user } = renderShell('/a/ventes/devis', {
       perms: ['sales.view'],
       isOwner: false,
@@ -285,13 +285,14 @@ describe('UX-09: Phone navbar declutter (< 480px) & Profile menu utilities', () 
       extraOps: activityFixtures,
     });
     const header = (await screen.findByRole('banner')) as HTMLElement;
-    expect(header.querySelector('.design-appearance')).not.toBeNull();
+    expect(within(header).queryByRole('button', { name: /Mode (clair|sombre)/ })).toBeNull();
     expect(within(header).getByRole('button', { name: 'Activités' })).toBeInTheDocument();
 
     await user.click(within(header).getByRole('button', { name: /^Menu utilisateur/ }));
     const menu = await screen.findByRole('menu');
-    expect(within(menu).queryByRole('menuitem', { name: 'Mode sombre' })).toBeNull();
     expect(within(menu).queryByRole('menuitem', { name: 'Activités' })).toBeNull();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Mode sombre' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 });
 
@@ -319,6 +320,33 @@ describe('UX-09: Desktop sidebar active highlight & auto-scroll', () => {
     const shellCss = readFileSync(join(process.cwd(), 'src/shell/shell.css'), 'utf8');
     expect(shellCss).toContain('.design-destinations-wrap[data-scroll-more]::after');
     expect(shellCss).toMatch(/\.o-breadcrumbs__title\s*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+});
+
+describe('The rail and the frame', () => {
+  it('groups the rail under the Applications headings, Accueil first, in both languages', async () => {
+    renderShell('/a/ventes/devis', { perms: OWNER_PERMS, isOwner: true, phone: false });
+    const rail = await waitFor(() => {
+      const nav = document.querySelector<HTMLElement>('.design-destinations');
+      expect(nav).not.toBeNull();
+      return nav!;
+    });
+    expect(rail.firstElementChild?.tagName).toBe('A');
+    const sales = within(rail).getByRole('group', { name: 'Ventes et clients' });
+    expect(within(sales).getByRole('link', { name: 'Ouvrir Ventes' })).toHaveAttribute('aria-current', 'page');
+    await setLanguage('ar');
+    await waitFor(() => expect(within(rail).getByRole('group', { name: 'المبيعات والزبناء' })).toBeInTheDocument());
+    await setLanguage('fr');
+  });
+
+  it('the skip link is the first Tab stop and moves focus to the one main region', async () => {
+    const { user } = renderShell('/a/ventes/devis', { perms: ['sales.view'], phone: false });
+    await screen.findByRole('banner');
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Aller au contenu' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 });
 

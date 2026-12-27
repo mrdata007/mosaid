@@ -10,6 +10,7 @@ import { Shape } from '../../mosaid/Shape';
 import { useOp } from '../../api/query';
 import { AccessSheetDialog, sheetUntil } from '../../auth/AccessSheetDialog';
 import { usePermissions } from '../../shell/context';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { PhoneIcon } from '../../views/icons';
 import { KeyIcon } from './icons';
 import { canIssueCredentials, inviteState, pendingInvites, roleLabel, type Person } from './logic';
@@ -22,13 +23,18 @@ export function PendingInvites() {
   const [sheet, setSheet] = useState<Person | null>(null);
   const [code, setCode] = useState<Person | null>(null);
   const [now] = useState(() => new Date());
+  const phone = useMediaQuery('(width < 48em)');
   if (!granted.has('users.manage') || !q.data) return null;
   const rows = pendingInvites(q.data);
   if (rows.length === 0) return null;
   return (
     <section className="o-pending" aria-label={t('pending.title', { count: rows.length })}>
-      <h2 className="o-pending__title">{t('pending.title', { count: rows.length })}</h2>
-      <p className="o-settings__desc">{t('pending.help')}</p>
+      {/* round 3, item 6: several invitations fold into their title, so the users' first row starts high */}
+      <details open={rows.length === 1 || phone}>
+      <summary className="o-pending__head">
+        <h2 className="o-pending__title">{t('pending.title', { count: rows.length })}</h2>
+        <span className="o-settings__desc">{t('pending.help')}</span>
+      </summary>
       <ul className="o-pending__list">
         {rows.map((p) => {
           const st = inviteState(p, now);
@@ -53,6 +59,7 @@ export function PendingInvites() {
           );
         })}
       </ul>
+      </details>
       {sheet && <AccessSheetDialog rec={sheet} onClose={() => setSheet(null)} />}
       {code && <EnrolDialog rec={code} onClose={() => setCode(null)} />}
     </section>

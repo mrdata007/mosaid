@@ -1,7 +1,7 @@
 // G1 (UI review 2026-11-30): the column priority and the fit of a list to the room it has (views/list/fit.ts).
 import { describe, expect, it } from 'vitest';
 import type { LabelKey } from '../../../apps/registry';
-import { columnNeeds, columnPriority, fitColumns, keepsWhole, textWidth, type FitColumn } from '../fit';
+import { columnNeeds, columnPriority, fitColumns, isFigure, isReference, keepsWhole, textWidth, type FitColumn } from '../fit';
 import type { ColumnDef, Widget } from '../types';
 
 type Row = Record<string, never>;
@@ -247,7 +247,7 @@ describe('values said under the record', () => {
 
 describe('no-break spaces', () => {
   it('an amount written in a text column (no-break spaces) is one word: the floor holds it whole', () => {
-    const amount = '6\u202f000,00\u00a0DH';
+    const amount = '6\u00a0000,00\u00a0DH';
     const n = columnNeeds(col('caution', 'text', { width: 60 }), { header: 'Caution', sorted: false, texts: [amount] }, { fontPx: 14, pad: 10, grow: false });
     expect(n.min).toBeGreaterThanOrEqual(textWidth(amount, 14) + 10);
     // said under the record, it asks the first column for the same
@@ -262,5 +262,15 @@ describe("the record's own column (UI audit MOS-UI-001)", () => {
     expect(columnNeeds(col('number', 'text', { width: 70 }), sample, { ...opts, identity: true }).min).toBeGreaterThanOrEqual(96);
     // another short column may be narrower
     expect(columnNeeds(col('ref', 'text', { width: 70 }), sample, opts).min).toBeLessThan(96);
+  });
+});
+
+describe('a date, a number or an amount never breaks inside', () => {
+  it('tells a figure from words, whatever the column is called', () => {
+    for (const figure of ['23/01/2027', '1 740,00 DH', '-12,5 %', '12:30', '32']) expect(isFigure(figure)).toBe(true);
+    for (const words of ['FA-2026-0001', 'il y a 4 jours', '3 pièces', '']) expect(isFigure(words)).toBe(false);
+    // a reference is one piece too: a bold one must not break at its hyphens
+    for (const ref of ['FA-2026-0001', 'BCF-2026-0002', 'TEST-FACT-2']) expect(isReference(ref)).toBe(true);
+    for (const words of ['Sous-traitance', 'DV 2026', 'il y a 4 jours', '']) expect(isReference(words)).toBe(false);
   });
 });

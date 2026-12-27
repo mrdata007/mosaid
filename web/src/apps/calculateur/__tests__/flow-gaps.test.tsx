@@ -97,7 +97,7 @@ describe('N2: empty calculation', () => {
   it('Arabic wording, Western digits', async () => {
     await setLanguage('ar', document, '');
     show(estimate());
-    expect(screen.getByText('أضف الأسعار')).toBeTruthy();
+    expect(screen.getByText('أضف الأثمان')).toBeTruthy();
   });
 });
 

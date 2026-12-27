@@ -37,9 +37,9 @@ describe('journal action labels', () => {
 });
 
 describe('formatCount', () => {
-  it('uses a narrow no-break space for thousands, not a dot', () => {
-    expect(formatCount(3600)).toBe('3 600');
+  it('uses a no-break space for thousands, not a dot', () => {
+    expect(formatCount(3600)).toBe('3 600');
     expect(formatCount(12)).toBe('12');
-    expect(formatCount(1234567)).toBe('1 234 567');
+    expect(formatCount(1234567)).toBe('1 234 567');
   });
 });

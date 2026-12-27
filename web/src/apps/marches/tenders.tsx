@@ -63,7 +63,7 @@ export const TENDER_SEARCH = {
     { id: 'mine', labelKey: mk('filters.mine'), group: 1 },
     { id: 'due_week', labelKey: mk('filters.dueWeek'), group: 1 },
     { id: 'open', labelKey: mk('filters.open'), group: 2 },
-    ...(['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule'] as const).map((s) => ({ id: s, labelKey: stageKey(s), group: 3 })),
+    ...(['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule'] as const).map((s) => ({ id: s, labelKey: mk(`filterSets.stage.${s}`), group: 3 })),
   ],
   groupBys: [
     { id: 'stage', labelKey: mk('groupBy.stage') },
@@ -195,8 +195,11 @@ export function columnInput(base: ReturnType<typeof toListQuery>, stage: Stage):
 
 function TenderCard({ t }: { t: TenderRow }) {
   const label = useLabel();
+  const object = <span className="o-mp-card__object"><bdi>{t.object}</bdi></span>;
   return (
     <article className={showStubs() ? 'o-mp-card' : 'o-mp-card tender-card'} aria-label={t.reference}>
+      {/* what the tender is about comes first, in the page and when read aloud */}
+      {!showStubs() && object}
       <div className="o-mp-card__top">
         <Link className="o-mp-card__title" to={`${BASE}/${t.id}`}>
           <bdi dir="auto">{t.reference}</bdi>
@@ -204,7 +207,7 @@ function TenderCard({ t }: { t: TenderRow }) {
         <DeadlineChip daysLeft={t.daysLeft} chip={t.deadlineChip} local={t.submissionDeadlineLocal} />
       </div>
       <span className="o-mp-card__buyer">{!showStubs() && <BuildingIcon />}<bdi>{t.buyerName}</bdi></span>
-      <span className="o-mp-card__object"><bdi>{t.object}</bdi></span>
+      {showStubs() && object}
       {t.estimateCentimes !== null && (
         <span className="o-mp-card__amount" title={label(mk('fields.estimate'))}>
           {!showStubs() && <small>{label(mk('columns.estimate'))}</small>}
@@ -317,9 +320,12 @@ export function TenderBoard() {
       head: (
         <header className="o-mp-col__head" data-stage={s}>
           <span className="o-mp-col__title">{label(stageKey(s))}</span>
-          <span className="o-mp-col__count" data-zero={(sum?.count ?? 0) === 0 || undefined}>
-            <bdi dir="ltr">{sum ? sum.count : '…'}</bdi>
-          </span>
+          {/* "…" while the totals load; a stage with no tender then has no count at all */}
+          {(sum || !agg.data) && (
+            <span className="o-mp-col__count" data-zero={(sum?.count ?? 0) === 0 || undefined}>
+              <bdi dir="ltr">{sum ? sum.count : '…'}</bdi>
+            </span>
+          )}
           {sum && sum.estimateCentimes > 0 && (
             <span className="o-mp-col__sum">
               <Money centimes={sum.estimateCentimes} wrapCurrency />

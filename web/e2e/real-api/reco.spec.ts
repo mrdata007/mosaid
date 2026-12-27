@@ -107,8 +107,8 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await expect(page.getByRole('table', { name: 'Derniers résultats' }).getByText('Réfection de trottoirs E2E')).toBeVisible();
   await page.getByRole('tab', { name: 'Marché public' }).click();
   await expect(page.getByRole('list', { name: 'Par région' }).getByText('Rabat-Salé-Kénitra')).toBeVisible();
-  await page.getByRole('tab', { name: 'Acheteurs et concurrents' }).click();
+  await page.getByRole('tab', { name: "Maîtres d'ouvrage et concurrents" }).click();
   await expect(page.getByRole('table', { name: 'Vos résultats par maître d\'ouvrage' }).getByText('Commune de Salé')).toBeVisible();
-  await page.getByRole('tab', { name: 'Contrats' }).click();
+  await page.getByRole('tab', { name: 'Marchés' }).click();
   await expect(page.getByText('Aucun marché pour le moment.').or(page.getByRole('list', { name: 'Vos marchés' }))).toBeVisible();
 });

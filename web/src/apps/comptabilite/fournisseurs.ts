@@ -46,11 +46,11 @@ import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from '.
 import { BillWithheldExcess } from './bill-withheld-excess';
 import { BillSources } from './bill-sources';
 import { BillCheckWaitingDetail } from './bill-check-wait';
-import { SupplierCall } from './supplier-call';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
+import { showStubs } from '../../views/replica';
 
 const b = (s: string) => `compta:bills.${s}` as LabelKey;
 /** The list asks for totals.openingCentimes (opt-in: a tab on an older bundle keeps the old totals shape). */
@@ -80,6 +80,12 @@ const otherRef = (r: BillRow) => {
   return ref?.trim() === billNumber(r) ? null : ref;
 };
 
+/** The Statut pill; a supplier's avoir is masculine, its invoice feminine. */
+function billStatus(status: string, kind: 'invoices' | 'credit_notes' | 'invoice' | 'credit_note'): Badge | null {
+  const badge = BILL_STATUS[status] ?? null;
+  return badge && kind.startsWith('credit') && (status === 'confirmed' || status === 'rejected' || status === 'cancelled') ? { ...badge, labelKey: b(`creditStatus.${status}`) } : badge;
+}
+
 function billsListDef(kind: 'invoices' | 'credit_notes') {
   const columns: ColumnDef<BillRow>[] = [
     { id: 'number', labelKey: b('columns.number'), widget: 'text', value: (r) => billNumber(r), strong: true, width: 139, danger: lateTitle, info: draftRow },
@@ -88,12 +94,12 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 120, danger: late, info: draftRow },
     { id: 'reference', labelKey: b('columns.reference'), widget: 'text', priority: 1, value: otherRef, optional: 'show', width: 84, info: draftRow },
     // Mosaid: "Sans pièce" until the scan is attached (Ali 2026-11-18)
-    { id: 'file', labelKey: b('columns.file'), widget: 'badge', priority: 1, value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', width: 100 },
+    { id: 'file', labelKey: b('columns.file'), widget: 'badge', priority: 1, value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', singleLineBadge: !showStubs(), width: 100 },
     { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.kind === 'opening' ? null : r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
     { id: 'total', labelKey: b('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 111, info: draftRow },
     { id: 'open', labelKey: b('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 111, needs: ['supplier_payments.view'] },
     { id: 'payment', singleLineBadge: true, labelKey: b('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['supplier_payments.view'] },
-    { id: 'status', labelKey: b('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => BILL_STATUS[r.status] ?? null, sort: 'status', optional: 'show', width: 126 },
+    { id: 'status', labelKey: b('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => billStatus(r.status, kind), sort: 'status', optional: 'show', width: 126 },
   ];
   return defineList({
     banner: JournalFilters,
@@ -109,12 +115,12 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
       filters: [
         { id: 'proposed', labelKey: b('filters.proposed'), group: 1 },
         { id: 'needs_check', labelKey: b('filters.needs_check'), group: 1 },
-        { id: 'confirmed', labelKey: b('filters.confirmed'), group: 1 },
-        { id: 'rejected', labelKey: b('filters.rejected'), group: 1 },
+        { id: 'confirmed', labelKey: b(kind === 'credit_notes' ? 'creditFilters.confirmed' : 'filters.confirmed'), group: 1 },
+        { id: 'rejected', labelKey: b(kind === 'credit_notes' ? 'creditFilters.rejected' : 'filters.rejected'), group: 1 },
         { id: 'without_file', labelKey: b('filters.without_file'), group: 2 },
-        { id: 'unpaid', labelKey: 'compta:factures.filters.unpaid', group: 3 },
-        { id: 'paid', labelKey: 'compta:factures.filters.paid', group: 3 },
-        { id: 'overdue', labelKey: 'compta:factures.filters.overdue', group: 3 },
+        { id: 'unpaid', labelKey: kind === 'credit_notes' ? 'compta:factures.creditFilters.unpaid' : 'compta:factures.filters.unpaid', group: 3 },
+        { id: 'paid', labelKey: kind === 'credit_notes' ? 'compta:factures.creditFilters.paid' : 'compta:factures.filters.paid', group: 3 },
+        { id: 'overdue', labelKey: kind === 'credit_notes' ? 'compta:factures.creditFilters.overdue' : 'compta:factures.filters.overdue', group: 3 },
       ],
       groupBys: [
         { id: 'supplier', labelKey: b('columns.supplier') },
@@ -590,6 +596,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     },
     recordId: (r) => r.id,
     chatter: (r) => ({ recordType: 'supplier_invoice', recordId: r.id }),
+    chatterWords: () =>
+      kind === 'credit_note' ? { confirmed: b('creditStatus.confirmed'), rejected: b('creditStatus.rejected'), cancelled: b('creditStatus.cancelled') } : undefined,
     titleLabelKey: (r) => (r?.kind === 'opening' ? b('opening') : (r?.kind ?? kind) === 'credit_note' ? b('creditSubtitle') : b('subtitle')),
     title: (r) => (r ? billNumber(r) : null),
     useDefaults(r) {
@@ -615,11 +623,11 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     status: (r) => (r === null || r.status === 'proposed' || r.status === 'needs_check' ? 'draft' : r.status),
     steps: [
       { id: 'draft', labelKey: b('steps.draft') },
-      { id: 'confirmed', labelKey: b('steps.confirmed') },
+      { id: 'confirmed', labelKey: b(kind === 'credit_note' ? 'creditStatus.confirmed' : 'steps.confirmed') },
     ],
     extraSteps: [
-      { id: 'rejected', labelKey: b('steps.rejected') },
-      { id: 'cancelled', labelKey: b('steps.cancelled') },
+      { id: 'rejected', labelKey: b(kind === 'credit_note' ? 'creditStatus.rejected' : 'steps.rejected') },
+      { id: 'cancelled', labelKey: b(kind === 'credit_note' ? 'creditStatus.cancelled' : 'steps.cancelled') },
     ],
     banner: billBanner,
     // VAT 2026: a bill dated from 2026 with a 7 % / 14 % line, warning only (confirmation is not refused here)
@@ -835,7 +843,6 @@ export const FOURNISSEURS_KANBAN = defineKanban({
   subtitle: (r: SupplierRow) => (r.city ? i18n.t('clients.kanbanSub', { ns: 'ventes', city: r.city }) : ''),
   picture: () => 'company',
   initials: true,
-  cardAction: SupplierCall,
   // GA-11: grouped by city, the cities come folded (as the customers)
   foldedGroups: true,
 });
