@@ -7,6 +7,7 @@ import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import { OrdersInvoiceDialog } from './factures.dialog';
+import { showStubs } from '../../views/replica';
 
 /** No `s` = a plain grey tag without a shape (never the draft's dashed document). */
 type Badge = { tone: BadgeTone; s?: Status; labelKey: LabelKey };
@@ -49,7 +50,7 @@ export const COMMANDES_LIST = defineList({
       value: (r) => r.invoiceStatus,
       badge: invoiceBadge,
       optional: 'show',
-      width: 139,
+      width: showStubs() ? 139 : 170,
     },
     {
       id: 'status',
