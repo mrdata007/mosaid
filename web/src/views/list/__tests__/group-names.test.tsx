@@ -57,9 +57,9 @@ const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisée',
 const CREDIT_NOTE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مقيّد'], cancelled: ['Annulé', 'ملغى'] };
 const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisée', 'مقيّدة'], rejected: ['Refusée', 'مرفوضة'], cancelled: ['Annulée', 'ملغاة'] };
 const QUOTE = { draft: ['Devis', 'عرض أثمان'], sent: ['Devis envoyé', 'عرض أثمان مرسل'], accepted: ['Commande client', 'طلبية زبون'], refused: ['Refusé', 'مرفوض'], expired: ['Expiré', 'منتهي الصلاحية'], cancelled: ['Annulé', 'ملغى'] };
-const ORDER = { open: ['Commande client', 'طلبية زبون'], closed: ['Clôturée', 'مغلقة'], cancelled: ['Annulé', 'ملغى'] };
-const PURCHASE = { draft: ['Demande de prix', 'طلب أثمان'], sent: ['Commande', 'طلبية'], closed: ['Verrouillé', 'مقفل'], cancelled: ['Annulé', 'ملغى'] };
-const RECEIPT = { draft: ['Brouillon', 'مسودة'], posted: ['Validé', 'مصادق عليه'], cancelled: ['Annulé', 'ملغى'] };
+const ORDER = { open: ['Commande client', 'طلبية زبون'], closed: ['Clôturée', 'مغلقة'], cancelled: ['Annulée', 'ملغاة'] };
+const PURCHASE = { draft: ['Demande de prix', 'طلب أثمان'], sent: ['Commande', 'طلبية'], closed: ['Verrouillée', 'مقفلة'], cancelled: ['Annulée', 'ملغاة'] };
+const RECEIPT = { draft: ['Brouillon', 'مسودة'], posted: ['Validée', 'مصادق عليه'], cancelled: ['Annulée', 'ملغى'] };
 const PROJECT = { draft: ['Brouillon', 'مسودة'], accepted: ['Accepté', 'مقبول'], closed: ['Clôturé', 'مغلق'], cancelled: ['Annulé', 'ملغى'] };
 
 const SCREENS: [name: string, path: string, op: OpDef, words: Record<string, string[]>][] = [

@@ -323,7 +323,10 @@
     "attachments": "المرفقات",
     "followers": "عرض المتابعين",
     "followerCount": "{{count}}",
-    "short": { "search": "بحث", "followers": "المتابعون" },
+    "short": {
+      "search": "بحث",
+      "followers": "المتابعون"
+    },
     "follow": "متابعة",
     "following": "متابِع",
     "unfollow": "إلغاء المتابعة",
@@ -481,6 +484,115 @@
       "opportunity": "فرصة",
       "calc_estimate": "حساب تكلفة",
       "public_contract": "صفقة"
+    },
+    "recordStatus": {
+      "quote": {
+        "draft": "عرض أثمان",
+        "sent": "عرض أثمان مرسل",
+        "accepted": "طلبية زبون",
+        "refused": "مرفوض",
+        "expired": "منتهي الصلاحية",
+        "cancelled": "ملغى"
+      },
+      "sales_order": {
+        "open": "طلبية زبون",
+        "closed": "مغلقة",
+        "cancelled": "ملغاة"
+      },
+      "invoice": {
+        "draft": "مسودة",
+        "posted": "مقيّدة",
+        "cancelled": "ملغاة",
+        "opening": "رصيد افتتاحي"
+      },
+      "delivery_note": {
+        "draft": "مسودة",
+        "posted": "مصادق عليه",
+        "cancelled": "ملغى"
+      },
+      "purchase_order": {
+        "draft": "طلب أثمان",
+        "sent": "طلبية",
+        "closed": "مقفلة",
+        "cancelled": "ملغاة"
+      },
+      "receipt": {
+        "draft": "مسودة",
+        "posted": "مصادق عليه",
+        "cancelled": "ملغى"
+      },
+      "expense": {
+        "proposed": "في انتظار التأكيد",
+        "needs_check": "يحتاج إلى استكمال",
+        "confirmed": "مؤكّد",
+        "rejected": "مرفوض",
+        "cancelled": "ملغى"
+      },
+      "payment": {
+        "recorded": "مسجّل",
+        "deposited": "مودع",
+        "cleared": "محصّل",
+        "paidOut": "مؤدى",
+        "bounced": "مرفوض",
+        "cancelled": "ملغى",
+        "endorsed": "مُظَهَّر"
+      },
+      "production_run": {
+        "draft": "مسودة",
+        "open": "قيد الإنجاز",
+        "closed": "مكتمل",
+        "cancelled": "ملغى"
+      },
+      "opportunity": {
+        "open": "قيد المتابعة",
+        "won": "رابحة",
+        "lost": "خاسرة"
+      },
+      "project": {
+        "draft": "مسودة",
+        "accepted": "مقبول",
+        "closed": "مغلق",
+        "cancelled": "ملغى"
+      },
+      "project_task": {
+        "in_progress": "قيد الإنجاز",
+        "changes_requested": "تعديلات مطلوبة",
+        "approved": "مصادق عليها",
+        "done": "مكتملة",
+        "cancelled": "ملغاة"
+      },
+      "tender": {
+        "repere": "مرصود",
+        "etude": "قيد الدراسة",
+        "preparation": "قيد التحضير",
+        "depose": "مودَع",
+        "gagne": "فائز",
+        "perdu": "خاسر",
+        "annule": "ملغى"
+      },
+      "public_contract": {
+        "notifie": "مبلَّغ",
+        "en_cours": "جارٍ",
+        "ajourne": "مؤجَّل",
+        "recu_provisoire": "التسلّم المؤقت",
+        "recu_definitif": "التسلّم النهائي",
+        "solde": "مسوّى",
+        "resilie": "مفسوخ"
+      },
+      "decompte": {
+        "brouillon": "مسودة",
+        "propose": "مقترَح",
+        "approuve": "مصادق عليه",
+        "facture": "مفوتَر"
+      },
+      "guarantee": {
+        "a_constituer": "قيد التكوين",
+        "active": "سارية",
+        "a_liberer": "للإفراج",
+        "mainlevee_demandee": "طُلب رفع اليد",
+        "liberee": "مفرَج عنها",
+        "saisie": "محجوزة"
+      }
     }
   },
   "kanban": {
@@ -515,7 +627,14 @@
       "empty": "لا توجد بيانات للعرض",
       "tooltip": "{{measure}}: {{value}}",
       "singleMonth": "{{measure}}: شهر واحد فقط به بيانات، {{month}}",
-      "short": { "bar": "أعمدة", "line": "خطي", "pie": "دائري", "stacked": "مكدّس", "desc": "تنازلي", "asc": "تصاعدي" }
+      "short": {
+        "bar": "أعمدة",
+        "line": "خطي",
+        "pie": "دائري",
+        "stacked": "مكدّس",
+        "desc": "تنازلي",
+        "asc": "تصاعدي"
+      }
     }
   },
   "calendar": {

@@ -315,7 +315,10 @@
     "attachments": "Pièces jointes",
     "followers": "Afficher les abonnés",
     "followerCount": "{{count}}",
-    "short": { "search": "Rechercher", "followers": "Abonnés" },
+    "short": {
+      "search": "Rechercher",
+      "followers": "Abonnés"
+    },
     "follow": "Suivre",
     "following": "Abonné",
     "unfollow": "Se désabonner",
@@ -461,6 +464,115 @@
       "opportunity": "Opportunité",
       "calc_estimate": "Calcul de devis",
       "public_contract": "Marché"
+    },
+    "recordStatus": {
+      "quote": {
+        "draft": "Devis",
+        "sent": "Devis envoyé",
+        "accepted": "Commande client",
+        "refused": "Refusé",
+        "expired": "Expiré",
+        "cancelled": "Annulé"
+      },
+      "sales_order": {
+        "open": "Commande client",
+        "closed": "Clôturée",
+        "cancelled": "Annulée"
+      },
+      "invoice": {
+        "draft": "Brouillon",
+        "posted": "Comptabilisée",
+        "cancelled": "Annulée",
+        "opening": "Solde d'ouverture"
+      },
+      "delivery_note": {
+        "draft": "Brouillon",
+        "posted": "Validé",
+        "cancelled": "Annulé"
+      },
+      "purchase_order": {
+        "draft": "Demande de prix",
+        "sent": "Commande",
+        "closed": "Verrouillée",
+        "cancelled": "Annulée"
+      },
+      "receipt": {
+        "draft": "Brouillon",
+        "posted": "Validée",
+        "cancelled": "Annulée"
+      },
+      "expense": {
+        "proposed": "À confirmer",
+        "needs_check": "À compléter",
+        "confirmed": "Confirmée",
+        "rejected": "Rejetée",
+        "cancelled": "Annulée"
+      },
+      "payment": {
+        "recorded": "Enregistré",
+        "deposited": "Déposé",
+        "cleared": "Encaissé",
+        "paidOut": "Payé",
+        "bounced": "Rejeté",
+        "cancelled": "Annulé",
+        "endorsed": "Endossé"
+      },
+      "production_run": {
+        "draft": "Brouillon",
+        "open": "En cours",
+        "closed": "Terminé",
+        "cancelled": "Annulé"
+      },
+      "opportunity": {
+        "open": "En cours",
+        "won": "Gagnée",
+        "lost": "Perdue"
+      },
+      "project": {
+        "draft": "Brouillon",
+        "accepted": "Accepté",
+        "closed": "Clôturé",
+        "cancelled": "Annulé"
+      },
+      "project_task": {
+        "in_progress": "En cours",
+        "changes_requested": "Changements demandés",
+        "approved": "Approuvée",
+        "done": "Terminée",
+        "cancelled": "Annulée"
+      },
+      "tender": {
+        "repere": "Repéré",
+        "etude": "Étude",
+        "preparation": "Préparation",
+        "depose": "Déposé",
+        "gagne": "Gagné",
+        "perdu": "Perdu",
+        "annule": "Annulé"
+      },
+      "public_contract": {
+        "notifie": "Notifié",
+        "en_cours": "En cours",
+        "ajourne": "Ajourné",
+        "recu_provisoire": "Réception provisoire",
+        "recu_definitif": "Réception définitive",
+        "solde": "Soldé",
+        "resilie": "Résilié"
+      },
+      "decompte": {
+        "brouillon": "Brouillon",
+        "propose": "Proposé",
+        "approuve": "Approuvé",
+        "facture": "Facturé"
+      },
+      "guarantee": {
+        "a_constituer": "À constituer",
+        "active": "Active",
+        "a_liberer": "À libérer",
+        "mainlevee_demandee": "Mainlevée demandée",
+        "liberee": "Libérée",
+        "saisie": "Saisie"
+      }
     }
   },
   "kanban": {
@@ -495,7 +607,14 @@
       "empty": "Aucune donnée à afficher",
       "tooltip": "{{measure}} : {{value}}",
       "singleMonth": "{{measure}} : un seul mois avec des données, {{month}}",
-      "short": { "bar": "Barres", "line": "Linéaire", "pie": "Circulaire", "stacked": "Empilé", "desc": "Décroissant", "asc": "Croissant" }
+      "short": {
+        "bar": "Barres",
+        "line": "Linéaire",
+        "pie": "Circulaire",
+        "stacked": "Empilé",
+        "desc": "Décroissant",
+        "asc": "Croissant"
+      }
     }
   },
   "calendar": {

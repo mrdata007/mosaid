@@ -13,15 +13,6 @@ export type ThreadItem = OpOutput<typeof chatterThread>['items'][number];
 /** Status code -> label key, where a record's words differ from its type's (FormDef.chatterWords). */
 export type ChatterWords = Partial<Record<string, string>>;
 
-/** Record type -> the words of its status badges. */
-export const RECORD_STATUS: Partial<Record<string, string>> = {
-  quote: 'ventes:devis.status', sales_order: 'ventes:commandes.status', invoice: 'ventes:factures.status',
-  delivery_note: 'ventes:aFacturer.deliveries.status', purchase_order: 'achats:status', receipt: 'achats:receipts.status',
-  supplier_invoice: 'views:chatter.billStatuses', expense: 'accueil:expenses.status', payment: 'compta:paiements.status',
-  production_run: 'fabrication:runs.status', opportunity: 'crm:state', project: 'projet:status', project_task: 'projet:taskState',
-  tender: 'marches:stage', public_contract: 'marches:contractStatus', decompte: 'marches:decompteStatus', guarantee: 'marches:guaranteeStatus',
-};
-
 /** Old / new value of a tracking line as text: status codes and field names go through the catalogue. */
 function useValueText(recordType: string, words?: ChatterWords) {
   const { t, i18n } = useTranslation('views');
@@ -33,8 +24,8 @@ function useValueText(recordType: string, words?: ChatterWords) {
         // the history says each state with its badge's own word, which agrees with the record (« Annulée » for a
         // facture or a tâche, « Commande » for a confirmed purchase order, « Comptabilisée » and not « Validé »)
         {
-          const own = `${RECORD_STATUS[recordType]}.${v}`;
-          if (RECORD_STATUS[recordType] && i18n.exists(own)) return i18n.t(own as 'views:chatter.statuses.draft');
+          const own = `views:chatter.${recordType === 'supplier_invoice' ? 'billStatuses' : `recordStatus.${recordType}`}.${v}`;
+          if (i18n.exists(own)) return i18n.t(own as 'views:chatter.statuses.draft');
         }
         return i18n.exists(`views:chatter.statuses.${v}`) ? t(`chatter.statuses.${v}` as 'chatter.statuses.draft') : v;
       case 'money':
