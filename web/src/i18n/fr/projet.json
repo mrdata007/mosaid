@@ -51,12 +51,13 @@
     "draft": "Brouillon",
     "validated": "Validé"
   },
-  "filters": { "draft": "Brouillons",
+  "filters": {
+    "draft": "Brouillons",
     "accepted": "Acceptés",
     "closed": "Clôturés",
     "cancelled": "Annulés",
     "mine": "Mes projets",
-    "open": "En cours",
+    "open": "Ouverts",
     "favourites": "Mes favoris",
     "unassigned": "Non assigné",
     "archived": "Archivés",

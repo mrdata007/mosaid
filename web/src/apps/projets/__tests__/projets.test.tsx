@@ -977,6 +977,29 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     expect((calls('projects.list').at(-1)!.input as { filters: string[] }).filters.slice().sort()).toEqual(['cancelled', 'mine']);
   });
 
+  it.each([
+    ['open', 'Ouverts', ['open']],
+    // never a Projets filter: dropped, so the link shows every project
+    ['active', 'Tous', []],
+  ])('an old ?f=%s link still works (tab %s)', async (f, tab, filters) => {
+    const { calls } = renderAt(`/a/projet/projets?f=${f}`);
+    expect(await screen.findByText('Cuisine villa Anfa')).toBeInTheDocument();
+    const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
+    expect(within(bar).getByRole('button', { name: tab })).toHaveAttribute('aria-pressed', 'true');
+    expect((calls('projects.list').at(-1)!.input as { filters: string[] }).filters).toEqual(filters);
+    expect(screen.queryByText('Escalier métal') === null).toBe(f === 'open');
+  });
+
+  it('Ouverts holds drafts and accepted projects together', async () => {
+    const { user } = renderAt('/a/projet/projets');
+    await screen.findByText('Escalier métal');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tous', 'Ouverts', 'Brouillons', 'Acceptés', 'Clôturés', 'Annulés']);
+    await user.click(within(bar).getByRole('button', { name: 'Ouverts' }));
+    await waitFor(() => expect(screen.queryByText('Escalier métal')).toBeNull());
+    expect(await screen.findByText('Cuisine villa Anfa')).toBeInTheDocument();
+  });
+
   it('offers a direct Fiche projet shortcut from the task board control panel', async () => {
     renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
     const link = await screen.findByRole('link', { name: 'Fiche projet' });

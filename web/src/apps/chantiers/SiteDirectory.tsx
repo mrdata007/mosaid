@@ -37,7 +37,7 @@ export function ChantiersFilters() {
   const search = a.action.list!.search;
   const active = activeFilters(search, a.state);
   const tabs = [
-    ...(['ongoing', 'draft', 'closed'] as const).map((id) => ({ id, label: label(ck(`filters.${id}`)), filters: [id] })),
+    ...(['active', 'ongoing', 'draft', 'closed'] as const).map((id) => ({ id, label: label(ck(`filters.${id}`)), filters: [id] })),
     { id: 'archived', label: label(ck('filters.archived')), filters: ['archived'] },
     { id: 'all', label: t('directory.all'), filters: [] },
   ];

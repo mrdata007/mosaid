@@ -39,6 +39,7 @@ export const formPath = (projectId: string) => `/a/chantiers/chantiers/${project
 export const CHANTIER_SEARCH = {
   filters: [
     { id: 'mine', labelKey: ck('filters.mine'), group: 1 },
+    { id: 'active', labelKey: ck('filters.active'), group: 2 },
     { id: 'ongoing', labelKey: ck('filters.ongoing'), group: 2 },
     { id: 'draft', labelKey: ck('filters.draft'), group: 2 },
     { id: 'closed', labelKey: ck('filters.closed'), group: 2 },
@@ -52,7 +53,7 @@ export const CHANTIER_SEARCH = {
     { id: 'name', labelKey: ck('search.name') },
     { id: 'city', labelKey: ck('search.city') },
   ],
-  defaultFilters: ['ongoing'],
+  defaultFilters: ['active'],
   maxGroupBys: 1,
 };
 

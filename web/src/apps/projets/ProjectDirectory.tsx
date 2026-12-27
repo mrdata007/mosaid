@@ -28,8 +28,8 @@ export function ProjectsFilters() {
   const active = activeFilters(search, a.state);
   const tabs = [
     { id: 'all', label: t('directory.all'), filters: [] },
-    // no "En cours" here: it mixed drafts in; a project is in progress once accepted
-    ...(['draft', 'accepted', 'closed', 'cancelled'] as const).map((id) => ({ id, label: label(pk(`filters.${id}`)), filters: [id] })),
+    // 'open' is drafts and accepted together, so it is not called "En cours" (that means accepted)
+    ...(['open', 'draft', 'accepted', 'closed', 'cancelled'] as const).map((id) => ({ id, label: label(pk(`filters.${id}`)), filters: [id] })),
   ];
   return (
     <div className="o-bureau-filterbar">

@@ -51,12 +51,13 @@
     "draft": "مسودة",
     "validated": "مُصادَق عليه"
   },
-  "filters": { "draft": "مسودات",
+  "filters": {
+    "draft": "مسودات",
     "accepted": "مقبولة",
     "closed": "مغلقة",
     "cancelled": "ملغاة",
     "mine": "مشاريعي",
-    "open": "قيد الإنجاز",
+    "open": "مفتوحة",
     "favourites": "المفضّلة",
     "unassigned": "غير مُسنَدة",
     "archived": "مؤرشفة",

@@ -814,11 +814,11 @@ describe('Bureau filter bars on Chantiers and Demandes', () => {
     const { user } = renderAt('/a/chantiers/chantiers');
     await screen.findByText('Villa Bouskoura');
     const bar = screen.getByRole('navigation', { name: 'Filtres des chantiers' });
-    expect(within(bar).getByRole('button', { name: 'En cours' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(bar).getByRole('button', { name: 'Non archivés' })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByRole('button', { name: 'Mes chantiers' }));
     expect(screen.getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(bar).getByRole('button', { name: 'En cours' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(bar).getByRole('button', { name: 'Non archivés' })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(screen.queryByText('Immeuble Maarif')).toBeNull());
     expect(screen.getByText('Villa Bouskoura')).toBeInTheDocument();
 
@@ -826,6 +826,29 @@ describe('Bureau filter bars on Chantiers and Demandes', () => {
     await user.click(within(bar).getByRole('button', { name: 'Archivés' }));
     expect(await screen.findByText('Hangar Ain Sebaa')).toBeInTheDocument();
     expect(screen.queryByText('Villa Bouskoura')).toBeNull();
+  });
+
+  it('opens on every site that is not archived, so a draft just created is there; En cours keeps the accepted ones', async () => {
+    const { user, cw, calls } = renderAt('/a/chantiers/chantiers');
+    cw.sites.find((x) => x.name === 'Immeuble Maarif')!.projectStatus = 'draft';
+    expect(await screen.findByText('Immeuble Maarif')).toBeInTheDocument();
+    expect(screen.getByText('Villa Bouskoura')).toBeInTheDocument();
+    expect(screen.queryByText('Hangar Ain Sebaa')).toBeNull();
+    expect((calls('chantiers.list').at(-1)!.input as { filters: string[] }).filters).toEqual(['active']);
+
+    const bar = screen.getByRole('navigation', { name: 'Filtres des chantiers' });
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Non archivés', 'En cours', 'Brouillons', 'Clôturés', 'Archivés', 'Tous']);
+    await user.click(within(bar).getByRole('button', { name: 'En cours' }));
+    await waitFor(() => expect(screen.queryByText('Immeuble Maarif')).toBeNull());
+    expect(await screen.findByText('Villa Bouskoura')).toBeInTheDocument();
+  });
+
+  it('an old ?f=active link selects Non archivés', async () => {
+    const { calls } = renderAt('/a/chantiers/chantiers?f=active');
+    await screen.findByText('Villa Bouskoura');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des chantiers' });
+    expect(within(bar).getByRole('button', { name: 'Non archivés' })).toHaveAttribute('aria-pressed', 'true');
+    expect((calls('chantiers.list').at(-1)!.input as { filters: string[] }).filters).toEqual(['active']);
   });
 
   it('filters material requests by status in one click on Demandes', async () => {

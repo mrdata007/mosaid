@@ -66,7 +66,7 @@ test.describe('PR-01 Projets', () => {
     const statuses = page.getByRole('navigation', { name: 'Filtres des projets' });
     const picker = statuses.getByRole('combobox');
     await expect(statuses.getByRole('button')).toHaveCount(0);
-    await expect(picker.locator('option')).toHaveCount(5);
+    await expect(picker.locator('option')).toHaveCount(6);
     await picker.selectOption('closed');
     await expect(picker).toHaveValue('closed');
     await expect(page.getByText('Escalier métal')).toBeVisible();
