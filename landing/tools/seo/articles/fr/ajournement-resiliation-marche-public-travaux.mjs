@@ -25,7 +25,7 @@ export default [
         id: 'ajournement',
         h2: '1. L’ajournement des travaux décidé par le maître d’ouvrage (article 48)',
         toc: 'Ajournement (art. 48)',
-        body: `<p>L’ajournement des travaux d’un marché public est la suspension totale ou partielle du chantier décidée par le maître d’ouvrage (problème d’emprise, révision de plans, contrainte budgétaire). Selon l’article 48 du CCAG-Travaux, l’arrêt comme la reprise doivent impérativement être prescrits par des <a href="articles/ordre-de-service-marche-public-maroc.html">ordres de service motivés</a> qui fixent les dates exactes.</p>
+        body: `<p>L’ajournement des travaux d’un marché public est la suspension totale ou partielle du chantier décidée par le maître d’ouvrage (problème d’emprise, révision de plans, contrainte budgétaire). Selon l’article 48 du <a href="guides/ccag-travaux-maroc.html">CCAG-Travaux</a>, l’arrêt comme la reprise doivent impérativement être prescrits par des <a href="articles/ordre-de-service-marche-public-maroc.html">ordres de service motivés</a> qui fixent les dates exactes.</p>
 <p>Pendant un ajournement, l’entrepreneur conserve en principe la garde du chantier. Il peut demander l’indemnisation des frais de garde et du préjudice réellement subi, à condition de produire des justificatifs datés (salaires de gardiennage, location d’équipements immobilisés, protections posées). Si l’ajournement dépasse une durée cumulée de <strong>douze mois</strong>, l’entrepreneur dispose d’un droit à demander la résiliation du marché par écrit, dans les conditions et délais prévus par l’article 48 (à vérifier dans la version consolidée du CCAG-T et votre CPS).</p>`,
       },
       {

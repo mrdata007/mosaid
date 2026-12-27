@@ -135,6 +135,7 @@ const COMPARATIFS = [
         h2: 'Démarrer sans attendre un dossier de subvention',
         toc: 'Démarrer vite',
         body: `<p class="doc__note">Précision transparente : Mosaid est éditeur de logiciel ERP et n’est pas un cabinet de conseil agréé Mowakaba. L’éligibilité et le taux de subvention sont décidés exclusivement par Maroc PME.</p>
+<p class="doc__note">Ne pas confondre : vous cherchez l’aide carburant destinée aux professionnels du transport routier sur <em>mouakaba.transport.gov.ma</em> ? Consultez notre article distinct sur <a href="articles/mowakaba-transport-2026.html">Mowakaba transport 2026</a>.</p>
 <p>Même sans subvention, l’abonnement Mosaid démarre à <strong>299 DH HT/mois</strong> (Basic) et <strong>799 DH HT/mois</strong> (Pro), ce qui permet de digitaliser immédiatement votre facturation, votre stock, vos chantiers et votre paie dès la semaine suivante.</p>`,
       },
     ],
