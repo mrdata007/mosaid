@@ -173,3 +173,6 @@
     font-size: var(--mo-text-sm);
   }
 }
+
+/* an invoice number and its date: a line each, never cut at a hyphen */
+.mo-books-grid .mo-line { display: block; white-space: nowrap; text-align: start; }
