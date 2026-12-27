@@ -14,7 +14,8 @@ import { CHAR_EM } from '../src/views/list/fit';
 import { expect, test, type Page } from './settled';
 import { defaultOps, mockApi } from './mock-api';
 
-const ALL = [...PERMISSION_CODES];
+// Messages (1628) is off until an owner turns it on: the saved pictures show the bar without it (overflow-sweep holds it).
+const ALL = PERMISSION_CODES.filter((c) => !c.startsWith('team_chat.'));
 
 /** Balance âgée: 8- and 10-digit amounts in every bucket, one long company name (invented). */
 const AGING = (
