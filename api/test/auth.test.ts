@@ -562,8 +562,8 @@ describe('create-company and reset-owner (server commands)', () => {
   it('grants the owner the full permission catalogue at login and after owner reset', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
-    // Enable every module for this full-catalogue test; payroll starts off for new companies.
-    await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'marches', payroll_enabled = true WHERE id = $1`, [c.companyId]));
+    // Enable every module for this full-catalogue test; payroll and Messages start off for new companies.
+    await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'marches', payroll_enabled = true, team_chat = true WHERE id = $1`, [c.companyId]));
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
     expect(roles[0]!.n).toBe(14); // 0771: + comptable_lecture
     // The last 6 digits of his phone are refused as a PIN.
