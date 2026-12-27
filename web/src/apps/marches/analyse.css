@@ -9,7 +9,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-inline-size: 1100px;
+  max-inline-size: 1400px;
 }
 
 .o-mp-analyse__summary {
@@ -303,7 +303,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 16px;
-  max-inline-size: 1280px;
+  max-inline-size: 1400px;
 }
 
 .o-mp-full > :not(.o-mp-full__card),
@@ -395,23 +395,6 @@
   background: var(--o-color-chart);
 }
 
-.o-mp-full__pick {
-  min-block-size: 32px;
-  padding: 4px 12px;
-  border: 1px solid var(--o-color-border);
-  border-radius: var(--mo-r-full);
-  background: var(--o-color-surface);
-  color: var(--o-color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.o-mp-full__pick[aria-pressed="true"] {
-  border-color: var(--o-color-link);
-  color: var(--o-color-link);
-  font-weight: 600;
-}
-
 .o-mp-full__readout {
   margin-block: 8px;
 }
@@ -500,7 +483,7 @@
 }
 
 .o-mp-full__more {
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
 }
 
 @media (width < 48em) {
@@ -518,7 +501,6 @@
     gap: 8px;
   }
 
-  .o-mp-full__pick,
   .o-mp-full__filters select {
     min-block-size: 44px;
   }
@@ -574,4 +556,109 @@
     font-size: var(--mo-text-sm);
     color: var(--o-color-muted);
   }
+}
+
+/* The month chart's figures are filter chips like every other (status-tabs.css), here inside a card. */
+html[data-customer] .o-mp-full__card .o-mp-full__picks {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* The cards and tables of Analyse and Dossiers look like those of the other pages: one card each, never a box in a box. */
+html[data-customer] .o-mp-page[data-bureau] :is(.o-mp-full__card, .o-mp-full__tile, .o-mp-analyse__summary) {
+  border: 0;
+  border-radius: var(--bureau-radius);
+  background: var(--bureau-card);
+  box-shadow: var(--bureau-shadow);
+}
+
+html[data-customer] .o-mp-page[data-bureau] .o-mp-full__card .o-mp-full__tile {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (width >= 48em) {
+  html[data-customer] .o-mp-page[data-bureau] .o-content :is(.o-list__scroll, .mo-tfit) {
+    --mo-tfit-bg: var(--bureau-card);
+
+    margin-inline: 0;
+    border: var(--bureau-border);
+    border-radius: var(--mo-r-lg);
+    background-color: var(--bureau-card);
+    box-shadow: none;
+  }
+
+  html[data-customer] .o-mp-page[data-bureau] .o-content .o-mp-full__card :is(.o-list__scroll, .mo-tfit) {
+    border: 0;
+    border-radius: 0;
+  }
+
+  html[data-customer] .o-mp-page[data-bureau] :is(.o-mp-full__table, .o-mp-analyse__table) {
+    margin: 0;
+    /* the columns take the width of their words: an amount never runs into the next column */
+    table-layout: auto;
+
+    .o-list__head {
+      color: var(--mo-muted);
+      font-size: var(--bureau-small);
+      font-weight: 500;
+    }
+
+    .o-list__row {
+      block-size: var(--mo-s-10);
+    }
+
+    /* whole words and whole dates: a column takes their width */
+    :is(.o-list__head, .o-list__cell) {
+      overflow-wrap: break-word;
+    }
+
+    .o-list__cell {
+      font-weight: var(--mo-weight-regular);
+    }
+
+    .o-list__cell[data-strong],
+    .o-list__cell[data-strong] * {
+      font-weight: var(--mo-weight-bold);
+    }
+
+    .o-list__cell[data-strong] .o-mp-hint,
+    .o-list__cell[data-strong] .o-mp-hint * {
+      font-weight: var(--mo-weight-regular);
+    }
+
+    tbody tr:last-child > * {
+      border-block-end: 0;
+    }
+
+    /* amounts and quantities at the end, their headings with them */
+    :is(.o-list__head, .o-list__cell).o-mp-num {
+      text-align: end;
+      white-space: nowrap;
+    }
+
+    /* the row's buttons stay in view in a table wider than its card */
+    [data-actions],
+    [data-col="actions"] {
+      position: sticky;
+      inset-inline-end: 0;
+      background: var(--bureau-card);
+    }
+
+    /* and so does the name in a folder's table with buttons */
+    .o-list__row:has([data-actions]) > :first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--bureau-card);
+    }
+  }
+}
+
+/* old results: "Modifier" and its menu share the line */
+.o-mp-history .o-mp-rowbtns > * {
+  display: inline-flex;
+  vertical-align: middle;
 }

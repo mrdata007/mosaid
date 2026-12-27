@@ -17,8 +17,8 @@
 }
 
 /* one or two figures alone keep the size of a tile */
-.o-mp-folder .o-mp-full__tile {
-  max-inline-size: 340px;
+.o-mp-folder .o-mp-full__tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
 }
 
 .o-mp-folder__number {
@@ -36,19 +36,19 @@
 }
 
 /* many columns: long headings take two lines, and a table still too wide scrolls inside its frame */
-.o-mp-folder > .o-mp-full__scroll .o-mp-full__table th {
+.o-mp-folder .o-mp-full__scroll .o-mp-full__table th {
   white-space: normal;
 }
 
 @media (width >= 48em) {
-  .o-mp-folder > .o-mp-full__scroll {
+  .o-mp-folder .o-mp-full__scroll {
     flex: none;
     overflow-x: auto;
   }
 }
 
 .o-mp-folder__see {
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
 }
 
 .o-mp-folder__unfold {
@@ -83,14 +83,14 @@
 
 .o-mp-folder__filters .o-field__input {
   inline-size: 100%;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
 }
 
 .o-mp-folder__check {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
 }
 
 .o-mp-folder__check[data-off] {
@@ -159,6 +159,93 @@
 
 .o-mp-folder__choices .o-mp-hint {
   display: block;
+}
+
+/* A computer: the filters are one line of 36 px controls; dates, order and archives wait behind "Filtres". The list's
+   totals are one low card, so that the first folder starts high. */
+@media (width >= 48em) {
+  .o-mp-folder__filters {
+    align-items: center;
+  }
+
+  .o-mp-folder__filters > label:not(.o-mp-folder__check) {
+    flex: 0 1 13rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .o-mp-folder__filters > .o-mp-folder__search:not(.o-mp-folder__check) {
+    flex: 1 1 14rem;
+    max-inline-size: 22rem;
+  }
+
+  .o-mp-folder__filters > label.o-mp-folder__extra:not(.o-mp-folder__check) {
+    flex-basis: auto;
+  }
+
+  .o-mp-folder__label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .o-mp-folder__filters > .o-mp-folder__unfold {
+    display: inline-flex;
+  }
+
+  .o-mp-folder__filters[data-folded] > .o-mp-folder__extra {
+    display: none;
+  }
+
+  html[data-customer] .o-mp-page[data-bureau] .o-mp-folder[data-list] {
+    gap: 12px;
+    padding-block-start: 12px;
+  }
+
+  html[data-customer] .o-mp-page[data-bureau] .o-mp-folder[data-list] > .o-mp-full__tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 32px;
+    padding: 8px 16px;
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+  }
+
+  html[data-customer] .o-mp-page[data-bureau] .o-mp-folder[data-list] > .o-mp-full__tiles > .o-mp-full__tile {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    align-content: start;
+    align-items: baseline;
+    column-gap: 8px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* the second line stays beside the figure: the card keeps two lines */
+  .o-mp-folder[data-list] .o-mp-full__tile-label {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (width >= 48em) {
+  .o-mp-folder [data-actions] .o-mp-buttons {
+    min-inline-size: 7.5rem;
+  }
+}
+
+/* wide screens: the row's buttons share one line; narrower, they wrap before the table has to scroll */
+@media (width >= 100em) {
+  .o-mp-folder [data-actions] .o-mp-buttons {
+    flex-wrap: nowrap;
+  }
 }
 
 @media (width < 48em) {

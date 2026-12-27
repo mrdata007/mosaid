@@ -19,6 +19,7 @@ import { monthLabel } from '../../views/analysis/labels';
 import { dateText } from '../../views/form/parse';
 import { InfoLabel } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import '../../views/status-tabs.css';
 import { cutName, gapText, type AnalysePeriod } from './analyse-logic';
 import { mk, mt } from './ui';
 
@@ -155,9 +156,9 @@ function MonthChart<K extends string>({ title, info, measures, months }: { title
   const text = (v: number) => (m.money ? money(v) : num(v));
   return (
     <Card title={title} info={info} wide>
-      <div className="o-mp-reco__filters" role="group" aria-label={ft('measure.label')}>
+      <div className="o-status-tabs o-mp-full__picks" role="group" aria-label={ft('measure.label')}>
         {measures.map((x) => (
-          <button key={x.key} type="button" className="o-mp-full__pick" aria-pressed={x.key === m.key} onClick={() => setM(x)}>
+          <button key={x.key} type="button" className="o-status-tabs__chip" aria-pressed={x.key === m.key} onClick={() => setM(x)}>
             {x.label ?? ft(`measure.${x.key}`)}
           </button>
         ))}
@@ -174,6 +175,10 @@ export interface Col<R> {
   key: string;
   head: string;
   num?: boolean;
+  /** The record's name or number, and the one amount that leads. */
+  strong?: boolean;
+  /** The row's buttons: kept in view when the table scrolls. */
+  actions?: boolean;
   cell: (r: R) => ReactNode;
 }
 /** Lines shown before "Voir les autres". */
@@ -190,7 +195,7 @@ export function Table<R>({ title, cols, rows, id, first = FIRST_ROWS }: { title:
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c.key} className={`o-list__head${c.num ? ' o-mp-num' : ''}`}>
+              <th key={c.key} className={`o-list__head${c.num ? ' o-mp-num' : ''}`} data-actions={c.actions || undefined}>
                 {c.head}
               </th>
             ))}
@@ -200,7 +205,7 @@ export function Table<R>({ title, cols, rows, id, first = FIRST_ROWS }: { title:
           {shown.map((r) => (
             <tr key={id(r)} className="o-list__row" role="row">
               {cols.map((c, i) => (
-                <td key={c.key} className={`o-list__cell${c.num ? ' o-mp-num' : ''}`} role="cell" data-label={i === 0 ? undefined : c.head}>
+                <td key={c.key} className={`o-list__cell${c.num ? ' o-mp-num' : ''}`} data-strong={c.strong || undefined} data-actions={c.actions || undefined} role="cell" data-label={i === 0 ? undefined : c.head}>
                   {c.cell(r)}
                 </td>
               ))}
@@ -230,13 +235,13 @@ const Span = ({ from, to }: { from: string; to: string }) => <p className="o-mp-
 
 type Activity = Overview['natures'][number];
 const activityCols = <R extends Activity>(first: Col<R>, extra: Col<R>[] = []): Col<R>[] => [
-  first,
+  { ...first, strong: true },
   { key: 'followed', head: ft('measure.followed'), num: true, cell: (r) => num(r.followed) },
   { key: 'submitted', head: ft('measure.submitted'), num: true, cell: (r) => num(r.submitted) },
   { key: 'won', head: ft('measure.won'), num: true, cell: (r) => num(r.won) },
   { key: 'lost', head: ft('measure.lost'), num: true, cell: (r) => num(r.lost) },
   { key: 'rate', head: ft('rate'), num: true, cell: (r) => rateText(r.ratePct) },
-  { key: 'wonCentimes', head: ft('measure.wonCentimes'), num: true, cell: (r) => money(r.wonCentimes) },
+  { key: 'wonCentimes', head: ft('measure.wonCentimes'), num: true, strong: true, cell: (r) => money(r.wonCentimes) },
   ...extra,
 ];
 
@@ -331,13 +336,14 @@ function ResultsTable({ rows }: { rows: Overview['results'] }) {
       cols={[
         {
           key: 'object',
+          strong: true,
           head: mt('analyse.history.col.object'),
           cell: (r) => (r.source === 'tender' ? <Link to={`/a/marches/appels-offres/${r.id}`}>{r.object}</Link> : r.object),
         },
         { key: 'result', head: mt('analyse.history.col.result'), cell: (r) => <span className="o-mp-chip" data-tone={r.result === 'gagne' ? 'green' : 'grey'}>{mt(`analyse.history.result.${r.result}`)}</span> },
         { key: 'date', head: mt('analyse.history.col.date'), cell: (r) => <bdi dir="ltr">{dateText(r.decidedOn)}</bdi> },
         { key: 'buyer', head: mt('analyse.history.col.buyer'), cell: (r) => r.buyerName },
-        { key: 'ours', head: mt('analyse.history.col.ours'), num: true, cell: (r) => price(r.ourCentimes, r.basis) },
+        { key: 'ours', head: mt('analyse.history.col.ours'), num: true, strong: true, cell: (r) => price(r.ourCentimes, r.basis) },
         { key: 'winner', head: ft('last.winnerPrice'), num: true, cell: (r) => price(r.winnerCentimes, r.basis) },
         { key: 'gap', head: mt('analyse.price.col.gap'), num: true, cell: (r) => (r.gapPct === null ? NONE : gapText(r.gapPct)) },
         { key: 'rank', head: ft('last.rank'), num: true, cell: (r) => (r.ourRank === null ? NONE : num(r.ourRank)) },
@@ -375,11 +381,11 @@ export function BuyersTab({ period }: { period: AnalysePeriod }) {
           rows={v.rivals}
           id={(r) => r.name}
           cols={[
-            { key: 'name', head: ft('rivals.name'), cell: (r) => r.name },
+            { key: 'name', strong: true, head: ft('rivals.name'), cell: (r) => r.name },
             { key: 'count', head: ft('rivals.count'), num: true, cell: (r) => num(r.count) },
-            { key: 'total', head: ft('rivals.total'), num: true, cell: (r) => money(r.totalCentimes) },
+            { key: 'total', head: ft('rivals.total'), num: true, strong: true, cell: (r) => money(r.totalCentimes) },
             { key: 'gap', head: ft('rivals.gap'), num: true, cell: (r) => (r.medianGapPct === null ? NONE : gapText(r.medianGapPct)) },
-            { key: 'last', head: ft('lastOn'), num: true, cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> },
+            { key: 'last', head: ft('lastOn'), cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> },
           ]}
         />
       </Card>
@@ -389,7 +395,7 @@ export function BuyersTab({ period }: { period: AnalysePeriod }) {
           title={ft('buyers.title')}
           rows={v.buyers}
           id={(r) => r.key}
-          cols={activityCols<Overview['buyers'][number]>({ key: 'key', head: mt('analyse.history.col.buyer'), cell: (r) => r.key }, [{ key: 'last', head: ft('lastOn'), num: true, cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> }])}
+          cols={activityCols<Overview['buyers'][number]>({ key: 'key', head: mt('analyse.history.col.buyer'), cell: (r) => r.key }, [{ key: 'last', head: ft('lastOn'), cell: (r) => <bdi dir="ltr">{dateText(r.lastOn)}</bdi> }])}
         />
       </Card>
       <Source text={ft('sourceOverview')} />
@@ -441,11 +447,11 @@ export function MarketTab({ period }: { period: AnalysePeriod }) {
           rows={v.buyers}
           id={(r) => r.key}
           cols={[
-            { key: 'key', head: mt('analyse.history.col.buyer'), cell: (r) => r.key },
+            { key: 'key', strong: true, head: mt('analyse.history.col.buyer'), cell: (r) => r.key },
             { key: 'count', head: ft('measure.count'), num: true, cell: (r) => num(r.count) },
             { key: 'open', head: ft('market.open'), num: true, cell: (r) => num(r.open) },
             { key: 'followed', head: ft('market.followed'), num: true, cell: (r) => num(r.followed) },
-            { key: 'est', head: ft('measure.estimateCentimes'), num: true, cell: (r) => money(r.estimateCentimes) },
+            { key: 'est', head: ft('measure.estimateCentimes'), num: true, strong: true, cell: (r) => money(r.estimateCentimes) },
           ]}
         />
       </Card>
@@ -495,14 +501,14 @@ export function ContractsTab() {
           rows={v.rows}
           id={(r) => r.id}
           cols={[
-            { key: 'number', head: ft('contracts.number'), cell: (r) => <Link to={`/a/marches/contrats/${r.id}`}>{r.number}</Link> },
+            { key: 'number', strong: true, head: ft('contracts.number'), cell: (r) => <Link to={`/a/marches/contrats/${r.id}`}>{r.number}</Link> },
             { key: 'object', head: mt('analyse.history.col.object'), cell: (r) => r.object },
             { key: 'customer', head: ft('contracts.customer'), cell: (r) => r.customerName },
             { key: 'status', head: ft('contracts.status'), cell: (r) => mt(`contractStatus.${r.status}`) },
             { key: 'initial', head: ft('contracts.initial'), num: true, cell: (r) => money(r.initialCentimes) },
-            { key: 'current', head: ft('contracts.current'), num: true, cell: (r) => money(r.currentCentimes) },
+            { key: 'current', head: ft('contracts.current'), num: true, strong: true, cell: (r) => money(r.currentCentimes) },
             { key: 'billed', head: ft('contracts.billed'), num: true, cell: (r) => money(r.billedCentimes) },
-            { key: 'end', head: ft('contracts.end'), num: true, cell: (r) => (r.plannedEnd ? <bdi dir="ltr">{dateText(r.plannedEnd)}</bdi> : NONE) },
+            { key: 'end', head: ft('contracts.end'), cell: (r) => (r.plannedEnd ? <bdi dir="ltr">{dateText(r.plannedEnd)}</bdi> : NONE) },
             { key: 'late', head: ft('contracts.lateDays'), num: true, cell: (r) => (r.daysLate > 0 ? <span className="o-mp-chip" data-tone="red">{daysText(r.daysLate)}</span> : NONE) },
           ]}
         />

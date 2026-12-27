@@ -127,7 +127,7 @@ describe('Dossiers (a folder)', () => {
   it('overview: the figures and how the profit is counted', async () => {
     renderAt(FOLDER);
     const t = flat((await screen.findByRole('list', { name: "Vue d'ensemble" })).textContent);
-    for (const s of ['Valeur du marché480 000,00', 'Facturé144 000,00', '30 % de la valeur', 'Reste à encaisser44 000,00', 'Bénéfice net10 833,33', '+ 24 en fabrication']) expect(t).toContain(s);
+    for (const s of ['Valeur du marché480 000,00', 'Facturé144 000,00', '30 % de la valeur', 'Montant dû44 000,00', 'Bénéfice net10 833,33', '+ 24 en fabrication']) expect(t).toContain(s);
     expect(flat(document.body.textContent)).toContain('Les deux sont comptés sans la TVA.');
     expect(screen.getByRole('list', { name: 'Dépenses par catégorie' })).toHaveTextContent('Matières premières');
     noRawKeys();
@@ -193,7 +193,7 @@ describe('Dossiers (a folder)', () => {
     expect(d.getByRole('alert')).toHaveTextContent('Indiquez un pourcentage entre 0 et 100.');
     await user.click(d.getByRole('button', { name: 'Annuler' }));
     await user.click(screen.getByRole('button', { name: 'Encaisser FA-2026-0003' }));
-    expect(flat((await screen.findByRole('dialog')).textContent)).toContain('Reste à payer : 44 000,00');
+    expect(flat((await screen.findByRole('dialog')).textContent)).toContain('Montant dû 44 000,00');
   });
 
   it('file an existing expense here; cancel needs a reason', async () => {

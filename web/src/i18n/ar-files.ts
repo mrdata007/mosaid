@@ -45,7 +45,7 @@ export const SCREEN_NAMESPACES: Record<string, LazyNamespace[]> = {
   fabrication: ['compta', 'fabrication', 'inventaire', 'ventes', 'views'],
   documents: ['compta', 'documents', 'parametres', 'ventes', 'views'],
   projet: ['projet', 'views'],
-  marches: ['compta', 'documents', 'marches', 'views'],
+  marches: ['accueil', 'compta', 'documents', 'marches', 'ventes', 'views'],
   'verification/attente': ['compta', 'marches', 'verification', 'views'],
   'verification/historique': ['compta', 'marches', 'verification', 'views'],
   chantiers: ['chantiers', 'inventaire', 'projet', 'views'],
