@@ -1218,12 +1218,13 @@ html[data-customer] .tender-workboard .o-dragboard {
 
   /* whole words and dates here, and the amount keeps a column that holds it, clear of the date */
   .o-mp-pay th,
-  .o-mp-pay td { padding-inline: var(--mo-s-2); overflow-wrap: break-word; word-break: normal; }
+  .o-mp-pay td { padding-inline: var(--mo-s-3); overflow-wrap: break-word; word-break: normal; }
   .o-mp-pay td.o-mp-date { white-space: nowrap; }
   .o-mp-pay th[data-col="base"] { inline-size: 7.5rem; }
   .o-mp-pay th[data-col="contract"] { inline-size: 5.25rem; }
   .o-mp-pay th[data-col="daysLate"] { inline-size: 3.5rem; }
-  .o-mp-pay th[data-col="date"] { inline-size: 6rem; }
+  /* a date keeps its whole column: the references, which may wrap, share what is left */
+  .o-mp-pay th[data-col="date"] { inline-size: 6.5rem; }
 
   .o-mp-pay .o-mp-chip {
     display: inline-block;
@@ -1919,3 +1920,15 @@ html[data-customer] .o-mp-page[data-bureau="page"] {
 /* Rule 21: a tick box and its words are one control, at least 24 px high. */
 html[data-customer] label.o-mp-inline:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: var(--mo-s-2); min-block-size: var(--mo-s-7); }
 
+
+/* Rule 21: a link in a table, and a deadline's reference, is a 24 px target that reads as a link without its colour. */
+.o-mp-event__ref,
+.o-mp-vault a,
+:is(.o-mp-table, .o-mp-full__table, .o-mp-pay, .o-mp-analyse__table, .o-mp-price__table, .o-mp-notice__lots-table, .o-mp-vault) td a:not(.o-btn),
+.o-mp-folder__name > .o-link {
+  display: inline-block;
+  line-height: 20px;
+  padding-block: 2px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -153,8 +153,8 @@ export function wanted(granted: ReadonlySet<string>): Wanted {
     tenders: granted.has('tenders.view'),
     // stock.reorder: every member but the shop phone; the tile is for those who may open Inventaire
     stock: office && granted.has('stock.view_movements'),
-    // projects.list: every member but the shop phone
-    sites: office,
+    // chantiers.list: who may open Chantiers
+    sites: granted.has('sites.view'),
     photos: granted.has('employees.edit'),
     activities: office,
     attendance: granted.has('attendance.approve') && granted.has('attendance.draft'),
@@ -229,7 +229,8 @@ export const TARGETS: Readonly<Record<TileId, Target | null>> = {
   stock: { app: 'inventaire', action: 'reassort' },
   // Inventaire › Lots on "Expirent sous 30 jours" (EPI-005)
   expiry: { app: 'inventaire', action: 'lots', query: 'f=expiring' },
-  sites: { app: 'projet', action: 'projets', query: 'f=accepted' },
+  // Chantiers on "En cours": the same sites as the figure
+  sites: { app: 'chantiers', action: 'chantiers', query: 'f=ongoing' },
   // Employés › Photo manquante (0198)
   photos: { app: 'employes', action: 'photo-manquante' },
 };

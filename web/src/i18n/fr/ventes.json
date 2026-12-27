@@ -77,7 +77,7 @@
       "draft": "Brouillons",
       "sent": "Envoyés",
       "accepted": "Acceptés",
-      "closed": "Refusé / Expiré"
+      "closed": "Refusés / Expirés"
     },
     "filters": {
       "mine": "Mes devis",
@@ -1009,7 +1009,7 @@
       "label": "Filtrer par état",
       "all": "Toutes",
       "draft": "Brouillons",
-      "unpaid": "À payer",
+      "unpaid": "Non payées",
       "overdue": "En retard",
       "paid": "Payées"
     },

@@ -292,7 +292,7 @@ describe('Analyse, the full picture (1626)', () => {
     expect(flat((await screen.findByRole('list', { name: 'Qui vous bat le plus souvent' })).textContent)).toBe('Travaux Démo SARL3Routes Exemple SA1');
     expect(screen.getByText('Arrivé deuxième : 3 fois')).toBeInTheDocument();
     expect(within(screen.getByRole('table', { name: 'Concurrents' })).getByText('+9,7 %')).toBeInTheDocument();
-    await user.click(tab('Contrats'));
+    await user.click(tab('Marchés'));
     expect(await screen.findByRole('list', { name: 'Vos marchés' })).toBeInTheDocument();
     expect(tile('Vos marchés', 'Marchés en retard')).toBe('Marchés en retard1Le plus en retard : 26 j');
     expect(tile('Vos marchés', 'Déjà facturé')).toContain('40 %');
@@ -306,14 +306,14 @@ describe('Analyse, the full picture (1626)', () => {
     expect(await screen.findByText(/Aucun appel d’offres pour le moment/)).toBeInTheDocument();
     await user.click(tab('Marché public'));
     expect(await screen.findByText('Aucun avis publié sur cette période.')).toBeInTheDocument();
-    await user.click(tab('Contrats'));
+    await user.click(tab('Marchés'));
     expect(await screen.findByText('Aucun marché pour le moment.')).toBeInTheDocument();
   });
 
   it('without contracts.view: no Contrats tab, its address opens the overview, the contracts are never asked', async () => {
     const { calls } = renderAt('/a/marches/analyse?tab=contrats');
     expect(await screen.findByRole('list', { name: 'Résultats de la période' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Contrats' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Marchés' })).toBeNull();
     expect(calls('marches_reco.contracts')).toHaveLength(0);
   });
 });

@@ -1,6 +1,6 @@
 // W2-E PACK-01: with the Construction Pack off, Accueil draws no "Chantiers en cours" tile and never asks its count
-// (projects.list); with the pack on the tile is there as before.
-import { mePermissions, projectsList } from '@erp/contract';
+// (chantiers.list); with the pack on the tile is there as before.
+import { mePermissions, chantiersList } from '@erp/contract';
 import { render, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -50,6 +50,6 @@ describe('Accueil and the Construction Pack (PACK-01)', () => {
     const { asked } = renderHome(false);
     await waitFor(async () => expect(await tileIds()).toContain('stock'), { timeout: 5000 });
     expect(await tileIds()).not.toContain('sites');
-    expect(asked(projectsList.name)).toBe(false);
+    expect(asked(chantiersList.name)).toBe(false);
   });
 });

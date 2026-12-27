@@ -556,7 +556,7 @@
       "inStock": "المنتجات المتوفرة",
       "belowMin": "أقل من الحد الأدنى",
       "batches": "متتبّع بالدفعات",
-      "archived": "مؤرشف",
+      "archived": "مؤرشفة",
       "negativeForecast": "توقع كمية سالب",
       "manual": "تشغيل يدوي"
     },
@@ -634,7 +634,7 @@
   "config": {
     "nameLabel": "اسم الموقع",
     "filters": {
-      "archived": "مؤرشف"
+      "archived": "مؤرشفة"
     },
     "columns": {
       "handle": "الترتيب",

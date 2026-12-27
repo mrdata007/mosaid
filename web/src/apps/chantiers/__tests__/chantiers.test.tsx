@@ -832,7 +832,7 @@ describe('Bureau filter bars on Chantiers and Demandes', () => {
     const { user } = renderAt('/a/chantiers/demandes');
     await screen.findByText('DM-2026-0001');
     const bar = screen.getByRole('navigation', { name: 'Filtres des demandes' });
-    await user.click(within(bar).getByRole('button', { name: 'Refusée' }));
+    await user.click(within(bar).getByRole('button', { name: 'Refusées' }));
     await waitFor(() => expect(screen.queryByText('DM-2026-0001')).toBeNull());
     expect(await screen.findByText('DM-2026-0003')).toBeInTheDocument();
   });

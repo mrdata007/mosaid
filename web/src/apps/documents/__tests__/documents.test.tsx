@@ -312,7 +312,7 @@ describe('DO-01 Documents by right', () => {
   it('opens an expiring file in its workspace and restores the library on close', async () => {
     const { user } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
     const scope = await screen.findByRole('navigation', { name: 'Filtres rapides' });
-    const soon = within(scope).getByRole('button', { name: 'Expire bientôt' });
+    const soon = within(scope).getByRole('button', { name: 'Expirent bientôt' });
     await user.click(soon);
     expect(soon).toHaveAttribute('aria-pressed', 'true');
     expect(within(panel()).getByRole('button', { name: /^Société/ })).toHaveAttribute('aria-current', 'true');

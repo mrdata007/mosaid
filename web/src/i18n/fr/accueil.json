@@ -356,7 +356,7 @@
     "check": "À vérifier",
     "activities": "Mes activités",
     "attendance": "Pointage à valider",
-    "requests": "Demandes de matériaux",
+    "requests": "Demandes de matériel",
     "papers": "Pièces à renouveler",
     "tenders": "Marchés : prochaines dates",
     "reco": "Marchés recommandés",
@@ -367,10 +367,10 @@
     "photos": "Photos à prendre"
   },
   "line": {
-    "invoices_one": "{{count}} facture impayée",
-    "invoices_other": "{{count}} factures impayées",
-    "bills_one": "{{count}} facture à payer",
-    "bills_other": "{{count}} factures à payer",
+    "invoices_one": "{{count}} facture non payée",
+    "invoices_other": "{{count}} factures non payées",
+    "bills_one": "{{count}} facture non payée",
+    "bills_other": "{{count}} factures non payées",
     "late_one": "{{count}} en retard",
     "late_other": "{{count}} en retard",
     "cashRegisters": "Caisse",

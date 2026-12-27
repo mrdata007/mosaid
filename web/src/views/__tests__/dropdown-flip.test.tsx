@@ -129,3 +129,25 @@ describe('Dropdown stays inside the window', () => {
     expect(panel.style.getPropertyValue('--menu-shift')).toBe('');
   });
 });
+
+describe('Dropdown in a table row (M1)', () => {
+  it('opens in the top layer, under its button, so the table cannot cut it', async () => {
+    const show = vi.fn();
+    HTMLElement.prototype.showPopover = show;
+    try {
+      render(
+        <table><tbody><tr><td>
+          <Dropdown label="Options" button="...">{() => <button role="menuitem">Modifier</button>}</Dropdown>
+        </td></tr></tbody></table>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+      const menu = screen.getByRole('menu', { hidden: true });
+      expect(show).toHaveBeenCalled();
+      expect((menu as { popover?: string }).popover).toBe('manual');
+      expect(menu.style.position).toBe('fixed');
+      expect(menu).not.toHaveAttribute('data-flip');
+    } finally {
+      delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+    }
+  });
+});

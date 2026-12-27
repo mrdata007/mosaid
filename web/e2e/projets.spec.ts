@@ -66,14 +66,14 @@ test.describe('PR-01 Projets', () => {
     const statuses = page.getByRole('navigation', { name: 'Filtres des projets' });
     const picker = statuses.getByRole('combobox');
     await expect(statuses.getByRole('button')).toHaveCount(0);
-    await expect(picker.locator('option')).toHaveCount(6);
+    await expect(picker.locator('option')).toHaveCount(5);
     await picker.selectOption('closed');
     await expect(picker).toHaveValue('closed');
     await expect(page.getByText('Escalier métal')).toBeVisible();
     await expect(page.getByText('Cuisine villa Anfa')).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(picker).toHaveCount(0);
-    await expect(statuses.getByRole('button', { name: 'Clôturé', pressed: true })).toBeVisible();
+    await expect(statuses.getByRole('button', { name: 'Clôturés', pressed: true })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(picker).toHaveValue('closed');
   });

@@ -22,7 +22,7 @@ test.describe('C-01 Tableau de bord', () => {
     await page.getByRole('link', { name: 'Comptabilité', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/tableau-de-bord$/);
     const sales = page.getByRole('article', { name: 'Factures clients' });
-    await expect(sales.locator('[data-stat="unpaid"]')).toContainText('7 factures impayées');
+    await expect(sales.locator('[data-stat="unpaid"]')).toContainText('7 factures non payées');
     await expect(sales.locator('[data-stat="unpaid"]')).toContainText('45 175,50');
     await expect(page.getByRole('article', { name: 'Espèces' })).toContainText('12 500,75');
     await settle(page);

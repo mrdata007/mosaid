@@ -39,6 +39,11 @@ async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('.o-state--loading')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
+  // the scroll cue fades in: a table that starts to overflow at this width is judged once the fade has ended
+  await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => undefined)));
+  });
 }
 
 interface Screen {

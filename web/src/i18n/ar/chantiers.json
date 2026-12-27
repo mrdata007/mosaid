@@ -20,12 +20,14 @@
     "status": "الحالة"
   },
   "filters": {
-    "demande": "مطلوب",
-    "commande": "تم الطلب",
-    "transfere": "تم التحويل",
-    "refuse": "مرفوض",
+    "demande": "مطلوبة",
+    "commande": "تم طلبها",
+    "transfere": "تم تحويلها",
+    "refuse": "مرفوضة",
     "mine": "أوراشي",
-    "active": "قيد الإنجاز",
+    "ongoing": "قيد الإنجاز",
+    "draft": "مسودات",
+    "closed": "مغلقة",
     "archived": "مؤرشفة",
     "mineRequests": "طلباتي"
   },

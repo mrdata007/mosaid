@@ -40,6 +40,8 @@ const last = (xs: { input?: unknown }[]) => xs.at(-1)!.input;
 const noRawKeys = () => expect(document.body.textContent ?? '').not.toMatch(/marches:|folders\.[a-z]|money\.|paiements\.status/);
 const row = async (name: RegExp) => (await screen.findByText(name)).closest('tr')!;
 const FOLDER = `/a/marches/dossiers?id=${folderId(1)}`;
+/** A row's actions are behind its "…" button. */
+const rowMenu = (name: string) => `Options pour ${name}`;
 
 describe('Dossiers (pure)', () => {
   it('address to question: unknown values are ignored, the payment filter only with its right', () => {
@@ -149,7 +151,9 @@ describe('Dossiers (a folder)', () => {
     expect(await screen.findByText('Profilés aluminium')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'À confirmer seulement' }));
     expect(screen.queryByText('Profilés aluminium')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Confirmer la dépense Livraison sur site' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: rowMenu('Livraison sur site') }));
+    expect(screen.getByRole('menuitem', { name: 'Confirmer' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Ajouter une dépense' }));
     const d = within(screen.getByRole('dialog'));
     const add = d.getByRole('button', { name: 'Ajouter une dépense' });
@@ -165,9 +169,14 @@ describe('Dossiers (a folder)', () => {
 
   it('products: only hand notes are edited or removed, removing asks first', async () => {
     const { user, calls } = renderAt(`${FOLDER}&tab=produits`);
-    expect(await screen.findByRole('button', { name: 'Modifier Porte alu' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Modifier Fenêtre coulissante' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Supprimer Porte alu' }));
+    expect(await screen.findByRole('button', { name: rowMenu('Porte alu') })).toBeInTheDocument();
+    // a line that comes from a run has nothing to edit here: it can only be taken out of the folder
+    await user.click(screen.getByRole('button', { name: rowMenu('Fenêtre coulissante') }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Retirer']);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: rowMenu('Porte alu') }));
+    expect(screen.getByRole('menuitem', { name: 'Modifier' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
     expect(calls('marche_folders.product_remove')).toHaveLength(0);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(last(calls('marche_folders.product_remove'))).toEqual({ folderId: folderId(1), productId: folderId(20) }));
@@ -182,7 +191,7 @@ describe('Dossiers (a folder)', () => {
   it('invoices: amounts, state, payments; what to invoice is checked; a payment opens on the invoice', async () => {
     const { user } = renderAt(`${FOLDER}&tab=factures`);
     const r = flat((await screen.findByRole('link', { name: 'FA-2026-0003' })).closest('tr')!.textContent);
-    for (const t of ['10/12/2026', '09/01/2027', 'Payée en partie', '120 000,00', '24 000,00', '144 000,00', '44 000,00']) expect(r).toContain(t);
+    for (const t of ['10/12/2026', '09/01/2027', 'Partiellement payée', '120 000,00', '24 000,00', '144 000,00', '44 000,00']) expect(r).toContain(t);
     const p = flat(screen.getByRole('table', { name: 'Paiements reçus' }).textContent);
     for (const t of ['Virement', 'VIR-88', 'Encaissé']) expect(p).toContain(t);
     noRawKeys();
@@ -192,7 +201,8 @@ describe('Dossiers (a folder)', () => {
     await user.click(d.getByRole('button', { name: 'Continuer' }));
     expect(d.getByRole('alert')).toHaveTextContent('Indiquez un pourcentage entre 0 et 100.');
     await user.click(d.getByRole('button', { name: 'Annuler' }));
-    await user.click(screen.getByRole('button', { name: 'Encaisser FA-2026-0003' }));
+    await user.click(screen.getByRole('button', { name: rowMenu('FA-2026-0003') }));
+    await user.click(screen.getByRole('menuitem', { name: 'Encaisser' }));
     expect(flat((await screen.findByRole('dialog')).textContent)).toContain('Montant dû 44 000,00');
   });
 

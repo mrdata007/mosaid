@@ -222,7 +222,7 @@
     "changed": "تغيّرت المعلومات القانونية للشركة منذ طلب التدقيق."
   },
   "invoice": {
-    "exemptionTitle": "الوثائق المثبتة للسطور بنسبة 0٪",
+    "exemptionTitle": "الوثائق المثبتة للسطور بنسبة 0 %",
     "outOfScopeProof": "السطر {{position}} — خارج نطاق TVA — {{reference}}",
     "exemptionProof": "السطر {{position}} — المادة {{article}} من المدونة العامة للضرائب، المرجع {{reference}}",
     "customer": "الزبون",

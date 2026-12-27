@@ -24,7 +24,8 @@ export function DirectoryFilters() {
   const search = a.action.list!.search;
   const tabs = [
     { id: 'all', label: t('directory.all'), filters: [] },
-    ...search.filters.filter(f => !f.stub).map(f => ({ id: f.id, label: label(f.labelKey), filters: [f.id] })),
+    // the list is the customers' one, but «جهات الاتصال» is not a plural of people in Arabic
+    ...search.filters.filter(f => !f.stub).map(f => ({ id: f.id, label: f.id === 'archived' && a.actionId === 'contacts' ? t('config.archivedFilter') : label(f.labelKey), filters: [f.id] })),
   ];
   return (
     <div className="o-directory-filters">

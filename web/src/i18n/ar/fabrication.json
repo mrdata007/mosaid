@@ -337,7 +337,7 @@
       "stock": "المنتج في المخزون"
     },
     "filters": {
-      "archived": "مؤرشف"
+      "archived": "مؤرشفة"
     },
     "smart": {
       "open": "قيد الإنجاز",
@@ -402,7 +402,7 @@
       "filters": {
         "manufacture": "تصنيع",
         "kit": "طقم",
-        "archived": "مؤرشف"
+        "archived": "مؤرشفة"
       }
     },
     "unbuild": {
@@ -415,8 +415,8 @@
       "location": "موقع المصدر",
       "status": "الحالة",
       "filters": {
-        "draft": "مسودة",
-        "done": "مكتمل"
+        "draft": "مسودات",
+        "done": "مكتملة"
       }
     }
   },

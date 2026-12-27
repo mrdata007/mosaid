@@ -933,7 +933,7 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     const { user, router } = renderAt('/a/projet/projets');
     await screen.findByText('Cuisine villa Anfa');
     const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
-    await user.click(within(bar).getByRole('button', { name: 'Clôturé' }));
+    await user.click(within(bar).getByRole('button', { name: 'Clôturés' }));
     await waitFor(() => expect(screen.queryByText('Cuisine villa Anfa')).toBeNull());
     expect(await screen.findByText('Escalier métal')).toBeInTheDocument();
 
@@ -949,8 +949,8 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     expect(await screen.findByText('Portail atelier')).toBeInTheDocument();
     expect(screen.queryByText('Escalier métal')).toBeNull();
     const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
-    const cancelledChip = within(bar).getByRole('button', { name: 'Annulé' });
-    const closedChip = within(bar).getByRole('button', { name: 'Clôturé' });
+    const cancelledChip = within(bar).getByRole('button', { name: 'Annulés' });
+    const closedChip = within(bar).getByRole('button', { name: 'Clôturés' });
     const mineToggle = screen.getByRole('button', { name: 'Mes projets' });
     expect(cancelledChip).toHaveAttribute('aria-pressed', 'true');
     expect(closedChip).toHaveAttribute('aria-pressed', 'false');

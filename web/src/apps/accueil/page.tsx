@@ -10,10 +10,10 @@ import {
   accountingDashboard,
   activitiesMySummary,
   attendanceList,
+  chantiersList,
   driveDocumentsList,
   employeesMissingPhoto,
   marchesRecoDigest,
-  projectsList,
   purchaseOrdersKpis,
   siteRequestsList,
   stockLotsList,
@@ -110,8 +110,8 @@ const TENDERS_INPUT = {
   limit: 20,
   groupKey: null,
 };
-/** Jobs accepted (en cours): the list's total only. */
-const SITES_INPUT = { filters: ['accepted'] as 'accepted'[], groupBy: null, search: null, sort: { field: 'created' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, tagId: null };
+/** Sites in progress (Chantiers › "En cours"): the list's total only. */
+const SITES_INPUT = { filters: ['ongoing'] as 'ongoing'[], groupBy: null, search: null, sort: { field: 'number' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null };
 /** Signed sheets waiting for validation: the same call as Pointage › À valider (one cache). At most 200 come back. */
 const SHEETS_INPUT = { projectId: null, statuses: ['signe' as const], from: null, to: null, limit: SHEETS_CAP };
 /** Material requests still 'demande': the list's total only. */
@@ -544,7 +544,7 @@ export function AccueilPage() {
   // (e.g. 403 pack_off) only leaves its tile out: it never raises the "Réessayer" line nor the error state.
   const reco = useOp(marchesRecoDigest, {}, { enabled: details && w.tenders });
   const stock = useOp(stockReorder, {}, { enabled: details && w.stock });
-  const sites = useOp(projectsList, SITES_INPUT, { enabled: details && sitesOn });
+  const sites = useOp(chantiersList, SITES_INPUT, { enabled: details && sitesOn });
   const photos = useOp(employeesMissingPhoto, {}, { enabled: details && w.photos });
   const activities = useOp(activitiesMySummary, {}, { enabled: details && w.activities });
   const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: details && w.attendance });
@@ -669,7 +669,7 @@ export function AccueilPage() {
             {money.map((tile) => (
               <MoneyCard key={tile.id} tile={tile} />
             ))}
-            {receipts && <NextReceipts to={targetUrl(apps, granted, TARGETS.owed)} />}
+            {receipts && <NextReceipts />}
           </ul>
         )}
         <div className="o-home__money-extra">

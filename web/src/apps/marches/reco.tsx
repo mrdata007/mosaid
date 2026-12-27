@@ -643,7 +643,7 @@ function AlertDialog({ alert, onClose }: { alert: Alert | null; onClose: () => v
             <option value="">{label(rk('alerts.anyRegion'))}</option>
             {RECO_REGIONS.map((r) => (
               <option key={r.code} value={r.code}>
-                {r.name}
+                {mt(`configRegion.${r.code}`, { defaultValue: r.name })}
               </option>
             ))}
           </select>

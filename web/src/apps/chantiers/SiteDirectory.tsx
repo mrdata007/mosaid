@@ -12,7 +12,7 @@ import { activeFilters, toggleFilter, toggleGroupBy } from '../../views/search/m
 import { StatusTabs } from '../../views/StatusTabs';
 import { grants } from '../permissions';
 import '../../views/bureau/bureau.css';
-import { ck, formatBp, statusKey } from './logic';
+import { ck, formatBp } from './logic';
 import { RequestLink } from './panels';
 
 type ChantierRow = RowOf<typeof chantiersList>;
@@ -37,7 +37,7 @@ export function ChantiersFilters() {
   const search = a.action.list!.search;
   const active = activeFilters(search, a.state);
   const tabs = [
-    { id: 'active', label: label(ck('filters.active')), filters: ['active'] },
+    ...(['ongoing', 'draft', 'closed'] as const).map((id) => ({ id, label: label(ck(`filters.${id}`)), filters: [id] })),
     { id: 'archived', label: label(ck('filters.archived')), filters: ['archived'] },
     { id: 'all', label: t('directory.all'), filters: [] },
   ];
@@ -158,7 +158,7 @@ export function RequestsFilters() {
     { id: 'all', label: t('directory.allRequests'), filters: [] },
     ...(['demande', 'commande', 'transfere', 'refuse'] as const).map((s) => ({
       id: s,
-      label: label(statusKey(s)),
+      label: label(ck(`filters.${s}`)),
       filters: [s],
     })),
   ];

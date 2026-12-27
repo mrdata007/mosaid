@@ -51,7 +51,7 @@
     "draft": "Brouillon",
     "validated": "Validé"
   },
-  "filters": {
+  "filters": { "draft": "Brouillons",
     "accepted": "Acceptés",
     "closed": "Clôturés",
     "cancelled": "Annulés",

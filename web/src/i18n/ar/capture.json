@@ -96,7 +96,7 @@
       "zoomIn": "تكبير",
       "zoomOut": "تصغير",
       "zoomReset": "الحجم الطبيعي",
-      "zoomPct": "{{pct}}%",
+      "zoomPct": "{{pct}} %",
       "page": "صفحة {{n}} / {{total}}",
       "prevPage": "الصفحة السابقة",
       "nextPage": "الصفحة التالية",

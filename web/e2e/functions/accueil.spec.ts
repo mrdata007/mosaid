@@ -114,7 +114,7 @@ test('accueil: every function', async ({ browser }) => {
   await figure('À vérifier', /\/a\/verification\//, async () => (await api.op<any[]>('checks.waiting', {})).length);
   await figure('Mes activités', /.*/);
   await figure('Pointage à valider', /\/a\/pointage\//);
-  await figure('Demandes de matériaux', /\/a\/chantiers\//);
+  await figure('Demandes de matériel', /\/a\/chantiers\//);
   await figure('Pièces à renouveler', /\/a\/documents\//);
   await figure('Marchés : prochaines dates', /\/a\/marches\//);
   await figure('Marchés recommandés', /\/a\/marches\//);

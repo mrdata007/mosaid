@@ -112,7 +112,7 @@
 
 .o-fab-table--dense th,
 .o-fab-table--dense td {
-  padding-inline: var(--mo-s-2);
+  padding-inline: calc(var(--mo-s-3) - var(--mo-s-1));
 }
 
 .o-fab-table--dense td:first-child {
@@ -527,6 +527,15 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
 
   .o-fab-table tbody tr:last-child td {
     border-block-end: 0;
+  }
+
+  /* at least 12 px between the columns of the eleven-column table */
+  .o-fab-table.o-fab-table--dense :is(th, td):not(:first-child, :last-child) {
+    padding-inline: calc(var(--mo-s-3) - var(--mo-s-1));
+  }
+
+  .o-fab-table.o-fab-table--dense :is(th, td):first-child {
+    padding-inline-end: calc(var(--mo-s-3) - var(--mo-s-1));
   }
 
   .o-fab-table td a {

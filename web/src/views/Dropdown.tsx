@@ -7,6 +7,32 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 // A disabled button takes no focus: the arrows go past it.
 const ITEM = '[role="menuitem"]:not([aria-disabled="true"], :disabled), [role="menuitemcheckbox"]:not([aria-disabled="true"], :disabled), [role="menuitemradio"]:not([aria-disabled="true"], :disabled), [data-menu-focus]';
 
+/** Draws the menu in the top layer, under its button (over it when there is more room there), and keeps it there. */
+function onTop(el: HTMLDivElement, button: HTMLElement, align: 'start' | 'end') {
+  el.popover = 'manual';
+  el.showPopover();
+  const place = () => {
+    const at = button.getBoundingClientRect();
+    const docW = document.documentElement.clientWidth;
+    const docH = window.visualViewport?.height ?? window.innerHeight;
+    Object.assign(el.style, { position: 'fixed', inset: 'auto', margin: '0', insetBlockStart: '0px', left: '0px' });
+    const below = docH - at.bottom - 12;
+    const up = el.offsetHeight > below && at.top > below;
+    el.style.setProperty('--menu-max-h', `${Math.max(140, Math.floor(up ? at.top - 12 : below))}px`);
+    const leftEdge = (align === 'start') !== (getComputedStyle(el).direction === 'rtl');
+    const left = leftEdge ? at.left : at.right - el.offsetWidth;
+    el.style.left = `${Math.round(Math.max(8, Math.min(left, docW - el.offsetWidth - 8)))}px`;
+    el.style.insetBlockStart = `${Math.round(up ? Math.max(8, at.top - el.offsetHeight - 4) : at.bottom + 4)}px`;
+  };
+  place();
+  window.addEventListener('scroll', place, true);
+  window.addEventListener('resize', place);
+  return () => {
+    window.removeEventListener('scroll', place, true);
+    window.removeEventListener('resize', place);
+  };
+}
+
 export function Dropdown({
   label,
   button,
@@ -46,6 +72,8 @@ export function Dropdown({
     delete el.dataset.flip;
     el.style.removeProperty('--menu-max-h');
     el.style.removeProperty('--menu-shift');
+    // A table scrolls inside its own box and would cut a row's menu: it opens above the page instead (top layer).
+    if (root.current?.closest('td, th') && typeof el.showPopover === 'function') return onTop(el, btn.current!, align);
     const clip = el.parentElement?.closest('main, [role="dialog"]')?.getBoundingClientRect();
     const docW = document.documentElement.clientWidth;
     const minX = Math.max(0, clip?.left ?? 0);

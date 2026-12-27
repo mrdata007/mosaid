@@ -628,8 +628,8 @@
     "contact": "جهة اتصالك",
     "customer": "الزبون",
     "draftWord": "مسودة",
-    "vatRate": "TVA {{rate}}%",
-    "discountRate": "{{rate}}%",
+    "vatRate": "TVA {{rate}} %",
+    "discountRate": "{{rate}} %",
     "line": {
       "description": "البيان",
       "qty": "الكمية",
@@ -754,7 +754,7 @@
         "journalier": "مياوم",
         "tacheron": "عامل بالمهمة"
       },
-      "ratePercent": "{{rate}} ٪",
+      "ratePercent": "{{rate}} %",
       "goodsTypes": {
         "stockable": "قابل للتخزين",
         "consumable": "استهلاكي"

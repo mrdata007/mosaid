@@ -25,7 +25,9 @@
     "transfere": "Transférées",
     "refuse": "Refusées",
     "mine": "Mes chantiers",
-    "active": "En cours",
+    "ongoing": "En cours",
+    "draft": "Brouillons",
+    "closed": "Clôturés",
     "archived": "Archivés",
     "mineRequests": "Mes demandes"
   },

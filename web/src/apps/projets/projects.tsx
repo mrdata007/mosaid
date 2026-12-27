@@ -42,8 +42,7 @@ const HEALTH_SHAPE = { on_track: 'ok', at_risk: 'warn', off_track: 'danger', on_
 export const PROJECT_SEARCH = {
   filters: [
     { id: 'mine', labelKey: pk('filters.mine'), group: 1 },
-    { id: 'open', labelKey: pk('filters.open'), group: 2 },
-    { id: 'draft', labelKey: pk('status.draft'), group: 2 },
+    { id: 'draft', labelKey: pk('filters.draft'), group: 2 },
     { id: 'accepted', labelKey: pk('filters.accepted'), group: 2 },
     { id: 'closed', labelKey: pk('filters.closed'), group: 2 },
     { id: 'cancelled', labelKey: pk('filters.cancelled'), group: 2 },

@@ -639,26 +639,6 @@ html[data-customer] .o-mp-page[data-bureau] .o-mp-full__card .o-mp-full__tile {
       text-align: end;
       white-space: nowrap;
     }
-
-    /* the row's buttons stay in view in a table wider than its card */
-    [data-actions],
-    [data-col="actions"] {
-      position: sticky;
-      inset-inline-end: 0;
-      background: var(--bureau-card);
-    }
-
-    /* and so does the name in a folder's table with buttons */
-    .o-list__row:has([data-actions]) > :first-child {
-      position: sticky;
-      inset-inline-start: 0;
-      background: var(--bureau-card);
-    }
   }
 }
 
-/* old results: "Modifier" and its menu share the line */
-.o-mp-history .o-mp-rowbtns > * {
-  display: inline-flex;
-  vertical-align: middle;
-}

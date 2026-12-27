@@ -111,7 +111,7 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
     await expect(tiles(page)).toHaveCount(10);
     expect(await ids(page)).toEqual(['cash', 'owed', 'owe', 'next', 'check', 'purchases', 'stock', 'tenders', 'sites', 'reco']);
-    await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures impayées');
+    await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures non payées');
     // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in the tile
     await expect(page.locator('[data-tile="owed"] [data-line="late"]')).toHaveCount(0);
     await expect(page.locator('.design-strip[data-urgent]')).toContainText('2 factures en retard');
@@ -126,10 +126,10 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveScreenshot('accueil-owner.png');
   });
 
-  test('ventes: Les clients me doivent and the jobs only; purchases, checks, tenders, stock never asked', async ({ page }) => {
+  test('ventes: Les clients me doivent only, no jobs without sites.view; purchases, checks, tenders, stock never asked', async ({ page }) => {
     const seen = await open(page, '/a/accueil/accueil', VENTES_ONLY);
-    await expect(tiles(page)).toHaveCount(3);
-    expect(await ids(page)).toEqual(['owed', 'next', 'sites']);
+    await expect(tiles(page)).toHaveCount(2);
+    expect(await ids(page)).toEqual(['owed', 'next']);
     await expect(page.getByText('Je dois payer')).toHaveCount(0);
     await expect(page.getByText('Trésorerie')).toHaveCount(0);
     expect(asked(seen, 'purchase_orders.kpis') || asked(seen, 'checks.waiting') || asked(seen, 'tenders.list') || asked(seen, 'stock.reorder')).toBe(false);
@@ -137,10 +137,10 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveScreenshot('accueil-ventes.png');
   });
 
-  test('checker: À vérifier and the jobs; the money figures are not even asked', async ({ page }) => {
+  test('checker: À vérifier; the money figures are not even asked', async ({ page }) => {
     const seen = await open(page, '/a/accueil/accueil', CHECKER_ONLY);
-    await expect(tiles(page)).toHaveCount(2);
-    expect(await ids(page)).toEqual(['check', 'sites']);
+    await expect(tiles(page)).toHaveCount(1);
+    expect(await ids(page)).toEqual(['check']);
     expect(asked(seen, 'accounting.dashboard')).toBe(false);
     await page.locator('[data-tile="check"] a').click();
     await expect(page).toHaveURL(/\/a\/verification\/attente$/);
@@ -148,8 +148,8 @@ test.describe('M-AC-01 Accueil by right', () => {
 
   test('null never shows 0: bills without supplier_payments.view, no cash.view', async ({ page }) => {
     await open(page, '/a/accueil/accueil', ['purchases.view', 'sales.view', 'payments.view']);
-    await expect(tiles(page)).toHaveCount(4);
-    expect(await ids(page)).toEqual(['owed', 'next', 'purchases', 'sites']);
+    await expect(tiles(page)).toHaveCount(3);
+    expect(await ids(page)).toEqual(['owed', 'next', 'purchases']);
     const amounts = await page.locator('.o-accueil .mo-money').allTextContents();
     expect(amounts.length).toBeGreaterThan(0);
     expect(amounts.filter((a) => /^0,00\s/.test(a.trim()))).toEqual([]);
