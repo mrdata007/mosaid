@@ -80,7 +80,21 @@ interface Row extends TypedLine {
   proposes?: boolean;
   /** The person chose the VAT rate: a proposal keeps it. */
   vatTyped?: boolean;
+  /** The basis (priceBasis) whose price was answered or refused; another one on the line = its price is still to come. */
+  pricedFor?: string;
 }
+
+/** How long "Créer" waits for a price on its way before it goes on with what is on the screen. */
+const PRICE_WAIT_MS = 5000;
+
+/** What the price of a line is asked for (a price rule can depend on each); null = nothing to ask. */
+function priceAsk(line: Row, canSee: boolean) {
+  const qty = parseQty(line.qty);
+  return line.proposes && canSee && line.itemId && qty !== null && qty > 0 ? { itemId: line.itemId, unitId: line.unitId, qty } : null;
+}
+
+const priceBasis = (customerId: string | null, pricesIncludeVat: boolean | undefined, ask: NonNullable<ReturnType<typeof priceAsk>>) =>
+  [customerId, ask.itemId, ask.unitId, ask.qty, pricesIncludeVat].join('|');
 
 /** GA-04: the line's product picker asks the server as typed (items.pick), never the whole catalogue per line. */
 const ITEMS = itemPickSource();
@@ -141,6 +155,15 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
   // made once, when the dialog opens (factures.draft.ts: kept after a lost answer, renewed only after a refusal that wrote nothing)
   const [write] = useState(() => new NewInvoiceWrite());
   const sending = useRef(false);
+  const canSee = useCanSeePrices();
+  // left while "Créer" was waiting for a price: nothing is made
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   // something went out without a certain answer: the list is read again on close (a draft may exist)
   const unsure = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -221,25 +244,55 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
     else close();
   };
 
+  /**
+   * The lines with the prices still on their way (the pause before asking included): asked now, and proposed() keeps a
+   * typed price. A refused or late answer leaves the lines as they are, as it does while typing.
+   */
+  async function pricedLines(): Promise<Row[]> {
+    const incl = company.data?.pricesIncludeVat;
+    const customerId = customer?.id ?? null;
+    const waiting = lines.flatMap((line) => {
+      const ask = priceAsk(line, canSee);
+      return ask && line.pricedFor !== priceBasis(customerId, incl, ask) ? [{ key: line.key, ask }] : [];
+    });
+    if (waiting.length === 0) return lines;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const answer = await Promise.race([
+      client.callOp(pricesForLine, { customerId, date: null, pricesIncludeVat: incl, lines: waiting.map((w) => w.ask) }).catch(() => null),
+      new Promise<null>((done) => {
+        timer = setTimeout(done, PRICE_WAIT_MS, null);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (!answer) return lines;
+    return lines.map((line) => {
+      const i = waiting.findIndex((w) => w.key === line.key);
+      const p = answer.lines[i];
+      return p ? { ...proposed(line, p), pricedFor: priceBasis(customerId, incl, waiting[i]!.ask) } : line;
+    });
+  }
+
   async function create() {
     if (sending.current || (staleCopy && !write.fixed)) return;
     // the leave question saves through here too; the tick gives the cursor back to the box once that window is closed
     if (!write.fixed && badDateIn(box.current)) return setFocusTick((n) => n + 1);
-    // a body not fixed yet: every problem is said at once, nothing is sent
-    if (!write.fixed && checkNewInvoice(customer?.id ?? null, { invoiceDate: shownInvoiceDate, dueDate: shownDueDate }, lines).count > 0) {
-      setShowProblems(true);
-      setProblem(null);
-      setRefusal(null);
-      setFocusTick((n) => n + 1);
-      return;
-    }
     sending.current = true;
     setBusy(true);
     setProblem(null);
     setRefusal(null);
     try {
+      // a fixed body is sent again as it is: no price is asked
+      const rows = write.fixed ? lines : await pricedLines();
+      if (!alive.current) return;
+      if (rows !== lines) setLines(rows);
+      // a body not fixed yet: every problem is said at once, nothing is sent
+      if (!write.fixed && checkNewInvoice(customer?.id ?? null, { invoiceDate: shownInvoiceDate, dueDate: shownDueDate }, rows).count > 0) {
+        setShowProblems(true);
+        setFocusTick((n) => n + 1);
+        return;
+      }
       const r = await write.send(client, () => {
-        const plan = planNewInvoice(customer?.id ?? null, sentDates, linesToSend(lines));
+        const plan = planNewInvoice(customer?.id ?? null, sentDates, linesToSend(rows));
         return (source || folder) && 'input' in plan
           ? { input: { ...plan.input, expectedPricesIncludeVat: reviewedBasis, ...(folder ? { projectId: folder.id } : {}) } }
           : plan;
@@ -489,7 +542,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
                 invoiceDate={shownInvoiceDate}
                 customerId={customer?.id ?? null}
                 pricesIncludeVat={company.data?.pricesIncludeVat}
-                onPropose={(itemId, p) => setLines((ls) => ls.map((x) => (x.key === l.key && x.itemId === itemId ? proposed(x, p) : x)))}
+                onPropose={(itemId, basis, p) => setLines((ls) => ls.map((x) => (x.key === l.key && x.itemId === itemId ? { ...(p ? proposed(x, p) : x), pricedFor: basis } : x)))}
                 disabled={locked}
                 problems={problems?.lines[l.key] ?? (problems?.list && l.key === firstKey ? { description: 'description' } : {})}
                 listError={problems?.list && l.key === firstKey ? err('list') : undefined}
@@ -622,7 +675,8 @@ function LineRow({
   invoiceDate: string | null;
   customerId: string | null;
   pricesIncludeVat: boolean | undefined;
-  onPropose: (itemId: string, p: Parameters<typeof proposed>[1]) => void;
+  /** The answer for one basis; null = no price could be read. */
+  onPropose: (itemId: string, basis: string, p: Parameters<typeof proposed>[1] | null) => void;
   disabled: boolean;
   problems: Partial<Record<LineField, FieldProblem>>;
   /** The "add at least one line" message, tied to this (first) line's description. */
@@ -637,11 +691,9 @@ function LineRow({
   const rates = vatOptionsFor(useVatOptions(), invoiceDate, { keep: line.vatRateBp });
   const client = useApiClient();
   const canSee = useCanSeePrices();
-  const qty = parseQty(line.qty);
-  // asked again when the customer, the item, the unit or the quantity changes (a price rule can depend on each)
-  const asks = line.proposes && canSee && !disabled && line.itemId && qty !== null && qty > 0
-    ? { itemId: line.itemId, unitId: line.unitId, qty } : null;
-  const wanted = asks ? [customerId, asks.itemId, asks.unitId, asks.qty, pricesIncludeVat].join('|') : '';
+  // asked again when the customer, the item, the unit or the quantity changes
+  const asks = disabled ? null : priceAsk(line, canSee);
+  const wanted = asks ? priceBasis(customerId, pricesIncludeVat, asks) : '';
   const answer = useRef(onPropose);
   useEffect(() => {
     answer.current = onPropose;
@@ -652,8 +704,8 @@ function LineRow({
     const timer = setTimeout(() => {
       // no proposal (no price, no answer): the line stays for the person to type
       client.callOp(pricesForLine, { customerId, date: null, pricesIncludeVat, lines: [asks] })
-        .then((r) => !gone && r.lines[0] && answer.current(asks.itemId, r.lines[0]))
-        .catch(() => undefined);
+        .then((r) => !gone && answer.current(asks.itemId, wanted, r.lines[0] ?? null))
+        .catch(() => !gone && answer.current(asks.itemId, wanted, null));
     }, 250);
     return () => {
       gone = true;

@@ -2,7 +2,7 @@
 // modifié ce calcul » to a person working alone, and the price was lost. The saves of one calculation now wait for each
 // other and the second one starts from the revision the first one answered; a change made by someone else still answers
 // « stale »; a refused save keeps what was typed on screen.
-import { calcCostsSet, calcGet, calcSave, type CalcEstimate } from '@erp/contract';
+import { calcCostsSet, calcGet, calcQuotePreview, calcSave, calcToQuote, type CalcEstimate } from '@erp/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,6 +105,22 @@ const later = <T,>() => {
 };
 
 describe('saves of one calculation, one after the other', () => {
+  it('« Faire le devis » pressed at once after a quantity: the quote is asked after the save, from its revision', async () => {
+    const first = later<{ revision: number }>();
+    callOp.mockImplementation((op: { name: string }) => (op.name === calcSave.name ? first.p : Promise.resolve({ quoteId: 'q1' })));
+    reads.set(calcQuotePreview.name, { lines: [], htCentimes: 156_000, vatCentimes: 31_200, ttcCentimes: 187_200, targetHtCentimes: null, exact: true, belowMinimumMargin: false, checks: [], blockers: [] });
+    show(estimate());
+    const qty = within(weldRow()).getByRole('textbox', { name: 'Quantité' });
+    await userEvent.clear(qty);
+    await userEvent.type(qty, '10');
+    await userEvent.click(screen.getByRole('button', { name: 'Faire le devis' })); // leaving the quantity saves it
+    expect(callOp.mock.calls.map((c) => (c[0] as { name: string }).name)).toEqual([calcSave.name]);
+    first.resolve({ revision: 5 });
+    await waitFor(() => expect(callOp).toHaveBeenCalledTimes(2));
+    expect(callOp.mock.calls[1]![0]).toBe(calcToQuote);
+    expect(callOp.mock.calls[1]![1]).toMatchObject({ id: 'e1', revision: 5 });
+  });
+
   it('quantity then price typed quickly: both saved, in order, the price starts from the revision the quantity answered', async () => {
     const first = later<{ revision: number }>();
     callOp.mockImplementation((op: { name: string }) => (op.name === calcSave.name ? first.p : Promise.resolve({ revision: 6 })));

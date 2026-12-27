@@ -1244,11 +1244,17 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const [replace, setReplace] = useState<'ask' | 'replace' | 'keep'>(e.openQuoteIds.length > 0 ? 'ask' : 'keep');
 
   async function make(confirm: boolean) {
-    const r = await s.run(() =>
-      e.quoteId
-        ? client.callOp(calcUpdateQuote, { id: e.id, revision: e.revision, confirmLowMargin: confirm })
-        : client.callOp(calcToQuote, { clientEventId: crypto.randomUUID(), id: e.id, revision: e.revision, confirmLowMargin: confirm, replaceQuoteId: replace === 'replace' ? e.openQuoteIds[0] ?? null : null, validUntil: null }),
-    );
+    // behind the saves still on their way (a figure left by this very click): the quote is made from what they saved
+    const r = await s.run(async () => {
+      let quoteId = '';
+      await queueSave(e.id, e.revision, async (revision) => {
+        ({ quoteId } = e.quoteId
+          ? await client.callOp(calcUpdateQuote, { id: e.id, revision, confirmLowMargin: confirm })
+          : await client.callOp(calcToQuote, { clientEventId: crypto.randomUUID(), id: e.id, revision, confirmLowMargin: confirm, replaceQuoteId: replace === 'replace' ? e.openQuoteIds[0] ?? null : null, validUntil: null }));
+        return revision;
+      });
+      return { quoteId };
+    });
     if (r) {
       setConfirmLow(false);
       setMade({ quoteId: r.quoteId, updated: e.quoteId !== null });
