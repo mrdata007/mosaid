@@ -19,7 +19,7 @@ import { useOutbox } from './outbox';
 import { chatName, Count, Face } from './parts';
 import { WorkList } from './WorkList';
 
-function Row({ row, me, open, now }: { row: TeamChatRowValue; me: string | null; open: boolean; now: number }) {
+function Row({ row, me, open, now, failed }: { row: TeamChatRowValue; me: string | null; open: boolean; now: number; failed: boolean }) {
   const { t } = useTranslation('messages');
   const name = chatName(row);
   const last = row.last;
@@ -33,7 +33,7 @@ function Row({ row, me, open, now }: { row: TeamChatRowValue; me: string | null;
       <Face name={name} group={row.kind === 'group'} />
       <span className="mo-msg-row__name"><bdi>{name}</bdi></span>
       <time className="mo-msg-row__time" dateTime={row.lastAt} dir="ltr">{listTime(row.lastAt, new Date(now))}</time>
-      <span className="mo-msg-row__last" dir="auto">{said}</span>
+      {failed ? <span className="mo-msg-row__last" data-failed="">{t('chat.failed')}</span> : <span className="mo-msg-row__last" dir="auto">{said}</span>}
       <Count n={row.unread} />
     </Link>
   );
@@ -47,7 +47,7 @@ export function MessagesPage() {
   const notes = params.get('v') === 'notes' && !chatId;
   const live = useLive(chatId);
   const list = useOp(teamChatList, {});
-  const outbox = useOutbox();
+  const outbox = useOutbox(chatId);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [starting, setStarting] = useState<'message' | 'group' | null>(null);
   const me = live.data?.me ?? null;
@@ -76,7 +76,7 @@ export function MessagesPage() {
         <nav className="mo-msg-side__list" aria-label={t(notes ? 'work.tab' : 'list.title')}>
           {notes ? <WorkList /> : list.isPending ? <Loading rows={5} /> : !rows ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : rows.length === 0
             ? <Empty icon={<ChatIcon />} title={t('list.empty')} help={t('list.emptyHelp')} />
-            : <ul>{rows.map((r) => <li key={r.id}><Row row={r} me={me} open={r.id === chatId} now={list.dataUpdatedAt} /></li>)}</ul>}
+            : <ul>{rows.map((r) => <li key={r.id}><Row row={r} me={me} open={r.id === chatId} now={list.dataUpdatedAt} failed={outbox.items.some((m) => m.chatId === r.id && m.error !== null)} /></li>)}</ul>}
         </nav>
         {me && <AlertsLine me={me} />}
         {/* the notes of a document are not private: every colleague who may open it reads them */}

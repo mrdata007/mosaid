@@ -17,7 +17,7 @@ import { follows, textParts } from '../logic';
 const USE = ['team_chat.use'];
 const LIST = '/a/messages/discussions';
 
-function open(path: string, { permissions = USE, server = messagesServer(), first = [] as FixtureEntry[], uploads = 200 } = {}) {
+function open(path: string, { permissions = USE, server = messagesServer(), first = [] as FixtureEntry[], uploads = 200, sendAfter = Promise.resolve() } = {}) {
   const has = (op: OpDef) => first.some((f) => f.op === op);
   const transport = fixtureTransport(
     // a failure given first answers once, then the server
@@ -29,9 +29,15 @@ function open(path: string, { permissions = USE, server = messagesServer(), firs
         : { status: uploads, body: { code: 'quota_exceeded' } }),
     },
   );
+  const answer = transport.post.bind(transport);
+  transport.post = async (...args) => {
+    if (args[0].endsWith(teamChatSend.name)) await sendAfter;
+    return answer(...args);
+  };
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
-  const rendered = render(<SessionGate transport={transport} queryClient={createQueryClient()}><RouterProvider router={router} /></SessionGate>);
-  return { ...rendered, router, server, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  const queryClient = createQueryClient();
+  const rendered = render(<SessionGate transport={transport} queryClient={queryClient}><RouterProvider router={router} /></SessionGate>);
+  return { ...rendered, router, queryClient, server, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 afterEach(async () => {
@@ -111,6 +117,39 @@ describe('a conversation', () => {
     const sent = calls('team_chat.send').map((c) => (c.input as { clientEventId: string }).clientEventId);
     expect(sent).toHaveLength(2);
     expect(new Set(sent).size).toBe(1);
+  });
+
+  it('fails while the person is on another screen: they are told, the bar leads back to it, and it can be sent again', async () => {
+    let answer = () => undefined as void;
+    const { user, router, calls } = open(`${LIST}?c=${CHATS.salma}`, { first: [failure(teamChatSend, 503, 'busy')], sendAfter: new Promise<void>((r) => { answer = r; }) });
+    await user.type(await screen.findByRole('textbox', { name: 'Écrire un message' }), 'Important');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await act(() => router.navigate('/apps'));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Écrire un message' })).toBeNull());
+    answer();
+    expect(await screen.findByText('Un message n\'a pas été envoyé. Ouvrez Messages pour le renvoyer.')).toBeInTheDocument();
+    await user.click(await screen.findByRole('link', { name: 'Messages : un message n\'a pas été envoyé' }));
+    expect(router.state.location.search).toBe(`?c=${CHATS.salma}`);
+    expect(await screen.findByRole('link', { name: /Salma Bennis.*Non envoyé/ })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Renvoyer' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.queryByRole('link', { name: 'Messages : un message n\'a pas été envoyé' })).toBeNull();
+    expect(new Set(calls('team_chat.send').map((c) => (c.input as { clientEventId: string }).clientEventId)).size).toBe(1);
+  });
+
+  it('a message still waiting when the session ends never leaves under the next person’s name', async () => {
+    let answer = () => undefined as void;
+    const { user, queryClient, calls } = open(`${LIST}?c=${CHATS.salma}`, { sendAfter: new Promise<void>((r) => { answer = r; }) });
+    const box = await screen.findByRole('textbox', { name: 'Écrire un message' });
+    for (const text of ['un', 'deux']) {
+      await user.type(box, text);
+      await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    }
+    act(() => queryClient.clear()); // what signing out does
+    answer();
+    await waitFor(() => expect(calls('team_chat.send')).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls('team_chat.send')).toHaveLength(1);
   });
 
   it('files: a PDF leaves with the message; a Word file is refused with what to do', async () => {

@@ -7,7 +7,7 @@ import { useMediaQuery } from '../../styles/useMediaQuery';
 import { CloseIcon, PaperclipIcon } from '../../views/icons';
 import { CAPTURE_ACCEPT, checkCaptureFileBeforeResize } from '../capture/logic';
 import { SendIcon } from './icons';
-import type { OutFile } from './outbox';
+import type { OutFile } from './outgoing';
 
 export interface Draft {
   text: string;
