@@ -6,6 +6,7 @@ import { teamChatPushKey } from '@erp/contract';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { INSTALL_PATH } from '../../pwa/install';
+import { BellIcon } from '../../views/icons-shell';
 import { alertsState, turnOff, turnOn } from './alerts';
 
 export function AlertsLine({ me }: { me: string }) {
@@ -28,6 +29,7 @@ export function AlertsLine({ me }: { me: string }) {
   };
   return (
     <div className="mo-msg-alerts">
+      <BellIcon />
       <p role="status">{failed ? t('alerts.failed') : t(`alerts.${state}`)}</p>
       {state === 'install' && <Link className="o-btn o-btn--secondary" to={INSTALL_PATH}>{t('alerts.how')}</Link>}
       {state === 'off' && (
@@ -35,7 +37,7 @@ export function AlertsLine({ me }: { me: string }) {
           {t('alerts.turnOn')}
         </button>
       )}
-      {state === 'on' && <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void change(turnOff)}>{t('alerts.turnOff')}</button>}
+      {state === 'on' && <button type="button" className="o-btn o-btn--link" disabled={busy} onClick={() => void change(turnOff)}>{t('alerts.turnOff')}</button>}
     </div>
   );
 }

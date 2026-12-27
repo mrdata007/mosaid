@@ -46,13 +46,13 @@ function File({ file }: { file: TeamChatMessageValue['files'][number] }) {
 }
 
 /** `watched`: the monitoring screen, where a deleted message keeps its text. */
-function Item({ m, mine, repeated, actions, watched }: { m: TeamChatMessageValue; mine: boolean; repeated: boolean; actions?: ReactNode; watched?: boolean }) {
+function Item({ m, mine, repeated, direct, actions, watched }: { m: TeamChatMessageValue; mine: boolean; repeated: boolean; direct?: boolean; actions?: ReactNode; watched?: boolean }) {
   const { t } = useTranslation('messages');
   const hidden = m.deleted && !watched;
   return (
     <li className="mo-msg-item" data-mine={mine || undefined} data-repeated={repeated || undefined}>
       <div className="mo-msg-item__bubble" data-deleted={m.deleted || undefined}>
-        <span className={repeated || mine ? 'design-sr' : 'mo-msg-item__author'}><bdi>{mine ? t('chat.you') : m.authorName}</bdi></span>
+        <span className={repeated || mine || direct ? 'design-sr' : 'mo-msg-item__author'}><bdi>{mine ? t('chat.you') : m.authorName}</bdi></span>
         {hidden ? <p className="mo-msg-item__gone">{t('chat.deleted')}</p> : (
           <>
             {m.deleted && <p className="mo-msg-item__gone">{t('monitor.deletedBy')}</p>}
@@ -69,8 +69,8 @@ function Item({ m, mine, repeated, actions, watched }: { m: TeamChatMessageValue
   );
 }
 
-/** Oldest at the top. `items` come newest first, as the server sends them. */
-export function Thread({ items, me, watched, actionsOf }: { items: readonly TeamChatMessageValue[]; me: string | null; watched?: boolean; actionsOf?: (m: TeamChatMessageValue) => ReactNode }) {
+/** Oldest at the top. `direct`: two people, the head already names the other one. `items` come newest first, as the server sends them. */
+export function Thread({ items, me, direct, watched, actionsOf }: { items: readonly TeamChatMessageValue[]; me: string | null; direct?: boolean; watched?: boolean; actionsOf?: (m: TeamChatMessageValue) => ReactNode }) {
   const ordered = items.toReversed();
   return (
     <>
@@ -78,7 +78,7 @@ export function Thread({ items, me, watched, actionsOf }: { items: readonly Team
         const { newDay, sameAuthor } = follows(ordered[i - 1], m);
         return [
           newDay && <li key={`day-${dayKey(m.at)}`} className="mo-msg-day"><span>{dayLabel(m.at)}</span></li>,
-          <Item key={m.id} m={m} mine={m.authorId === me} repeated={sameAuthor} watched={watched} actions={actionsOf?.(m)} />,
+          <Item key={m.id} m={m} mine={m.authorId === me} repeated={sameAuthor} direct={direct} watched={watched} actions={actionsOf?.(m)} />,
         ];
       })}
     </>

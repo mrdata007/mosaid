@@ -119,6 +119,7 @@ describe('Messages over HTTP', () => {
     await op('team_chat.delete', 'achats', { messageId: m });
     expect((await op<Thread>('team_chat.thread', 'ventes', { chatId: chat })).data.items[0]).toMatchObject({ body: null, deleted: true, files: [] });
     expect((await download('ventes', f.id)).statusCode).toBe(404);
+    expect((await download('owner', f.id)).statusCode).toBe(404);
     expect((await op('team_chat.monitor_thread', 'admin', { chatId: chat })).status).toBe(403);
     expect((await op<Thread>('team_chat.monitor_thread', 'owner', { chatId: chat })).data.items[0]).toMatchObject({ body: 'oups', deleted: true });
     expect((await download('owner', f.id)).statusCode).toBe(200);

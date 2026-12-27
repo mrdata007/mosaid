@@ -174,6 +174,7 @@ export function Conversation({ chatId, me, outbox, draft, onDraft, onBack }: { c
             <Thread
               items={thread.items}
               me={me}
+              direct={chat?.kind === 'direct'}
               actionsOf={(m) => deletable(m) && (
                 <button type="button" className="mo-msg-item__delete" aria-label={t('chat.delete')} title={t('chat.delete')} onClick={() => setDeleting(m)}><TrashIcon /></button>
               )}

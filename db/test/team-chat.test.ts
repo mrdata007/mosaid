@@ -317,6 +317,7 @@ describe('files', () => {
     await expect(send(a('achats'), direct, '', [f])).rejects.toThrow('invalid_event');
     const m = await send(a('ventes'), direct, '', [f]);
     expect((await thread(a('achats'), direct))[0]!.files).toMatchObject([{ fileId: f, name: 'f0.jpg' }]);
+    await watch(a('owner'), direct);
     expect([await sees(a('achats'), f), await sees(a('rh'), f), await sees(a('owner'), f), await sees(ctx(B, 'owner'), f)]).toEqual([true, false, true, false]);
     await expect(send(a('ventes'), direct, 'bis', [f])).rejects.toThrow('invalid_event');
     await as(a('ventes'), 'SELECT app.team_chat_delete($1)', [m]);
@@ -324,6 +325,20 @@ describe('files', () => {
     await setSwitch(a('owner'), false);
     expect(await sees(a('owner'), f)).toBe(false);
     await setSwitch(a('owner'), true);
+  });
+
+  it('a monitor opens a file only with their own look at that chat in the log, less than an hour old; a person of the chat needs none', async () => {
+    const chat = await one<string>(a('ventes'), 'SELECT app.team_chat_group_create($1, $2, $3::uuid[])::text AS v', [randomUUID(), 'Fichiers', [A.userIds.achats]]);
+    const f = await file(a('ventes'));
+    await send(a('ventes'), chat, 'photo', [f]);
+    expect([await sees(a('owner'), f), await sees(a('achats'), f)]).toEqual([false, true]);
+    // an old look, and somebody else's look
+    const look = (role: Role, ago: string) => admin(`INSERT INTO team_chat_monitor_log (company_id, chat_id, viewer_user_id, at) VALUES ($1, $2, $3, now() - $4::interval)`, [A.companyId, chat, A.userIds[role], ago]);
+    await look('owner', '61 minutes');
+    await look('admin', '1 minute');
+    expect(await sees(a('owner'), f)).toBe(false);
+    await watch(a('owner'), chat);
+    expect(await sees(a('owner'), f)).toBe(true);
   });
 
   it('a newcomer of a group does not open the files sent before; plain (not encrypted) files are refused', async () => {

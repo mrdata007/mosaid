@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
+import { PlusIcon } from '../../views/icons';
 import { ChatIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { AlertsLine } from './AlertsLine';
@@ -61,24 +62,25 @@ export function MessagesPage() {
   return (
     <section className="mo-msg" data-open={chatId ? '' : undefined}>
       <div className="mo-msg-side">
-        <header className="mo-msg-side__head">
-          <h1>{t('list.title')}</h1>
-          <div>
-            <button type="button" className="o-btn o-btn--primary" onClick={() => setStarting('message')}>{t('list.new')}</button>
-            <button type="button" className="o-btn o-btn--secondary" onClick={() => setStarting('group')}>{t('list.newGroup')}</button>
-          </div>
-        </header>
+        <h1 className="design-sr">{t(notes ? 'work.tab' : 'list.title')}</h1>
         <nav className="mo-msg-tabs" aria-label={t('work.tabs')}>
           <Link to="?" replace aria-current={notes ? undefined : 'page'}>{t('list.title')}<Count n={live.data?.unread ?? 0} /></Link>
           <Link to="?v=notes" replace aria-current={notes ? 'page' : undefined}>{t('work.tab')}<Count n={live.data?.workUnread ?? 0} /></Link>
         </nav>
+        {!notes && (
+          <div className="mo-msg-start-new">
+            <button type="button" className="o-btn o-btn--primary" onClick={() => setStarting('message')}><PlusIcon /> {t('list.new')}</button>
+            <button type="button" className="o-btn o-btn--secondary" onClick={() => setStarting('group')}>{t('list.newGroup')}</button>
+          </div>
+        )}
         <nav className="mo-msg-side__list" aria-label={t(notes ? 'work.tab' : 'list.title')}>
           {notes ? <WorkList /> : list.isPending ? <Loading rows={5} /> : !rows ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : rows.length === 0
             ? <Empty icon={<ChatIcon />} title={t('list.empty')} help={t('list.emptyHelp')} />
             : <ul>{rows.map((r) => <li key={r.id}><Row row={r} me={me} open={r.id === chatId} now={list.dataUpdatedAt} /></li>)}</ul>}
         </nav>
         {me && <AlertsLine me={me} />}
-        <p className="mo-msg-notice">{t('notice')}</p>
+        {/* the notes of a document are not private: every colleague who may open it reads them */}
+        {!notes && <p className="mo-msg-notice">{t('notice')}</p>}
       </div>
       {chatId ? (
         <Conversation

@@ -26,7 +26,7 @@ A chat one may not see answers `not_found`, exactly like one that does not exist
 - The tables give `app_user` no privilege. Every read and write is an `app.team_chat_*` function, and each starts with `app._team_chat_require` (switch on, right held, not an AI).
 - Company and person come from the session, never from the call.
 - Somebody who leaves the company, or loses the right, is refused from the next call. Their messages stay. If they ran a group, the oldest member still there runs it.
-- Files are encrypted at rest and follow the message: only a person who can read the message, or a monitor, can open them.
+- Files are encrypted at rest and follow the message: only a person who can read the message, or a monitor whose look at that chat was logged within the hour, can open them.
 - Nothing of a chat goes to `audit_log`, because `audit.view` must not become a way to read messages.
 
 | Threat | Answer | Test |

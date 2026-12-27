@@ -724,7 +724,8 @@ ALTER TABLE public.files ADD CONSTRAINT files_check
   CHECK (mime <> 'application/pdf' OR kind IN ('document', 'drive', 'inbox', 'stock_destruction', 'chat'));
 ALTER TABLE public.files ADD CONSTRAINT files_chat_encrypted CHECK (kind <> 'chat' OR enc = 'aesgcm-v1');
 
--- Mine and not sent yet; or in a message I can read; or I monitor.
+-- Mine and not sent yet; or in a message I can read; or I monitor and my look at that chat is in the log since less than
+-- an hour (the address of a photo kept from an old look opens nothing without a new line).
 CREATE FUNCTION app._team_chat_file_visible(p_file uuid) RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -733,7 +734,10 @@ CREATE FUNCTION app._team_chat_file_visible(p_file uuid) RETURNS boolean
       EXISTS (SELECT 1 FROM public.team_chat_files f
                 JOIN public.team_chat_messages x ON x.company_id = f.company_id AND x.id = f.message_id
                WHERE f.company_id = app.current_company_id() AND f.file_id = p_file
-                 AND (app.has_permission('team_chat.monitor')
+                 AND ((app.has_permission('team_chat.monitor')
+                          AND EXISTS (SELECT 1 FROM public.team_chat_monitor_log l
+                                       WHERE l.company_id = f.company_id AND l.chat_id = x.chat_id AND l.viewer_user_id = app.current_user_id()
+                                         AND l.at > now() - interval '1 hour'))
                       OR (x.deleted_at IS NULL
                           AND EXISTS (SELECT 1 FROM public.team_chat_members m
                                        WHERE m.chat_id = x.chat_id AND m.user_id = app.current_user_id() AND m.left_at IS NULL AND x.seq > m.joined_seq))))

@@ -85,6 +85,7 @@ test('real API Messages: switch, two people, a photo, a group, monitoring with i
   const photoUrl = (await photo.getAttribute('href'))!;
   expect((await salma.request.get(photoUrl)).status()).toBe(200);
   await expect(photo.locator('img')).toHaveJSProperty('naturalWidth', 1);
+  await salma.mouse.move(0, 0);
   await salma.screenshot({ path: `${SHOTS}/chat-fr-computer.png` });
   await omar.screenshot({ path: `${SHOTS}/chat-fr-phone.png` });
   // Omar has it open: nothing left to count
