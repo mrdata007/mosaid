@@ -9,6 +9,10 @@ import { useApiClient } from '../../api/query';
 import { ChatIcon } from '../../views/icons-shell';
 import { resumeAlerts } from './alerts';
 import { BADGE_MS } from './logic';
+import { useOutgoing } from './outgoing';
+
+/** Shown in place of the number while a message is waiting to be sent again. */
+const MARK = '!';
 
 export function Counter() {
   const { t, i18n } = useTranslation('messages');
@@ -46,11 +50,12 @@ export function Counter() {
   }, [mark, cache]);
   const work = q.data?.workUnread ?? 0;
   const n = (q.data?.unread ?? 0) + work;
-  const label = n > 0 ? t('badge.unread', { count: n }) : t('badge.open');
+  const failed = useOutgoing().find((m) => m.error !== null);
+  const label = failed ? t('badge.failed') : n > 0 ? t('badge.unread', { count: n }) : t('badge.open');
   return (
-    <Link className="o-navbar__item o-navbar__icon" to={work > 0 && work === n ? '/a/messages/discussions?v=notes' : '/a/messages/discussions'} aria-label={label} title={label}>
+    <Link className="o-navbar__item o-navbar__icon" to={failed ? `/a/messages/discussions?c=${failed.chatId}` : work > 0 && work === n ? '/a/messages/discussions?v=notes' : '/a/messages/discussions'} aria-label={label} title={label}>
       <ChatIcon />
-      {n > 0 && <span className="o-systray-counter" dir="ltr">{n > 99 ? '99+' : n}</span>}
+      {failed ? <span className="o-systray-counter" aria-hidden="true">{MARK}</span> : n > 0 && <span className="o-systray-counter" dir="ltr">{n > 99 ? '99+' : n}</span>}
     </Link>
   );
 }

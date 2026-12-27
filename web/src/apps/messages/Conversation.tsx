@@ -11,7 +11,8 @@ import { ErrorState, Loading, useFailureReason } from '../../views/states/states
 import { Composer, type Draft } from './Composer';
 import { GroupDialog } from './GroupDialog';
 import { DELETE_MS, peopleNames } from './logic';
-import type { Outbox, Outgoing } from './outbox';
+import type { Outbox } from './outbox';
+import type { Outgoing } from './outgoing';
 import { chatName, Face, Thread } from './parts';
 import { useThread } from './useThread';
 

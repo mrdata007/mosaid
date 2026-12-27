@@ -169,6 +169,7 @@ html[data-customer] .mo-msg-page__head > h1.mo-page-title { margin-block-end: va
 .mo-msg-row__last { grid-area: last; justify-self: start; max-inline-size: 100%; font-size: var(--mo-text-sm); color: var(--mo-muted); }
 .mo-msg-row[data-unread] .mo-msg-row__name { font-weight: var(--mo-weight-bold); }
 .mo-msg-row[data-unread] .mo-msg-row__last { color: var(--mo-text); }
+.mo-msg-row .mo-msg-row__last[data-failed] { font-weight: 500; color: var(--design-danger); }
 
 .mo-msg-row__count {
   grid-area: count;

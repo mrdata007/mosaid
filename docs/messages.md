@@ -34,6 +34,7 @@ A chat one may not see answers `not_found`, exactly like one that does not exist
 | Another company guesses an id | `not_found` | `db/test/team-chat.test.ts`, `api/test/team-chat.test.ts` |
 | A colleague opens a chat they are not in | `not_found` | same |
 | A monitor reads in secret | the read writes the log in the same transaction, or fails | same |
+| A send fails while the person is on another screen | the message is kept with the session's data, a box says so and the counter in the bar shows "!" until it is sent again or dropped; signing out drops it, so it never leaves under another name (closing or reloading the page loses it) | `web/src/apps/messages/__tests__/messages.test.tsx` |
 | Two people send at once, a phone sends twice | numbered under a lock; one `clientEventId` is one message | `db/test/team-chat*.concurrent.test.ts` |
 | Google or Apple reads an alert | encrypted for that one phone; it holds a name, never the text | `api/test/team-chat-alerts.test.ts` |
 | A phone address that points at our own network | only the known push services are accepted | same |

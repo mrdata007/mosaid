@@ -12,8 +12,8 @@
   const OAIQ_ID = '1fk7i51um6c97PsaN4HiVF';
   const OAIQ_DEBUG = false; // flip to true to see the OpenAI pixel's console output while testing
   const OAIQ_SRC = 'https://bzrcdn.openai.com/sdk/oaiq.min.js';
-  // Meta Pixel numeric ID (set right before launching Meta Ads; empty string = disabled, zero requests).
-  const META_PIXEL_ID = '';
+  // Meta Pixel numeric ID (Mosaid ad account, set 2026-12-27; empty string = disabled, zero requests).
+  const META_PIXEL_ID = '1185089574418209';
   const META_SRC = 'https://connect.facebook.net/en_US/fbevents.js';
   const KEY = 'mosaid_cookie_choice';
   const l = document.documentElement.lang;
@@ -81,13 +81,17 @@
     s.async = true;
     s.src = META_SRC;
     document.head.appendChild(s);
+    // Only the events written in this file: no automatic button-click or page-content events.
+    window.fbq('set', 'autoConfig', false, META_PIXEL_ID);
     window.fbq('init', META_PIXEL_ID);
     window.fbq('track', 'PageView');
   };
 
   const PATH = location.pathname;
   const DEMO_DONE = /\/(merci|ar-merci|demande-recue)\.html$/.test(PATH);
-  const PACK_OR_GUIDE_DONE = /\/(pack-btp|guide-2027)\/merci\/(index\.html|ar\.html)?$/.test(PATH);
+  // The guide's Lead is sent by guide-2027/guide.js when the form is accepted: its merci page often opens in another
+  // browser (link in the e-mail), where Meta could not match it to the ad.
+  const PACK_DONE = /\/pack-btp\/merci\/(index\.html|ar\.html)?$/.test(PATH);
   const VIEW_CONTENT_PAGE = /\/(pack-btp\/(index\.html|ar\.html)?|logiciel-marches-publics-maroc\.html|ar-safaqat-oumoumia\.html|tarifs\.html|ar-tarifs\.html)$/.test(PATH);
 
   const oncePerTab = (k) => {
@@ -109,12 +113,12 @@
     if (VIEW_CONTENT_PAGE && oncePerTab('mosaid_meta_vc_' + PATH)) {
       window.fbq('track', 'ViewContent', { content_category: 'marches_btp' });
     }
-    if ((DEMO_DONE || PACK_OR_GUIDE_DONE) && oncePerTab('mosaid_meta_lead_' + PATH)) {
+    if ((DEMO_DONE || PACK_DONE) && oncePerTab('mosaid_meta_lead_' + PATH)) {
       window.fbq('track', 'Lead');
     }
   };
 
-  // Exposed for pack.js (WhatsApp Pack CTA) and signup.js (after POST /v1/public/signup returns 200).
+  // Exposed for pack.js (WhatsApp Pack CTA), guide-2027/guide.js (guide form accepted) and signup.js (after POST /v1/public/signup returns 200).
   // No-ops completely when consent was not accepted or Meta Pixel is disabled.
   window.mosaidTrackLead = (name) => {
     if (!metaLoaded || typeof window.fbq !== 'function') return;

@@ -1,6 +1,7 @@
 // 1610: the free guide 2027 ad landing pages (landing/guide-2027/ FR + AR, merci/ FR + AR) and their script guide.js.
-// Static rules (the site CSP and Ali's rules): no inline script or style, noindex, no tracking script, no CNDP or
-// certification wording, no hosting claim, Western digits only, the consent box unticked, every field labelled.
+// Static rules (the site CSP and Ali's rules): no inline script or style, noindex, no tracking tag in the HTML (the form
+// pages load consent.js, which asks first; the merci pages do not), no CNDP or certification wording, no hosting claim,
+// Western digits only, the consent box unticked, every field labelled.
 // Behaviour (jsdom, real HTML, real script): utm_* of the address go into the hidden fields, the checks in plain words,
 // the POST body, the success state, and the error answers. The site has no test runner of its own.
 import { readFileSync, statSync } from 'node:fs';
@@ -22,7 +23,11 @@ describe.each(PAGES)('%s: static rules', (page) => {
     expect(html).not.toMatch(/<style\b/);
     expect(html).not.toMatch(/\sstyle="/);
     expect(html).not.toMatch(/\son[a-z]+="/);
-    expect(html).not.toMatch(/consent\.js|googletagmanager|gtag|fbq|facebook\.net|connect\.facebook|pixel|openai\.com/i);
+    expect(html).not.toMatch(/googletagmanager|gtag|fbq|facebook\.net|connect\.facebook|pixel|openai\.com/i);
+    // Measurement only through consent.js: nothing loads before "Accepter", and the choice can be changed from the footer.
+    const form = (FORMS as readonly string[]).includes(page);
+    expect(/<script src="\.\.\/consent\.js\?v=[0-9a-f]{8}" defer><\/script>/.test(html)).toBe(form);
+    expect(/<button type="button" class="ck__m" data-ck-open>/.test(html)).toBe(form);
     for (const m of html.matchAll(/(?:src|href|action)="(https?:\/\/[^"]+)"/g)) {
       expect(m[1]).toMatch(/^https:\/\/(mosaid\.ma\/|api\.mosaid\.ma\/v1\/public\/guide-leads$)/);
     }
@@ -231,6 +236,20 @@ describe.each(FORMS)('guide.js on %s', (page) => {
     const done = document.getElementById('gd-done')!;
     expect(done.hidden).toBe(false);
     expect(document.activeElement).toBe(done);
+  });
+
+  it('counts one Lead when the form is accepted, without any typed detail; none when it is refused', async () => {
+    const lead = vi.fn();
+    vi.stubGlobal('mosaidTrackLead', lead);
+    vi.stubGlobal('fetch', api([reply(400, { code: 'invalid_input', fields: ['email'] }), reply(200, { ok: true })]));
+    const form = mount(page, '');
+    fill(form);
+    submit(form);
+    await vi.waitFor(() => expect(document.getElementById('err-email')!.textContent).not.toBe(''));
+    expect(lead).not.toHaveBeenCalled();
+    submit(form);
+    await vi.waitFor(() => expect(form.hidden).toBe(true));
+    expect(lead.mock.calls).toEqual([['guide-2027']]);
   });
 
   it('token refused (form_expired): a new token and ONE more try; twice refused -> "reload the page"', async () => {

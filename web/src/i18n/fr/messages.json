@@ -7,6 +7,7 @@
   },
   "badge": {
     "open": "Messages",
+    "failed": "Messages : un message n'a pas été envoyé",
     "unread_one": "Messages : {{count}} non lu",
     "unread_other": "Messages : {{count}} non lus"
   },
@@ -68,6 +69,7 @@
     "removeFile": "Retirer {{name}}",
     "sending": "Envoi en cours",
     "failed": "Non envoyé.",
+    "failedAway": "Un message n'a pas été envoyé. Ouvrez Messages pour le renvoyer.",
     "retry": "Renvoyer",
     "discard": "Abandonner",
     "deleted": "Message supprimé",
