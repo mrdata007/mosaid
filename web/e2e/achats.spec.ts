@@ -222,7 +222,7 @@ test.describe('A-03 order form', () => {
     expect(posts).toHaveLength(1);
     await page.locator('.o-smart', { hasText: 'Réceptions' }).click();
     await expect(page).toHaveURL(/\/a\/achats\/receptions\//);
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validée');
   });
 
   test('0732 GA-03: receiving beyond the order is asked first (Corriger sends nothing); Recevoir quand même sends the yes; the line says Reçu en trop', async ({ page }) => {
@@ -256,7 +256,7 @@ test.describe('A-03 order form', () => {
     await page.goto(`/a/achats/bons/${FORM_POS.toBill}`);
     await formAction(page, isMobile, 'Verrouiller');
     await page.getByRole('dialog', { name: 'Verrouiller la commande' }).getByRole('button', { name: 'Verrouiller' }).click();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Verrouillé');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Verrouillée');
     await expect(page.getByRole('button', { name: 'Annuler' })).toHaveCount(0);
   });
 });

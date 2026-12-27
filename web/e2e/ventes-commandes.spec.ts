@@ -56,7 +56,7 @@ test('cancel an order: the dialog names it and its customer; confirm -> Annulé,
   await expect(dialog).toContainText('Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.');
   await expect(dialog.locator('input')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler la commande' }).click();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulée');
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
   expect(seen.filter((r) => r.path === '/v1/op/orders.cancel').map((r) => r.body)).toEqual([{ orderId: FORM_ORDERS.open }]);
@@ -117,7 +117,7 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Annuler', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler la commande' }).click();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulée');
   const ops = seen.filter((r) => /orders\.(lock|unlock|cancel)$/.test(r.path)).map((r) => r.path.replace('/v1/op/', ''));
   expect(ops).toEqual(['orders.lock', 'orders.unlock', 'orders.cancel']);
   // no "Clôturer" anywhere

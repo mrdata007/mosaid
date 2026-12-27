@@ -88,10 +88,11 @@ async function midWordBreaks(page: Page, selector: string): Promise<string[]> {
   });
 }
 
-test.describe('calculator lines: name, quantity, unit and price on one level', () => {
+// Under 64rem of table the name has its own row, so it is read whole (UI round 11, M1); the figures stay on one level.
+test.describe('calculator lines: quantity, unit and price on one level, the name whole', () => {
   test.skip(({ isMobile }) => isMobile, 'the desk table; the phone shows one card per line');
   for (const lang of ['fr', 'ar'] as const) {
-    for (const width of [768, 830, 900, 1024, 1100, 1180, 1280, 1440]) {
+    for (const width of [768, 830, 900, 1024, 1100, 1180, 1280, 1440, 1920]) {
       test(`${lang} · ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await mockApi(page, {
@@ -114,7 +115,10 @@ test.describe('calculator lines: name, quantity, unit and price on one level', (
             const r = el.getBoundingClientRect();
             return Math.round((r.top + r.height / 2) * 10) / 10;
           };
+          const name = row.querySelector<HTMLInputElement>('.o-calc-line__label > input')!;
           return {
+            cut: name.scrollWidth - name.clientWidth,
+            narrow: row.closest('.o-calc-lines')!.clientWidth < 64 * parseFloat(getComputedStyle(document.documentElement).fontSize),
             name: mid('.o-calc-line__label > input'),
             qty: mid('.o-calc-line__qty input'),
             unit: mid('.o-calc-line__qty .o-calc-unit'),
@@ -123,9 +127,12 @@ test.describe('calculator lines: name, quantity, unit and price on one level', (
         }));
         for (const r of report) {
           expect(r.name, JSON.stringify(r)).not.toBeNull();
-          for (const k of ['qty', 'unit', 'price'] as const) {
+          expect(r.cut, JSON.stringify(r)).toBeLessThanOrEqual(1);
+          if (r.narrow) expect(r.name!, JSON.stringify(r)).toBeLessThan(r.qty!);
+          else expect(Math.abs(r.qty! - r.name!), `qty vs name ${JSON.stringify(r)}`).toBeLessThanOrEqual(2);
+          for (const k of ['unit', 'price'] as const) {
             expect(r[k], `${k} ${JSON.stringify(r)}`).not.toBeNull();
-            expect(Math.abs(r[k]! - r.name!), `${k} vs name ${JSON.stringify(r)}`).toBeLessThanOrEqual(2);
+            expect(Math.abs(r[k]! - r.qty!), `${k} vs qty ${JSON.stringify(r)}`).toBeLessThanOrEqual(2);
           }
         }
         // the page never scrolls sideways

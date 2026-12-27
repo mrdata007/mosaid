@@ -575,12 +575,12 @@
 .o-calc-line__money-head { display: flex; flex-direction: column; }
 .o-calc-line__error { grid-column: 1 / -1; }
 .o-calc-line__error > .o-calc-note { display: block; }
-/* A lines panel under 56rem (the desk with its side panel, up to about 1700 px): beside the quantity and money columns the
+/* A lines panel under 64rem (the desk with its side panel, up to about 1700 px): beside the quantity and money columns the
    name box was left 70 to 110 px and names were cut. The name takes its own row, the menu at its end; quantity, unit cost
    and figures sit under it, the quantity on the name box's edge. Cells by position: 1 name, 2 quantity, then unit cost,
    figures and menu (menu third when there is no price). */
 .o-calc-desk .o-calc-lines { container: calc-lines / inline-size; }
-@container calc-lines (width < 56rem) {
+@container calc-lines (width < 64rem) {
   .o-calc-lines .o-calc-line { grid-template-columns: minmax(0, 1fr) var(--o-calc-touch); }
   .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1fr) 8rem 7.5rem var(--o-calc-touch); }
   .o-calc-line > :nth-child(1) { grid-column: 1 / -2; grid-row: 1; }

@@ -175,4 +175,9 @@
 }
 
 /* an invoice number and its date: a line each, never cut at a hyphen */
-.mo-books-grid .mo-line { display: block; white-space: nowrap; text-align: start; }
+.mo-books-grid .mo-line { display: block; text-align: start; overflow-wrap: anywhere; }
+
+/* on a phone there is no room for a long number on one line: there it may wrap */
+@media (width >= 30em) {
+  .mo-books-grid .mo-line { white-space: nowrap; }
+}
