@@ -4,7 +4,7 @@
 import type { chatterThread, OpOutput } from '@erp/contract';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '../../i18n/format';
+import { formatMoney, formatNumber } from '../../i18n/format';
 import { formatDateValue } from '../list/widgets';
 import { dayKey, dayLabel, initial, relativeTime } from './time';
 
@@ -13,11 +13,20 @@ export type ThreadItem = OpOutput<typeof chatterThread>['items'][number];
 /** Status code -> label key, where a record's words differ from its type's (FormDef.chatterWords). */
 export type ChatterWords = Partial<Record<string, string>>;
 
+/** Tracked text columns a person types: their value is shown as it is, whatever it reads. */
+const TYPED = new Set(['name', 'legal_name', 'ice', 'number', 'reference', 'title']);
+
 /** Old / new value of a tracking line as text: status codes and field names go through the catalogue. */
 function useValueText(recordType: string, words?: ChatterWords) {
   const { t, i18n } = useTranslation('views');
-  return (kind: ThreadItem['valueKind'], v: string | null): string => {
+  return (kind: ThreadItem['valueKind'], v: string | null, field: string | null): string => {
     if (v === null || v === '') return '—';
+    // a column that is not typed text is handed over as the database writes it (« true », « 12.000 »): never shown so
+    if (kind === 'text' && !TYPED.has(field ?? '')) {
+      if (field === 'active') return t(v === 'false' ? 'chatter.archived' : 'chatter.active');
+      if (v === 'true' || v === 'false') return t(v === 'true' ? 'chatter.yes' : 'chatter.no');
+      if (field === 'quantity' && /^-?\d+(\.\d+)?$/.test(v)) return formatNumber(Number(v));
+    }
     switch (kind) {
       case 'status':
         if (words?.[v] && i18n.exists(words[v])) return i18n.t(words[v] as 'views:chatter.statuses.paidOut');
@@ -70,9 +79,9 @@ function Message({ item, now, recordType, words, onDelete }: { item: ThreadItem;
           <ul className="o-chatter__tracking">
             <li>
               <span className="o-chatter__tracking-row">
-                <bdi>{value(item.valueKind, item.oldValue)}</bdi>
+                <bdi>{value(item.valueKind, item.oldValue, item.labelKey)}</bdi>
                 <span className="o-chatter__arrow" aria-hidden="true" />
-                <bdi className="o-chatter__new">{value(item.valueKind, item.newValue)}</bdi>
+                <bdi className="o-chatter__new">{value(item.valueKind, item.newValue, item.labelKey)}</bdi>
                 <span className="o-chatter__field">{t('chatter.trackingField', { field })}</span>
               </span>
             </li>

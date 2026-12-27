@@ -68,6 +68,8 @@ const ARABIC: [RegExp, string][] = [
   [/شامل(ة)? الضريبة/, 'مع الضريبة'],
   [/مقيّدة محاسبياً/, 'مقيّدة'],
   [/المجموع الفرعي/, 'المجموع دون ضريبة'],
+  [/دون رسوم(?! التفعيل)/, 'دون ضريبة'],
+  [/التسمية القانونية/, 'التسمية الاجتماعية'],
   [/الباقي المستحق|الباقي للأداء/, 'المبلغ المستحق'],
   [/رصيد سابق/, 'رصيد افتتاحي'],
   [/(?<!قابلة )للمراجعة|تمت المراجعة|تمت مراجعة|مراجعة الأجور/, 'التدقيق'],
@@ -102,7 +104,26 @@ const banned = (entries: [string, string][], rules: [RegExp, string][]) => entri
     .filter(([rx]) => rx.test(value) && !EXCEPT.some(([kept, keys]) => keys.includes(key) && kept.test(value.match(rx)![0])))
     .map(([, use]) => `${key} "${value}" -> ${use}`));
 
+/** Where the French says this, exactly, the Arabic says that. */
+const SAME: [string, string][] = [['Désignation', 'البيان'], ['Total TTC', 'المجموع مع الضريبة'], ['À vérifier', 'للتدقيق']];
+/** The same French for another thing: a recovery address waiting for its owner's answer. */
+const OTHER = ['parametres:recovery.pending'];
+/** The same thing, key by key: its French and Arabic names. */
+const NAMED: [string, string, string[]][] = [
+  ['Désignation', 'البيان', ['ventes:devisForm.line.description', 'ventes:commandeForm.line.description', 'ventes:factureForm.line.description',
+    'achats:form.line.description', 'inbox:item.lines.description', 'verification:bill.description', 'compta:bills.line.description']],
+  ['Total TTC', 'المجموع مع الضريبة', ['inbox:col.total', 'compta:books.vat.ttc', 'inventaire:picking.lines.total', 'verification:bill.lineTtc']],
+  ['Impayé', 'غير مؤدى', ['compta:paiements.status.bounced', 'compta:portefeuille.status.bounced', 'views:chatter.statuses.bounced',
+    'views:chatter.recordStatus.payment.bounced']],
+];
+
 describe('glossary', () => {
+  it('names a thing the same way in both languages', () => {
+    const inArabic = new Map(ar);
+    const inFrench = new Map(fr);
+    expect(fr.flatMap(([key, value]) => SAME.filter(([f, a]) => value === f && inArabic.get(key) !== a && !OTHER.includes(key)).map(([, a]) => `${key} -> ${a}`))).toEqual([]);
+    expect(NAMED.flatMap(([f, a, keys]) => keys.filter((key) => inFrench.get(key) !== f || inArabic.get(key) !== a))).toEqual([]);
+  });
   it('has no banned French word', () => { expect(banned(fr, FRENCH)).toEqual([]); });
   it('has no banned Arabic word', () => { expect(banned(ar, ARABIC)).toEqual([]); });
 

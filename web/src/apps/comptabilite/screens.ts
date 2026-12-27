@@ -14,6 +14,8 @@ import type { AppScreens } from '../registry';
 import { CLIENTS_LIST } from '../ventes/clients.list';
 import { CUSTOMER_FORM, CUSTOMER_KANBAN, SUPPLIER_FORM, SUPPLIER_KANBAN } from '../contacts/partners';
 import { FACTURE_FORM } from '../ventes/factures.form';
+// the same invoice as in Ventes: the same line layout (L8: "Unité" was shaved at 1280 without it)
+import '../ventes/sales-documents.css';
 import { AVOIRS_LIST, FACTURES_LIST, PAIEMENT_FORM, PAIEMENT_FOURNISSEUR_FORM, PAIEMENTS_FOURNISSEURS_LIST, PAIEMENTS_LIST } from './clients';
 import { PARAMETRES, TAXES_LIST } from './configuration';
 import { ComptaDashboard } from './dashboard';

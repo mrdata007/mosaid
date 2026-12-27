@@ -255,6 +255,37 @@ export function isEmptyCalc(costCentimes: number, priceCentimes: number): boolea
   return costCentimes <= 0 && priceCentimes <= 0;
 }
 
+/** The engine's detail of a « syntax » error is French text (contract calc/formula.ts, and stored on lines already
+ * saved): each becomes one whole sentence of the reader's language. Anything else there is the quantity typed. */
+const SYNTAX_DETAILS: Record<string, 'empty' | 'end' | 'bracket' | 'waste'> = {
+  vide: 'empty', 'fin inattendue': 'end', 'parenthèse non fermée': 'bracket', perte: 'waste',
+};
+
+/** The sentence a line in error shows: its key under « lineErrors » and what it names. */
+export function lineErrorParts(
+  code: string | null,
+  detail: string | null,
+  labels: CalcLine['inputLabels'] | undefined,
+  lang: 'fr' | 'ar',
+  calc?: { variables: CalcVariable[]; lines: CalcLine[] },
+): { key: string; detail: string } {
+  if (code === null || code === 'syntax') {
+    if (!detail) return { key: 'syntax', detail: '' };
+    const known = SYNTAX_DETAILS[detail];
+    if (known) return { key: `syntax_${known}`, detail: '' };
+    const char = /^caractère « (.*) »$/s.exec(detail);
+    if (char) return { key: 'syntax_char', detail: char[1]! };
+    const word = /^« (.*) » inattendu$/s.exec(detail);
+    if (word) return { key: 'syntax_word', detail: word[1]! };
+    return { key: 'syntax_qty', detail };
+  }
+  // a name the person wrote in the formula is said as written
+  if (code === 'unknown_name' || code === 'unknown_function' || code === 'bad_arity') return { key: code, detail: detail ?? '' };
+  // « ref.kg_m » is a column of the reference table: no program name on screen
+  if (code === 'missing_input' && detail?.startsWith('ref.')) return { key: 'missing_ref', detail: '' };
+  return { key: code, detail: errorDetailText(detail, labels, lang, calc) };
+}
+
 /** What a line error names, in the reader's words. The engine stores a program key (« quantite », « par_piece »): the
  * line's own input, else a question of the calculation, else the line that publishes the total, carries the label. A
  * question is quoted, so that its « ? » stays inside the sentence. Never a key with underscores on screen. */

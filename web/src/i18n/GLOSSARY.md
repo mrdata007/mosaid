@@ -28,7 +28,7 @@ Printed and sent texts (PDF, payroll documents, e-mail, WhatsApp, reminders) rea
 | Declaration (VAT, payroll) | Déclaration | التصريح | الإقرار |
 | Access card for a new user | Fiche d'accès | بطاقة الدخول | ورقة الدخول، بطاقة الولوج |
 | Line of a document | Ligne | سطر، السطور | أسطر |
-| Text of a line | Désignation | البيان | |
+| Text of a line of a commercial document | Désignation | البيان | Description / الوصف (right for a task, a project or a folder) |
 
 ## Statuses and actions
 
@@ -37,12 +37,13 @@ Printed and sent texts (PDF, payroll documents, e-mail, WhatsApp, reminders) rea
 | Draft | Brouillon | مسودة | |
 | Confirm | Confirmer | تأكيد | |
 | Validate, approve | Valider, Approuver | المصادقة، مصادق عليه | معتمد، اعتماد، تصديق، الموافق عليها |
-| Check by a second person | Vérification, « À vérifier » | التدقيق، « للتدقيق » | للمراجعة، تمت المراجعة |
+| Check by a second person | Vérification, « À vérifier » | التدقيق، « للتدقيق » | للمراجعة، تمت المراجعة، « قيد التدقيق » or « للتحقق » for « À vérifier » |
 | Posted | Comptabilisé | مقيّدة | مقيّدة محاسبياً |
 | Paid | Payé | مؤدى | مدفوع |
 | Payment | Paiement, règlement | أداء | دفع (الدفعة is a stock batch) |
 | Partly paid | Partiellement payée | مؤداة جزئياً | Partiellement réglée |
 | Collected | Encaissé | محصّل | |
+| Cheque or LCN the bank sends back | Impayé | غير مؤدى | Rejeté / مرفوض for a payment (a bank's « motif de rejet » stays) |
 | Cancel | Annuler | إلغاء، ملغى | (تجاهل is ignore, discard) |
 | Lock, close a period | Clôturer, verrouiller | إقفال، مقفل | |
 | Save | Enregistrer | حفظ | |
@@ -73,7 +74,7 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 | Concept | French | Arabic | Not used |
 |---|---|---|---|
 | The user's company | Entreprise, société | شركة | مقاولة (legal terms only) |
-| Registered name | Raison sociale | التسمية الاجتماعية | |
+| Registered name | Raison sociale | التسمية الاجتماعية | التسمية القانونية |
 | Warehouse | Dépôt, entrepôt | مستودع | |
 | Building site | Chantier | ورش، أوراش | |
 | Workshop | Atelier | ورشة | |
@@ -86,8 +87,8 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 |---|---|---|---|
 | Price | Prix | ثمن، أثمان | سعر، أسعار (only سعر الصرف and سعر الفائدة) |
 | Price list | Tarif, liste de prix | لائحة الأثمان | لوائح الأسعار |
-| Amount before VAT | Total HT | المجموع دون ضريبة | Montant HT, Sous-total, المجموع الفرعي |
-| Amount with VAT | Total TTC | المجموع مع الضريبة | شامل الضريبة |
+| Amount before VAT | Total HT | المجموع دون ضريبة | Montant HT, Sous-total, المجموع الفرعي، دون رسوم |
+| Amount with VAT | Total TTC | المجموع مع الضريبة | شامل الضريبة; « Montant TTC » as the total of a list or a line |
 | What remains to be paid | Montant dû | المبلغ المستحق | Reste à payer, Reste dû, Solde ouvert, الباقي المستحق |
 | VAT | TVA | TVA | ض.ق.م، القيمة المضافة |
 | VAT rate | Taux | النسبة | |

@@ -150,7 +150,7 @@
     "tabOther": "معلومات أخرى",
     "line": {
       "product": "المنتج",
-      "description": "الوصف",
+      "description": "البيان",
       "qty": "الكمية",
       "unit": "الوحدة",
       "price": "ثمن الوحدة",
@@ -278,7 +278,7 @@
     "tabOther": "معلومات أخرى",
     "line": {
       "product": "المنتج",
-      "description": "الوصف",
+      "description": "البيان",
       "qty": "الكمية",
       "delivered": "المُسلّم",
       "invoiced": "المُفوتر",
@@ -472,7 +472,7 @@
     "company": "شركة",
     "name": "الاسم",
     "namePlaceholder": "مثلاً: نجارة الأطلس",
-    "legalName": "التسمية القانونية",
+    "legalName": "التسمية الاجتماعية",
     "address": "العنوان",
     "city": "المدينة",
     "phone": "الهاتف",

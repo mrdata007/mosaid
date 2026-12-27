@@ -2,6 +2,6 @@
 import type { ReactNode } from 'react';
 import './page-title.css';
 
-export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="mo-page-title">{children}</h1>;
+export function PageTitle({ children, id }: { children: ReactNode; id?: string }) {
+  return <h1 className="mo-page-title" id={id}>{children}</h1>;
 }

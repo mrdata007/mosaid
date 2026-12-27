@@ -44,7 +44,7 @@ import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { KindIcon, SendIcon } from './kinds';
 import {
-  bpOf, centimesOf, chunkPatch, dayText, errorDetailText, keyUnitValue, lineToPatch, linesOf, isEmptyCalc, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
+  bpOf, centimesOf, chunkPatch, dayText, lineErrorParts, keyUnitValue, lineToPatch, linesOf, isEmptyCalc, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
   type CalcLine, type CalcSection,
 } from './logic';
 import { CalcPdfActions } from './pdf';
@@ -182,6 +182,13 @@ export function CalcEditor({ id }: { id: string }) {
           <div className="o-calc-desk__main">
             {e.variables.length > 0 && panel('mesures')}
             {panel('lignes')}
+            {/* aléas, « Et si… » and the versions compare two sets of figures: the wide column, not beside the lines */}
+            {e.canPrice && e.canSell && (
+              <details className="o-calc-more o-calc-tools">
+                <summary>{t('editor.tools')}</summary>
+                <div className="o-calc-more__tools"><ResultTools e={e} /></div>
+              </details>
+            )}
           </div>
           <div className="o-calc-desk__side">
             {panel('devis')}
@@ -629,8 +636,9 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
       )}
     </>
   );
+  const problem = lineErrorParts(l.errorCode, l.errorDetail, l.inputLabels, lang, e);
   const errorNote = l.state === 'error' && (
-    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${l.errorCode ?? 'syntax'}` as 'lineErrors.syntax', { detail: errorDetailText(l.errorDetail, l.inputLabels, lang, e) })}</span>
+    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${problem.key}` as 'lineErrors.syntax', { detail: problem.detail })}</span>
   );
   const chips = (
     <span className="o-calc-tags">
@@ -1387,7 +1395,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   if (phone) return quotePanel;
   return (
     <>
-      {e.canSell && <Result e={e} lang={lang} tools={e.canPrice ? <ResultTools e={e} /> : undefined} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
+      {e.canSell && <Result e={e} lang={lang} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
       {e.canPrice && <RatesStep e={e} lang={lang} />}
       {quotePanel}
     </>

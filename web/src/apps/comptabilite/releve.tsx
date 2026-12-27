@@ -1,7 +1,7 @@
 // Comptabilité › Clients › Relevé client (M-C-82, Mosaid): one customer's account from a day to a day, on screen
 // only (no PDF route yet). customers.statement (payments.view) gives the opening balance, every line with its
 // running balance and the closing balance: all the server's figures, nothing is summed here. A payment line
-// shows its method, number and today's status (a bounced cheque says Rejeté); its give-back line is a debit.
+// shows its method, number and today's status (a bounced cheque says Impayé); its give-back line is a debit.
 // A RAS line (0900, #95) credits the tax the customer withheld, named by its certificate reference.
 import { customersStatement, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';

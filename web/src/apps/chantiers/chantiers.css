@@ -1150,3 +1150,6 @@ html[data-customer] .o-cw-page[data-bureau="list"] {
 .o-cw-next::after { content: "›"; }
 [dir="rtl"] .o-cw-next::after { content: "‹"; }
 [dir="rtl"] .o-cw-big__icon[data-icon="send"] { transform: scaleX(-1); }
+
+/* "Changer de chantier": a link of its own line, at least 24 px high and no wider than its words. */
+.o-cw-switch { display: inline-flex; align-items: center; align-self: flex-start; min-block-size: 24px; }

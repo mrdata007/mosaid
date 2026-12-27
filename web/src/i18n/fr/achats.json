@@ -152,7 +152,7 @@
     },
     "line": {
       "product": "Produit",
-      "description": "Description",
+      "description": "Désignation",
       "qty": "Quantité",
       "received": "Reçu",
       "billed": "Facturé",

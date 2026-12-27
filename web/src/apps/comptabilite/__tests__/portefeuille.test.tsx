@@ -580,7 +580,7 @@ describe('M-C-82 Relevé client', () => {
     expect(closing).toHaveTextContent('10 500,00');
     expect(screen.getByTestId('statement-headline')).toHaveTextContent(/Le client doit .*10\s500,00/);
     expect(screen.getByTestId('statement-opening')).toHaveTextContent('0,00');
-    expect(screen.getByRole('row', { name: /Paiement rejeté/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Paiement impayé/ })).toBeInTheDocument();
     expect(calls(customersStatement.name).at(-1)!.input).toMatchObject({ from: expect.stringMatching(/-01-01$/) });
   });
 

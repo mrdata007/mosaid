@@ -14,6 +14,7 @@ import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import { useOpenable } from '../links';
+import { PageTitle } from '../page-title';
 import { recordPath } from '../record-links';
 import {
   AlertTriangleIcon,
@@ -222,7 +223,8 @@ function DocumentViewer({ files }: { files: NonNullable<CaptureRow['files']> }) 
           )}
         </div>
       </div>
-      <div className="mo-cap-viewer__stage">
+      {/* zoomed, the page scrolls: the keyboard must be able to reach it */}
+      <div className="mo-cap-viewer__stage" tabIndex={0} role="group" aria-label={t('review.viewer.title')}>
         {isPdf ? (
           <iframe className="mo-cap-viewer__pdf" src={url} sandbox="" title={t('review.viewer.pdfTitle', { n: pageIdx + 1 })} />
         ) : broken[current.fileId] ? (
@@ -409,18 +411,18 @@ function InvoicePreview({
             <dd data-testid="invoice-supplier-name">{supplierName ? normalizeWesternDigits(supplierName) : '—'}</dd>
           </div>
           <div className="mo-cap-kv__item" data-low={lowFields.includes('documentDate') ? 'true' : undefined}>
-            <div className="mo-cap-kv__head">
-              <dt>{t('review.invoice.date')}</dt>
+            <dt className="mo-cap-kv__head">
+              <span>{t('review.invoice.date')}</span>
               {lowFields.includes('documentDate') && <LowBadge />}
-            </div>
+            </dt>
             <dd data-testid="invoice-date">{invoiceDate || '—'}</dd>
           </div>
           {reference && (
             <div className="mo-cap-kv__item" data-low={lowFields.includes('reference') ? 'true' : undefined}>
-              <div className="mo-cap-kv__head">
-                <dt>{t('review.invoice.number')}</dt>
+              <dt className="mo-cap-kv__head">
+                <span>{t('review.invoice.number')}</span>
                 {lowFields.includes('reference') && <LowBadge />}
-              </div>
+              </dt>
               <dd>{normalizeWesternDigits(reference)}</dd>
             </div>
           )}
@@ -444,10 +446,10 @@ function InvoicePreview({
           )}
           {ttc !== null && (
             <div className="mo-cap-kv__item" data-low={lowFields.includes('totalCentimes') ? 'true' : undefined}>
-              <div className="mo-cap-kv__head">
-                <dt>{t('review.invoice.ttc')}</dt>
+              <dt className="mo-cap-kv__head">
+                <span>{t('review.invoice.ttc')}</span>
                 {lowFields.includes('totalCentimes') && <LowBadge />}
-              </div>
+              </dt>
               <dd data-testid="invoice-ttc">{formatCaptureMoney(ttc)}</dd>
             </div>
           )}
@@ -697,26 +699,26 @@ function ReviewForm({
               <h3 className="mo-cap-summary__title">{t('review.receipt.detectedTitle')}</h3>
               <dl className="mo-cap-kv">
                 <div className="mo-cap-kv__item" data-low={isLowConfidence(conf.merchantName) ? 'true' : undefined}>
-                  <div className="mo-cap-kv__head">
-                    <dt>{t('review.receipt.merchant')}</dt>
+                  <dt className="mo-cap-kv__head">
+                    <span>{t('review.receipt.merchant')}</span>
                     {isLowConfidence(conf.merchantName) && <LowBadge />}
-                  </div>
+                  </dt>
                   <dd data-testid="receipt-detected-merchant">
                     {receiptReading?.merchantName ? normalizeWesternDigits(receiptReading.merchantName) : '—'}
                   </dd>
                 </div>
                 <div className="mo-cap-kv__item" data-low={isLowConfidence(conf.ice) ? 'true' : undefined}>
-                  <div className="mo-cap-kv__head">
-                    <dt>{t('review.receipt.ice')}</dt>
+                  <dt className="mo-cap-kv__head">
+                    <span>{t('review.receipt.ice')}</span>
                     {isLowConfidence(conf.ice) && <LowBadge />}
-                  </div>
+                  </dt>
                   <dd dir="ltr">{receiptReading?.ice ? normalizeWesternDigits(receiptReading.ice) : '—'}</dd>
                 </div>
                 <div className="mo-cap-kv__item" data-low={isLowConfidence(conf.htCentimes) ? 'true' : undefined}>
-                  <div className="mo-cap-kv__head">
-                    <dt>{t('review.receipt.ht')}</dt>
+                  <dt className="mo-cap-kv__head">
+                    <span>{t('review.receipt.ht')}</span>
                     {isLowConfidence(conf.htCentimes) && <LowBadge />}
-                  </div>
+                  </dt>
                   <dd>
                     {typeof receiptReading?.htCentimes === 'number'
                       ? formatCaptureMoney(receiptReading.htCentimes)
@@ -1320,7 +1322,7 @@ function DetailPane({
                 className={`mo-cap-notice ${detail.review === 'rejected' || detail.status === 'rejected' ? 'mo-cap-notice--danger' : 'mo-cap-notice--ok'}`}
                 data-testid="capture-decided-banner"
               >
-                <CheckCircleIcon />
+                {detail.review === 'rejected' || detail.status === 'rejected' ? <XMarkIcon /> : <CheckCircleIcon />}
                 <div>
                   <strong>
                     {detail.review === 'rejected' || detail.status === 'rejected'
@@ -1449,10 +1451,11 @@ export function ReviewPage() {
     <section className="mo-cap" aria-labelledby="cap-review-title">
       <div className="mo-cap__header">
         <div className="mo-cap__header-start">
-          <h1 className="mo-cap__title" id="cap-review-title">{t('review.title')}</h1>
+          <PageTitle id="cap-review-title">{t('review.title')}</PageTitle>
           <p className="mo-cap__subtitle">{t('review.subtitle')}</p>
         </div>
-        <Link to="/a/capture/capturer" className="mo-cap__btn mo-cap__btn--primary">
+        {/* outline: the solid button belongs to the document being checked, or to the empty box */}
+        <Link to="/a/capture/capturer" className="mo-cap__btn mo-cap__btn--secondary">
           <PlusIcon />
           {t('review.newCapture')}
         </Link>

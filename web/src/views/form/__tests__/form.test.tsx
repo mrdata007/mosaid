@@ -326,7 +326,7 @@ describe('form: editing', () => {
     await user.keyboard('{Enter}');
     expect(client).toHaveValue('Tapis Ourika');
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Désignation 1' }), 'Pose sur place');
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
@@ -371,7 +371,7 @@ describe('form: leaving with unsaved changes', () => {
     await user.type(await screen.findByRole('combobox', { name: 'Client' }), 'Ourika');
     await user.click(await screen.findByRole('option', { name: 'Tapis Ourika' }));
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Désignation 1' }), 'Pose sur place');
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
     await act(() => router.navigate('/'));
     await user.click(within(await screen.findByRole('dialog')).getAllByRole('button').find((b) => /^(Enregistrer|Créer)/.test(b.textContent!))!);

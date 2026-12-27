@@ -229,7 +229,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Ajouter un produit', 'إضافة منتج') }).click();
     await pickMany2One(owner, words('Produit 1', 'المنتج 1'), 'Planche', 'Planche bois');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1')).fill('20');
-    await owner.getByLabel(words('Montant TTC 1', 'المبلغ شامل الضريبة 1')).fill('2400,00');
+    await owner.getByLabel(words('Total TTC 1', 'المبلغ شامل الضريبة 1')).fill('2400,00');
     await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
     await expect(owner).toHaveURL(/\/a\/inventaire\/receptions\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Brouillon', 'مسودة'));
@@ -249,7 +249,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Ajouter un produit', 'إضافة منتج') }).click();
     await pickMany2One(owner, words('Produit 1', 'المنتج 1'), 'Vis', 'Vis');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1')).fill('10');
-    await owner.getByLabel(words('Montant TTC 1', 'المبلغ شامل الضريبة 1')).fill('120,00');
+    await owner.getByLabel(words('Total TTC 1', 'المبلغ شامل الضريبة 1')).fill('120,00');
     await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
     await expect(owner).toHaveURL(/\/a\/inventaire\/receptions\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Brouillon', 'مسودة'));

@@ -331,7 +331,7 @@ describe('payments (C-15)', () => {
     expect(sent).toHaveLength(2);
     expect(sent[0]!.clientEventId).toBe(sent[1]!.clientEventId);
     expect(sent[1]).toMatchObject({ status: 'cleared', statusOn: todayIso() });
-    expect(await screen.findByRole('button', { name: 'Marquer comme rejeté' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Marquer comme impayé' })).toBeInTheDocument();
   });
 
   it('the big button is the next step: Déposé on a recorded cheque, none on a cashed payment (never Rejeté or Annuler)', async () => {

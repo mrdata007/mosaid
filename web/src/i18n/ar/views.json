@@ -306,6 +306,7 @@
     "confirm": "تأكيد"
   },
   "chatter": {
+    "active": "نشط", "archived": "مؤرشف", "yes": "نعم", "no": "لا",
     "billStatuses": {
       "proposed": "مسودة",
       "needs_check": "يحتاج استكمالاً",
@@ -382,11 +383,11 @@
       "due_date": "تاريخ الاستحقاق",
       "number": "الرقم",
       "name": "الاسم",
-      "legal_name": "التسمية القانونية",
+      "legal_name": "التسمية الاجتماعية",
       "ice": "التعريف الموحد للمقاولة (ICE)",
       "expected_date": "التاريخ المتوقع",
       "quantity": "الكمية",
-      "active": "نشط",
+      "active": "الحالة",
       "hourly_cost": "التكلفة بالساعة"
     },
     "statuses": {
@@ -530,7 +531,7 @@
         "deposited": "مودع",
         "cleared": "محصّل",
         "paidOut": "مؤدى",
-        "bounced": "مرفوض",
+        "bounced": "غير مؤدى",
         "cancelled": "ملغى",
         "endorsed": "مُظَهَّر"
       },

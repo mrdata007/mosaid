@@ -60,6 +60,11 @@ export function formatLongDate(date: Date, language: string): string {
 /** Every bare "20 %" of an Arabic sentence, isolated: unisolated it is drawn "% 20". A run already isolated is left. */
 export const isolatePercents = (text: string): string => text.replace(/(?<![\u2066\d.,+\-−])([+\-−]?\d+(?:[.,]\d+)?[ \u00a0]?%)(?![\u2069\d])/g, '\u2066$1\u2069');
 
+/** A signed number of an Arabic sentence, isolated: unisolated, "+5" is drawn "5+" and "-100" "100-". A sign stuck to a
+ * number (dates, "09-08", "2-16-344") or already inside an isolate is left; "+ 5", with its space, reads as an operator. */
+export const isolateSigned = (text: string): string =>
+  text.replace(/(?<=^|[\s(«:،])([+\-−]\d+(?:[ \u00a0.,]\d+)*(?:[ \u00a0]DH)?)(?![\d\-/])/g, '\u2066$1\u2069');
+
 /** In a right-to-left page a bare "107,25 DH" among Arabic words is drawn "DH 107,25": it is isolated left-to-right. Percents built in code go through it too. */
 export const isolated = (amount: string): string => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? `\u2066${amount}\u2069` : amount);
 

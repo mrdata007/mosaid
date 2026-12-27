@@ -24,7 +24,6 @@
   },
   "upload": {
     "title": "التقاط وثيقة",
-    "eyebrow": "Mosaid IA · التقاط سريع",
     "heroTitle": "صوّروا وثائقكم في ثوانٍ",
     "heroSub": "اختاروا نوع الوثيقة ثم التقطوا صورة أو أرفقوا ملف PDF.",
     "modeLegend": "ما نوع الوثيقة التي ترسلونها؟",
@@ -33,6 +32,7 @@
     "fileHint": "صور (JPEG، PNG، WebP) أو PDF · الحد الأقصى 5 ميغابايت للملف",
     "selectedFiles": "الملفات المضافة ({{count}})",
     "previewAlt": "معاينة {{name}}",
+    "size": { "b": "{{n}} بايت", "kb": "{{n}} كيلوبايت", "mb": "{{n}} ميغابايت" },
     "pdfBadge": "PDF",
     "removeFile": "إزالة {{name}}",
     "noteLabel": "ملاحظة (اختياري)",

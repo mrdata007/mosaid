@@ -92,7 +92,7 @@
       "rate": "Taux",
       "taxable": "Base",
       "ht": "Total HT",
-      "ttc": "Montant TTC",
+      "ttc": "Total TTC",
       "attention": "Points à vérifier",
       "collected": "TVA collectée",
       "deductible": "TVA déductible",
@@ -636,7 +636,7 @@
       "deposited": "Déposé",
       "cleared": "Encaissé",
       "paidOut": "Payé",
-      "bounced": "Rejeté",
+      "bounced": "Impayé",
       "cancelled": "Annulé",
       "endorsed": "Endossé"
     },
@@ -645,7 +645,7 @@
       "deposited": "Déposés",
       "cleared": "Encaissés",
       "paidOut": "Payés",
-      "bounced": "Rejetés",
+      "bounced": "Impayés",
       "cancelled": "Annulés",
       "endorsed": "Endossés"
     },
@@ -655,7 +655,7 @@
       "deposited": "Marquer comme déposé",
       "cleared": "Marquer comme encaissé",
       "paidOut": "Marquer comme payé",
-      "bounced": "Marquer comme rejeté",
+      "bounced": "Marquer comme impayé",
       "cancelled": "Annuler le paiement",
       "endorse": "Endosser",
       "protest": "Protêt",
@@ -985,9 +985,9 @@
         "confirm": "Marquer comme payé"
       },
       "bounced": {
-        "title": "Paiement rejeté",
+        "title": "Paiement impayé",
         "body": "La banque a rejeté ce paiement. Les factures qu'il payait redeviennent dues.",
-        "confirm": "Marquer comme rejeté"
+        "confirm": "Marquer comme impayé"
       },
       "cancelled": {
         "title": "Annuler le paiement",
@@ -1693,7 +1693,7 @@
       "opening": "Solde d'ouverture",
       "credit_note": "Avoir",
       "payment": "Paiement",
-      "payment_bounced": "Paiement rejeté",
+      "payment_bounced": "Paiement impayé",
       "payment_cancelled": "Paiement annulé",
       "ras": "Retenue à la source",
       "ras_reversed": "Retenue à la source annulée",

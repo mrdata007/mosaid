@@ -240,7 +240,7 @@
       "unit": "Unité",
       "batch": "Lot",
       "expiry": "Péremption (jj/mm/aaaa)",
-      "total": "Montant TTC",
+      "total": "Total TTC",
       "vat": "TVA"
     },
     "receptionStatus": {

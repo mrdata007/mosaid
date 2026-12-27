@@ -29,7 +29,7 @@
     "class": "Type",
     "partner": "Tiers",
     "reference": "Référence",
-    "total": "Montant TTC",
+    "total": "Total TTC",
     "status": "Statut"
   },
   "none": "—",
@@ -197,7 +197,7 @@
       "manual": "choisi à la main"
     },
     "lines": {
-      "description": "Description",
+      "description": "Désignation",
       "qty": "Quantité",
       "total": "Total"
     },

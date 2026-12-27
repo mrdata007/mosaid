@@ -48,7 +48,7 @@ function open(path: string, ops: FixtureEntry[], wrap: (t: Transport) => Transpo
 const groupRows = () => Array.from(document.querySelectorAll('.o-list__group-btn')).map((b) => b.textContent);
 
 /** The lists of the report: code sent by the server -> the words in French, in Arabic. */
-const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé', 'مودع'], cleared: ['Encaissé', 'محصّل'], bounced: ['Rejeté', 'مرفوض'], cancelled: ['Annulé', 'ملغى'], endorsed: ['Endossé', 'مُظَهَّر'] };
+const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé', 'مودع'], cleared: ['Encaissé', 'محصّل'], bounced: ['Impayé', 'غير مؤدى'], cancelled: ['Annulé', 'ملغى'], endorsed: ['Endossé', 'مُظَهَّر'] };
 /** Money paid out: "Payé", never "Encaissé" (received). */
 const PAID_OUT = { ...PAYMENT, cleared: ['Payé', 'مؤدى'] };
 const METHOD = { cash: ['Espèces', 'نقداً'], cheque: ['Chèque', 'شيك'], transfer: ['Virement', 'تحويل بنكي'], lcn: ['LCN', 'كمبيالة'] };
@@ -119,11 +119,11 @@ describe('F13: a group row says words, never the server code', () => {
         return t.post(path, body, headers, signal);
       } }),
     );
-    await waitFor(() => expect(groupRows()).toEqual(['Rejeté (3)']));
+    await waitFor(() => expect(groupRows()).toEqual(['Impayé (3)']));
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Mode de paiement' }));
     await waitFor(() => expect(document.querySelector('.o-list__scroll')).toHaveAttribute('aria-busy', 'true'));
-    expect(groupRows()).toEqual(['Rejeté (3)']);
+    expect(groupRows()).toEqual(['Impayé (3)']);
     answer();
     await waitFor(() => expect(groupRows()).toEqual(['Chèque (3)']));
   });

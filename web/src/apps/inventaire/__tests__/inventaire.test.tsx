@@ -999,7 +999,7 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), 'Carreau');
     await user.click(await screen.findByRole('option', { name: /Carreau/ }));
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '1');
-    const price = screen.getByRole('textbox', { name: 'Montant TTC 1' });
+    const price = screen.getByRole('textbox', { name: 'Total TTC 1' });
     await user.type(price, '120');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/La modification de l'emplacement ou du prix/)).toBeInTheDocument();
@@ -1013,7 +1013,7 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     renderAt('/a/inventaire/receptions/new', { permissions: [...STOREKEEPER, 'costs.view'] });
     const loc = await screen.findByRole('combobox', { name: /Emplacement/ });
     expect(loc).toBeEnabled();
-    expect(screen.getByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Total TTC' })).toBeInTheDocument();
   });
 
   it('Valider shows honest messages for no_default_location and price_required (BUG-010, BUG-036); W2-C: no supplier is said before sending', async () => {
@@ -1136,10 +1136,10 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
   it('review S4: Montant TTC / TVA only with costs.view (the server sends no amounts otherwise)', async () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
     await screen.findByRole('columnheader', { name: 'Quantité' });
-    expect(screen.queryByRole('columnheader', { name: 'Montant TTC' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Total TTC' })).toBeNull();
     cleanup();
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`, { permissions: [...STOREKEEPER, 'costs.view'] });
-    expect(await screen.findByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Total TTC' })).toBeInTheDocument();
   });
 
   it('hands an unpriced standalone receipt to the named valuator, keeping costs and validation out of the buyer form', async () => {
@@ -1149,12 +1149,12 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(await screen.findByText('En attente de valorisation')).toBeInTheDocument();
     expect(screen.getByText(/TEST Amina/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Montant TTC' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Total TTC' })).toBeNull();
     cleanup();
     renderAt(`/a/inventaire/receptions/${r.id}`, { permissions: [...STOREKEEPER, 'costs.view'], overrides: [assigned(true)] });
     expect(await screen.findByText(/Saisissez le montant TTC de chaque ligne/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Valider' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Total TTC' })).toBeInTheDocument();
     const cards = overviewCards({ receiptsDraft: 3, receiptsCheck: 1, myValuations: 2, deliveriesDraft: null, internal: false });
     expect(cards[0]!.links).toContainEqual({ id: 'valuations', text: '2 à valoriser', to: '/a/inventaire/receptions?f=my_valuations' });
   });

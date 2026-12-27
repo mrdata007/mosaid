@@ -21,7 +21,7 @@ async function openPay(id: string): Promise<void> {
   await expect(status(c.owner)).toBeVisible({ timeout: 15_000 });
 }
 /** These windows undo something: their answer is the red one (the blue one is the way out). */
-const UNDOES = ['Marquer comme rejeté', 'Annuler le paiement', 'Endossement retourné'];
+const UNDOES = ['Marquer comme impayé', 'Annuler le paiement', 'Endossement retourné'];
 async function dlgGo(name: string, label: string, after?: () => Promise<void>): Promise<void> {
   await c.owner.getByRole('button', { name, exact: true }).first().click();
   const dlg = c.owner.getByRole('dialog');
@@ -50,17 +50,17 @@ test('cheque: Marquer comme déposé -> Déposé; Marquer comme encaissé -> Com
   verdict('Marquer comme encaissé', st === 'paid', `cleared; invoice ${st}`, `invoice is ${st} after cheque cleared`);
 });
 
-test('cheque: Marquer comme rejeté -> Rejeté, invoice due again', async () => {
+test('cheque: Marquer comme impayé -> Impayé, invoice due again', async () => {
   const cu = custs[5]!;
   const inv = await postedInvoice(c, cu.id, 125000);
   const pid = await recordPay(c, cu.id, inv.id, 125000, 'cheque', n++);
   await openPay(pid);
-  await dlgGo('Marquer comme rejeté', 'Marquer comme rejeté', async () => {
+  await dlgGo('Marquer comme impayé', 'Marquer comme impayé', async () => {
     await c.owner.getByRole('dialog').getByRole('combobox').first().selectOption({ index: 1 }).catch(() => undefined);
   });
-  await expect(status(c.owner)).toContainText('Rejeté');
+  await expect(status(c.owner)).toContainText('Impayé');
   const st = await payState(c.owner, inv.id);
-  verdict('Marquer comme rejeté', st === 'not_paid', `Rejeté; invoice ${st}`, `invoice stays ${st}`);
+  verdict('Marquer comme impayé', st === 'not_paid', `Impayé; invoice ${st}`, `invoice stays ${st}`);
   // Protêt is for LCN only: not offered on a cheque
   const protest = await c.owner.getByRole('button', { name: 'Protêt' }).count();
   console.log('PROTET on cheque:', protest);
@@ -128,8 +128,8 @@ test('Endosser then Endossement retourné', async () => {
   verdict('Endosser', hasSmart > 0, `Endossé + supplier payment smart button (${hasSmart})`, 'no supplier payment link after endorsement');
   await shot(c.owner, 'comptabilite', 'pay-endorsed');
   await dlgGo('Endossement retourné', 'Endossement retourné');
-  await expect(status(c.owner)).toContainText('Rejeté');
-  verdict('Endossement retourné', true, 'Endossé -> Rejeté');
+  await expect(status(c.owner)).toContainText('Impayé');
+  verdict('Endossement retourné', true, 'Endossé -> Impayé');
 });
 
 test('LCN bounced: Protêt then Solder l\'impayé', async () => {
@@ -137,8 +137,8 @@ test('LCN bounced: Protêt then Solder l\'impayé', async () => {
   const inv = await postedInvoice(c, cu.id, 420000);
   const pid = await recordPay(c, cu.id, inv.id, 420000, 'lcn', n++);
   await openPay(pid);
-  await dlgGo('Marquer comme rejeté', 'Marquer comme rejeté');
-  await expect(status(c.owner)).toContainText('Rejeté');
+  await dlgGo('Marquer comme impayé', 'Marquer comme impayé');
+  await expect(status(c.owner)).toContainText('Impayé');
   console.log('BTNS after bounce', JSON.stringify(await buttonsOf(c.owner, '.o-form, main')));
   const p = c.owner.getByRole('button', { name: 'Protêt' });
   if (await p.count()) {

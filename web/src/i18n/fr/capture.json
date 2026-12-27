@@ -24,7 +24,6 @@
   },
   "upload": {
     "title": "Capturer un document",
-    "eyebrow": "Mosaid IA · Capture rapide",
     "heroTitle": "Capturez vos documents en quelques secondes",
     "heroSub": "Choisissez le type de pièce puis prenez une photo ou importez un fichier PDF.",
     "modeLegend": "Type de document",
@@ -33,6 +32,7 @@
     "fileHint": "Images (JPEG, PNG, WebP) ou PDF · 5 Mo max par fichier",
     "selectedFiles": "Pièces ajoutées ({{count}})",
     "previewAlt": "Aperçu de {{name}}",
+    "size": { "b": "{{n}} o", "kb": "{{n}} Ko", "mb": "{{n}} Mo" },
     "pdfBadge": "PDF",
     "removeFile": "Retirer {{name}}",
     "noteLabel": "Note (facultatif)",

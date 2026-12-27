@@ -156,7 +156,7 @@
     },
     "line": {
       "product": "المنتج",
-      "description": "الوصف",
+      "description": "البيان",
       "qty": "الكمية",
       "received": "المستلم",
       "billed": "المفوتر",

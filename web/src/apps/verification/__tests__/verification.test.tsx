@@ -315,7 +315,7 @@ describe('review and decide', () => {
     expect(await screen.findByText(/La facture a été modifiée depuis la demande de vérification\./)).toBeInTheDocument();
     expect(screen.getByText('Lignes au moment de la demande')).toBeInTheDocument();
     // what was asked under the new total (6 x 320 + 20 % = 2 304,00 DH)
-    const total = screen.getByText('Total TTC').closest('.o-field')!;
+    const total = screen.getByText('Total TTC', { selector: '.o-field *' }).closest('.o-field')!;
     expect(total).toHaveAttribute('data-changed');
     expect(total).toHaveTextContent('Demandé :');
     expect(total.textContent?.replace(/\s/g, '')).toContain('2304,00DH');

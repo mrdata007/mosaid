@@ -295,13 +295,16 @@
 .o-calc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .o-calc-scroll { overflow-x: auto; }
 .o-calc-diff th[scope='row'] { font-weight: 600; }
-.o-calc-diff td[data-tone='good'] { color: var(--o-color-success, #067647); font-weight: 600; }
-.o-calc-diff td[data-tone='bad'] { color: var(--o-color-danger, #b42318); font-weight: 600; }
+/* amounts and their headings share the end edge (DESIGN.md §12.2); the stacked rows below set their own */
+.o-calc-diff :is(td, thead th:not(:first-child)) { text-align: end; }
+.o-calc-diff td[data-tone='good'] { color: var(--o-color-text-success); font-weight: 600; }
+.o-calc-diff td[data-tone='bad'] { color: var(--o-color-danger); font-weight: 600; }
 .o-calc-diff tr[data-status='added'] th,
 .o-calc-diff tr[data-status='removed'] th { font-style: italic; }
 .o-calc-diff tr[data-status='same'] { color: var(--o-color-muted); }
 .o-calc-diffview { display: flex; flex-direction: column; gap: 8px; container: calc-diff / inline-size; }
 .o-calc-diff td bdi { white-space: nowrap; }
+.o-calc-diff td[data-label] { overflow-wrap: normal; word-break: keep-all; }
 .o-calc-actions .o-btn { white-space: normal; max-inline-size: 100%; }
 /* beside the lines the panel is narrow: each row stacks, so a figure is never cut in two */
 @container calc-diff (width < 40rem) {
@@ -316,8 +319,9 @@
 .o-calc-diffview[data-stale] { opacity: 0.6; }
 .o-calc-reason { display: flex; flex-direction: column; gap: 6px; margin-block-start: 8px; max-inline-size: 480px; }
 .o-calc-versions { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.o-calc-versions li { padding: 8px 10px; border: 1px solid var(--o-color-border); border-radius: var(--o-calc-radius); }
-.o-calc-versions li[data-current] { border-width: 2px; }
+/* rows told apart by a hairline, never cards inside the panel; the one that is open is shaded */
+.o-calc-versions li { padding: 8px 10px; border-block-end: 1px solid var(--o-color-border); }
+.o-calc-versions li[data-current] { background: var(--mo-surface-2); }
 .o-calc-versions__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .o-calc-versions__reason { margin: 4px 0 0; }
 .o-calc-compare-pick { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin-block-end: 8px; }
@@ -619,3 +623,8 @@ html[data-customer] .o-calc-make .o-btn--primary:disabled {
   .o-calc form.o-calc-form:not(.o-calc-panel) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-3) var(--mo-s-5); }
   .o-calc form.o-calc-form:not(.o-calc-panel) > :is(h3, p, .o-btn) { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* a choice inside the quote card: a hairline, not a second box */
+.o-calc-replace { margin: 0; padding: var(--mo-s-3) 0 0; border: 0; border-block-start: 1px solid var(--o-color-border); }
+.o-calc-replace legend { float: inline-start; inline-size: 100%; padding: 0; }
+.o-calc-replace legend + * { clear: both; }

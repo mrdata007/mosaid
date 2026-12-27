@@ -21,7 +21,7 @@ const CASES: Case[] = [
   { ...form, d: invoice, first: ['Quantité 1', '7'], price: ['Prix 1', '4000,00'], other: ["Date d'échéance", '28/12/2026'], commit: 'invoices.post', commitName: 'Confirmer' },
   { ...form, d: bill, first: ['Quantité 1', '7'], price: ['Total HT 1', '4000,00'], other: ["Date d'échéance", '28/12/2026'], commit: 'bills.confirm', commitName: 'Confirmer' },
   { ...form, d: po, first: ['Quantité 1', '7'], price: ['Prix unitaire 1', '1500,00'], other: ['Référence fournisseur', 'REF 9'], commit: 'purchase_orders.send', commitName: 'Confirmer la commande' },
-  { ...form, d: withSupplier, first: ['Quantité 1', '7'], price: ['Montant TTC 1', '900,00'], other: ['Montant TTC 1', '600,00'], commit: 'receipts.post', commitName: 'Valider' },
+  { ...form, d: withSupplier, first: ['Quantité 1', '7'], price: ['Total TTC 1', '900,00'], other: ['Total TTC 1', '600,00'], commit: 'receipts.post', commitName: 'Valider' },
   { d: REP_DRAFT, first: [REP_DRAFT.field, '7'], price: [`Rem. % ${repItem}`, '5'], saveName: 'Enregistrer le brouillon', saved: 'Brouillon enregistré', commit: 'rep.quote_submit', commitName: 'Envoyer au bureau' },
 ];
 const LOST = [['never written', [false, false]], ['written the first time', [true, true]], ['written the second time', [false, true]]] as const;

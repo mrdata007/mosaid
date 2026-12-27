@@ -128,7 +128,7 @@ describe('new quote: starter line and the add button (design review)', () => {
   it('a filled starter line saves; an empty line added and left untouched is not sent', async () => {
     const { user, calls } = renderNew();
     await pickCustomer(user);
-    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Désignation 1' }), 'Pose sur place');
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
     expect(lineRows()).toHaveLength(2);
@@ -141,7 +141,7 @@ describe('new quote: starter line and the add button (design review)', () => {
   it('pressing Enregistrer again after a failed answer sends the same event, a new quote another one', async () => {
     const { user, calls } = renderNew([], [failure(quotesCreate, 409, 'invalid_event')]);
     await pickCustomer(user);
-    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Désignation 1' }), 'Pose sur place');
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Ce devis est peut-être déjà enregistré : regardez la liste des devis avant de recommencer.');

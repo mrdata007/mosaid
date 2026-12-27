@@ -698,7 +698,7 @@ export function RequestPage() {
       <div className="o-content o-cw-phone__body">
         {projectId ? (
           <>
-            <Link className="o-link" to="/a/chantiers/demande">{i18n.t('switchSite', { ns: 'chantiers' })}</Link>
+            <Link className="o-link o-cw-switch" to="/a/chantiers/demande">{i18n.t('switchSite', { ns: 'chantiers' })}</Link>
             <RequestForm key={projectId} projectId={projectId} />
           </>
         ) : (

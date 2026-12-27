@@ -150,7 +150,7 @@
     "tabOther": "Autres informations",
     "line": {
       "product": "Produit",
-      "description": "Description",
+      "description": "Désignation",
       "qty": "Quantité",
       "unit": "Unité",
       "price": "Prix unitaire",
@@ -278,7 +278,7 @@
     "tabOther": "Autres informations",
     "line": {
       "product": "Produit",
-      "description": "Description",
+      "description": "Désignation",
       "qty": "Quantité",
       "delivered": "Livré",
       "invoiced": "Facturé",

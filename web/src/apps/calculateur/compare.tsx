@@ -21,7 +21,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
-import { formatLongDate } from '../../i18n/format';
+import { formatLongDate, isolatePercents } from '../../i18n/format';
 import { ErrorState, Loading } from '../../views/states/states';
 import { bpOf, newLine, qtyShow, signedBpOf, signedPctText } from './logic';
 import { CALC_PATH } from './page';
@@ -156,7 +156,7 @@ function DiffTotals({ d, labelA, labelB }: { d: CalcDiff; labelA: string; labelB
     });
   }
   return (
-    <div className="o-calc-scroll">
+    <div className="o-calc-scroll" tabIndex={0}>
       <table className="o-calc-sections o-calc-diff">
         <thead>
           <tr>
@@ -188,7 +188,7 @@ function DiffCategories({ d }: { d: CalcDiff }) {
   return (
     <>
       <h4 className="o-calc-h3">{t('compare.categories')}</h4>
-      <div className="o-calc-scroll">
+      <div className="o-calc-scroll" tabIndex={0}>
         <table className="o-calc-sections o-calc-diff">
           <thead>
             <tr>
@@ -223,7 +223,7 @@ function DiffSections({ d }: { d: CalcDiff }) {
   return (
     <>
       <h4 className="o-calc-h3">{t('compare.sections')}</h4>
-      <div className="o-calc-scroll">
+      <div className="o-calc-scroll" tabIndex={0}>
         <table className="o-calc-sections o-calc-diff">
           <thead>
             <tr>
@@ -262,7 +262,7 @@ function DiffLines({ d }: { d: CalcDiff }) {
   return (
     <details className="o-calc-advanced">
       <summary>{t('compare.lines', { shown: d.lines.length, total: d.linesTotal })}</summary>
-      <div className="o-calc-scroll">
+      <div className="o-calc-scroll" tabIndex={0}>
         <table className="o-calc-sections o-calc-diff">
           <thead>
             <tr>
@@ -354,7 +354,7 @@ export function VersionsPanel({ e }: { e: CalcEstimate }) {
               {v.priceCentimes !== null && <bdi dir="ltr">{money(v.quoteHtCentimes ?? v.priceCentimes)}</bdi>}
               {v.id !== e.id && <Link to={`${CALC_PATH}?id=${v.id}`} className="o-btn o-btn--link">{t('versions.open')}</Link>}
             </div>
-            <p className={v.reason ? 'o-calc-versions__reason' : 'o-calc-muted'}>{v.reason ?? t('versions.noReason')}</p>
+            <p className={v.reason ? 'o-calc-versions__reason' : 'o-calc-muted'}>{v.reason ? (lang === 'ar' ? isolatePercents(v.reason) : v.reason) : t('versions.noReason')}</p>
           </li>
         ))}
       </ul>

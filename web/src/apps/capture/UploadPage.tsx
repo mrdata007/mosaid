@@ -8,6 +8,8 @@ import { Link } from 'react-router';
 import { request } from '../../api/client';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { formatNumber } from '../../i18n/format';
+import { PageTitle } from '../page-title';
 import { useToast } from '../../views/states/states';
 import {
   CameraIcon,
@@ -16,7 +18,6 @@ import {
   InfoCircleIcon,
   InvoiceModeIcon,
   ReceiptModeIcon,
-  ShieldCheckIcon,
   StockPhotoModeIcon,
   UploadFileIcon,
   XMarkIcon,
@@ -39,10 +40,11 @@ interface SelectedFile {
   previewUrl: string | null;
 }
 
-function fileSizeLabel(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+/** The size of a chosen file, in the reader's units (« Ko », « ك.ب »). */
+function fileSize(bytes: number): { key: 'b' | 'kb' | 'mb'; n: string } {
+  if (bytes < 1024) return { key: 'b', n: String(bytes) };
+  if (bytes < 1024 * 1024) return { key: 'kb', n: String(Math.round(bytes / 1024)) };
+  return { key: 'mb', n: formatNumber(bytes / (1024 * 1024), { maximumFractionDigits: 1 }) };
 }
 
 function ModeIcon({ mode }: { mode: CaptureMode }) {
@@ -177,7 +179,7 @@ export function UploadPage() {
     <section className="mo-cap" aria-labelledby="cap-upload-title">
       <div className="mo-cap__header">
         <div className="mo-cap__header-start">
-          <h1 className="mo-cap__title" id="cap-upload-title">{t('upload.title')}</h1>
+          <PageTitle id="cap-upload-title">{t('upload.title')}</PageTitle>
         </div>
         <Link to="/a/capture/a-valider" className="mo-cap__btn mo-cap__btn--secondary">
           {t('menu.review')}
@@ -186,10 +188,6 @@ export function UploadPage() {
 
       <div className="mo-cap-upload">
         <div className="mo-cap-upload__hero">
-          <span className="mo-cap-upload__eyebrow">
-            <ShieldCheckIcon />
-            {t('upload.eyebrow')}
-          </span>
           <h2 className="mo-cap-upload__heading">{t('upload.heroTitle')}</h2>
           <p className="mo-cap-upload__lead">{t('upload.heroSub')}</p>
         </div>
@@ -244,7 +242,7 @@ export function UploadPage() {
                 <div className="mo-cap-pickers">
                   <button
                     type="button"
-                    className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
+                    className={`mo-cap__btn ${files.length === 0 ? 'mo-cap__btn--primary' : 'mo-cap__btn--secondary'} mo-cap__btn--lg`}
                     disabled={busy}
                     onClick={() => cameraInputRef.current?.click()}
                   >
@@ -304,7 +302,7 @@ export function UploadPage() {
                         )}
                         <div className="mo-cap-file__meta">
                           <span className="mo-cap-file__name">{item.file.name}</span>
-                          <span className="mo-cap-file__size">{fileSizeLabel(item.file.size)}</span>
+                          <span className="mo-cap-file__size">{t(`upload.size.${fileSize(item.file.size).key}`, { n: fileSize(item.file.size).n })}</span>
                         </div>
                         <button
                           type="button"
@@ -347,7 +345,7 @@ export function UploadPage() {
 
               <button
                 type="submit"
-                className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
+                className={`mo-cap__btn ${files.length === 0 ? 'mo-cap__btn--secondary' : 'mo-cap__btn--primary'} mo-cap__btn--lg`}
                 disabled={busy}
               >
                 {busy ? t('upload.submitting') : t('upload.submit')}

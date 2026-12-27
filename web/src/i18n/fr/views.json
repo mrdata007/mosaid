@@ -298,6 +298,7 @@
     "confirm": "Confirmer"
   },
   "chatter": {
+    "active": "Actif", "archived": "Archivé", "yes": "Oui", "no": "Non",
     "billStatuses": {
       "proposed": "Brouillon",
       "needs_check": "À compléter",
@@ -378,7 +379,7 @@
       "ice": "ICE",
       "expected_date": "Date prévue",
       "quantity": "Quantité",
-      "active": "Actif",
+      "active": "Statut",
       "hourly_cost": "Coût horaire"
     },
     "statuses": {
@@ -399,7 +400,7 @@
       "rejected": "Rejeté",
       "cleared": "Encaissé",
       "paidOut": "Payé",
-      "bounced": "Rejeté",
+      "bounced": "Impayé",
       "in_progress": "En cours",
       "proposed": "Brouillon",
       "needs_check": "À compléter",
@@ -510,7 +511,7 @@
         "deposited": "Déposé",
         "cleared": "Encaissé",
         "paidOut": "Payé",
-        "bounced": "Rejeté",
+        "bounced": "Impayé",
         "cancelled": "Annulé",
         "endorsed": "Endossé"
       },
@@ -721,7 +722,7 @@
     "vatRate": "TVA {{rate}} %",
     "discountRate": "{{rate}} %",
     "line": {
-      "description": "Description",
+      "description": "Désignation",
       "qty": "Quantité",
       "price": "Prix unitaire",
       "discount": "Rem. %",

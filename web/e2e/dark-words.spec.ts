@@ -54,7 +54,7 @@ interface Screen {
 
 const SCREENS: Screen[] = [
   {
-    name: 'capture-chosen-card', path: '/a/capture/capturer', capture: CAPTURE, words: '.mo-cap-mode, .mo-cap-notice, .mo-cap-upload__eyebrow',
+    name: 'capture-chosen-card', path: '/a/capture/capturer', capture: CAPTURE, words: '.mo-cap-mode, .mo-cap-notice',
     act: async (page) => {
       await expect(page.locator('.mo-cap-mode[aria-pressed="true"]')).toHaveCount(1);
       await page.locator('.mo-cap-mode[aria-pressed="false"]').first().hover(); // the same pale wash under the pointer
