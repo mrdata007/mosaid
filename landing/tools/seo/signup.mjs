@@ -82,7 +82,7 @@ const TOPIC_OF = {
     'attachements-decomptes-travaux', 'situation-travaux-suivi-chantier', 'penalites-retard-reception-travaux', 'avenant-marche-public-travaux',
     'ordre-de-service-marche-public-maroc', 'avance-marche-public-maroc', 'ajournement-resiliation-marche-public-travaux', 'interets-moratoires-delai-paiement-marche-public',
     'modele-attachement-travaux-excel', 'modele-situation-travaux-decompte-btp-excel',
-    'modele-avenant-marche-public', 'ccag-travaux-maroc', 'travaux-hors-bordereau-marche-public',
+    'revision-prix-marches-publics-travaux', 'modele-avenant-marche-public', 'ccag-travaux-maroc', 'travaux-hors-bordereau-marche-public',
   ],
   marches: [
     'repondre-appel-offres-maroc', 'lire-cps-reglement-consultation', 'bordereau-prix-offre-financiere', 'bon-de-commande-public', 'marches-publics-tpme-offre-basse-enregistrement',
