@@ -1,4 +1,17 @@
 {
+  "filterSets": {
+    "docTypes": {
+      "assurance": "Assurances",
+      "certificat_qualification": "Certificats de qualification",
+      "references": "Attestations de références",
+      "pouvoirs": "Pouvoirs",
+      "statuts": "Statuts",
+      "registre_commerce": "Registres de commerce",
+      "attestation_cnss": "Attestations CNSS",
+      "attestation_fiscale": "Attestations fiscales"
+    },
+    "expired": "Expirés"
+  },
   "chooseArea": "Choisir un espace",
   "noCategories": "Aucune",
   "library": {

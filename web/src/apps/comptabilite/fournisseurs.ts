@@ -117,9 +117,9 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
         { id: 'confirmed', labelKey: b(kind === 'credit_notes' ? 'creditFilters.confirmed' : 'filters.confirmed'), group: 1 },
         { id: 'rejected', labelKey: b(kind === 'credit_notes' ? 'creditFilters.rejected' : 'filters.rejected'), group: 1 },
         { id: 'without_file', labelKey: b('filters.without_file'), group: 2 },
-        { id: 'unpaid', labelKey: 'compta:factures.filters.unpaid', group: 3 },
-        { id: 'paid', labelKey: 'compta:factures.filters.paid', group: 3 },
-        { id: 'overdue', labelKey: 'compta:factures.filters.overdue', group: 3 },
+        { id: 'unpaid', labelKey: kind === 'credit_notes' ? 'compta:factures.creditFilters.unpaid' : 'compta:factures.filters.unpaid', group: 3 },
+        { id: 'paid', labelKey: kind === 'credit_notes' ? 'compta:factures.creditFilters.paid' : 'compta:factures.filters.paid', group: 3 },
+        { id: 'overdue', labelKey: kind === 'credit_notes' ? 'compta:factures.creditFilters.overdue' : 'compta:factures.filters.overdue', group: 3 },
       ],
       groupBys: [
         { id: 'supplier', labelKey: b('columns.supplier') },

@@ -773,7 +773,6 @@ html[data-customer] .o-list-view[data-bureau] {
     min-block-size: var(--bureau-hit);
   }
   .o-selection__count { block-size: auto; }
-  .o-search-panel__item { white-space: normal; overflow-wrap: anywhere; }
   .o-list[data-phone-cards] thead tr {
     padding-inline: 0;
     column-gap: var(--mo-s-1);

@@ -8,6 +8,7 @@ import { ErrorState, Loading } from '../../views/states/states';
 import { MultiEntry, SaveError, SelectEntry } from './DirectoryFields';
 import { configKey } from './directory-model';
 import './directory-settings.css';
+import '../tag-colors.css';
 
 type RecordKey = { id: string; kind: 'customer' | 'supplier' };
 type Current = OpOutput<typeof contactClassificationGet>;

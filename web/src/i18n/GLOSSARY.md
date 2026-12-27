@@ -36,8 +36,8 @@ Printed and sent texts (PDF, payroll documents, e-mail, WhatsApp, reminders) rea
 |---|---|---|---|
 | Draft | Brouillon | مسودة | |
 | Confirm | Confirmer | تأكيد | |
-| Validate, approve | Valider, Approuver | المصادقة، مصادق عليه | معتمد، اعتماد، تصديق |
-| Check by a second person | Vérification | التدقيق | |
+| Validate, approve | Valider, Approuver | المصادقة، مصادق عليه | معتمد، اعتماد، تصديق، الموافق عليها |
+| Check by a second person | Vérification, « À vérifier » | التدقيق، « للتدقيق » | للمراجعة، تمت المراجعة |
 | Posted | Comptabilisé | مقيّدة | مقيّدة محاسبياً |
 | Paid | Payé | مؤدى | مدفوع |
 | Payment | Paiement, règlement | أداء | دفع (الدفعة is a stock batch) |
@@ -66,7 +66,7 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 | Person in charge | Responsable | المسؤول | |
 | Administrator | Administrateur | المدير | |
 | Checker | Vérificateur | المدقّق | |
-| Client of a public works contract | Maître d'ouvrage | صاحب المشروع | |
+| Client of a public works contract | Maître d'ouvrage | صاحب المشروع | Acheteur public، المشتري العمومي |
 
 ## Places and organisation
 

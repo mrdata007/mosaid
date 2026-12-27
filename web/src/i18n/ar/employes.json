@@ -1,4 +1,9 @@
 {
+  "filterSets": {
+    "tacheron": "عمال بالمهمة",
+    "journalier": "عمال مياومون",
+    "permanent": "دائمون"
+  },
   "app": "الموظفون",
   "menu": {
     "employes-menu": "الموظفون",

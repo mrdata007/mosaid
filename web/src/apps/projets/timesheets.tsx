@@ -47,8 +47,8 @@ const LIST_LIMIT = 80;
 export const LINE_SEARCH = {
   filters: [
     { id: 'mine', labelKey: pk('filters.myLines'), group: 1 },
-    { id: 'draft', labelKey: pk('lineStatus.draft'), group: 2 },
-    { id: 'validated', labelKey: pk('lineStatus.validated'), group: 2 },
+    { id: 'draft', labelKey: pk('filterSets.draftLines'), group: 2 },
+    { id: 'validated', labelKey: pk('filterSets.validatedLines'), group: 2 },
     { id: 'overlap', labelKey: pk('filters.overlap'), group: 3 },
   ],
   groupBys: [

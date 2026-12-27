@@ -237,7 +237,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await search.fill('');
     await expect(rows).toHaveCount(50);
     await page.getByRole('checkbox', { name: lang === 'fr' ? 'Sélectionner cette page' : 'تحديد هذه الصفحة' }).check();
-    const approve = page.getByRole('button', { name: lang === 'fr' ? 'Approuver la sélection' : 'الموافقة على المحدد' });
+    const approve = page.getByRole('button', { name: lang === 'fr' ? 'Approuver la sélection' : 'المصادقة على المحدد' });
     let releaseSelection!: () => void;
     const selection = new Promise<void>(resolve => { releaseSelection = resolve; });
     await page.route('**/v1/op/checks.bulk_ids', async route => { await selection; await route.fallback(); });
@@ -249,7 +249,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await page.getByRole('dialog').getByRole('button', { name: lang === 'fr' ? 'Confirmer' : 'تأكيد' }).click();
     await page.locator('input[type=password]').fill('482913');
     await page.locator('button[type=submit]').click();
-    await expect(page.getByText(lang === 'fr' ? '503 approuvées' : 'تمت الموافقة على 503 بطاقات')).toBeVisible();
+    await expect(page.getByText(lang === 'fr' ? '503 approuvées' : 'تمت المصادقة على 503 بطاقات')).toBeVisible();
     const attempts = seen.filter(x => x.path.endsWith('/checks.decide_many')).map(x => x.body as { clientEventId: string; items: unknown[] });
     expect(attempts.map(x => x.items.length)).toEqual([100, 100, 100, 100, 100, 100, 3]);
     expect(new Set(attempts.map(x => x.clientEventId)).size).toBe(6);

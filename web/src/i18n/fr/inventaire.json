@@ -1,4 +1,19 @@
 {
+  "filterSets": {
+    "damaged": "Rebuts",
+    "site": "Chantiers",
+    "vehicle": "Véhicules",
+    "warehouse": "Entrepôts",
+    "countCancelled": "Annulés",
+    "countPosted": "Validés",
+    "countDraft": "En cours",
+    "returnCancelled": "Annulés",
+    "returnDone": "Validés",
+    "returnDraft": "Brouillons",
+    "receiptCancelled": "Annulées",
+    "receiptDone": "Validées",
+    "receiptDraft": "Brouillons"
+  },
   "chooseReceipt": "Choisir une réception",
   "postedDeliveries": "Bons de livraison validés",
   "countProgress_one": "{{n}} sur {{count}} comptée",

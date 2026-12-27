@@ -11,14 +11,14 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
-import { formatNumber0 } from '../../i18n/format';
+import { formatNumber0, isolated } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { Hint } from './Hint';
 import { targetUrl } from './logic';
 
 /** 6667 -> « 67 % »: the rate in whole percent. */
-export const percent = (bp: number) => `${formatNumber0(Math.round(bp / 100))} %`;
+export const percent = (bp: number) => isolated(`${formatNumber0(Math.round(bp / 100))} %`);
 
 export function CalcTiles() {
   const { t } = useTranslation('accueil');

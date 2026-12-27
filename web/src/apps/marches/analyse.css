@@ -473,6 +473,16 @@
   table-layout: auto;
 }
 
+/* ten columns: tighter cells, so the last one stays on a 1280 screen */
+html .o-mp-full .o-mp-full__table :is(th, td) {
+  padding-inline: var(--mo-s-2);
+}
+
+/* a table wider than its card scrolls inside it */
+.o-mp-full__scroll {
+  overflow-x: auto;
+}
+
 .o-mp-full__table td {
   white-space: normal;
 }

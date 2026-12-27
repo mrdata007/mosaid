@@ -1,4 +1,10 @@
 {
+  "filterSets": {
+    "connector": "Assistants IA (connecteurs)",
+    "shop": "Téléphones d'atelier",
+    "web": "Navigateurs",
+    "phone": "Téléphones"
+  },
   "enrolStatus": "État du code",
   "codeActive": "Actif",
   "codeExpired": "Expiré",
@@ -510,7 +516,7 @@
       "state": "Statut"
     },
     "filters": {
-      "shop": "Téléphone d'atelier",
+      "shop": "Téléphones d'atelier",
       "archived": "Archivés"
     },
     "search": {

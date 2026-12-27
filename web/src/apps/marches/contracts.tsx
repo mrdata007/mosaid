@@ -44,9 +44,9 @@ const statusBadge = (r: { status: ContractStatus }) => ({ tone: STATUS_TONE[r.st
 
 export const CONTRACT_SEARCH = {
   filters: [
-    ...CONTRACT_STATUSES.map((s) => ({ id: s, labelKey: contractStatusKey(s), group: 1 })),
-    { id: 'public', labelKey: mk('clientKind.public'), group: 2 },
-    { id: 'private', labelKey: mk('clientKind.private'), group: 2 },
+    ...CONTRACT_STATUSES.map((s) => ({ id: s, labelKey: mk(`filterSets.contract.${s}`), group: 1 })),
+    { id: 'public', labelKey: mk('filterSets.client.public'), group: 2 },
+    { id: 'private', labelKey: mk('filterSets.client.private'), group: 2 },
     { id: 'late', labelKey: mk('contract.filterLate'), group: 3 },
   ],
   groupBys: [

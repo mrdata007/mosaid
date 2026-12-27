@@ -261,7 +261,7 @@
     "empty": "لا يوجد أي يوم مُصادَق عليه هذا الشهر",
     "emptyHelp": "تُحتسب فقط أوراق الحضور المُصادَق عليها من طرف المكتب.",
     "noCnss": "بدون رقم CNSS",
-    "identityWaiting": "للمراجعة",
+    "identityWaiting": "للتدقيق",
     "identityRejected": "هوية مرفوضة",
     "siteDays": "{{name}}: {{days}} ي",
     "siteDaysHalf": "{{name}}: {{days}} ي + {{half}} نصف",

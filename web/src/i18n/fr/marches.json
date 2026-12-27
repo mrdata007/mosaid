@@ -1,4 +1,49 @@
 {
+  "filterSets": {
+    "procedure": {
+      "autre": "Autres",
+      "bon_de_commande": "Bons de commande",
+      "consultation": "Consultations",
+      "concours": "Concours",
+      "aor": "Appels d'offres restreints",
+      "aoo": "Appels d'offres ouverts"
+    },
+    "decompte": {
+      "facture": "Facturés",
+      "approuve": "Approuvés",
+      "propose": "Proposés",
+      "brouillon": "Brouillons"
+    },
+    "client": {
+      "private": "Privés",
+      "public": "Publics"
+    },
+    "contract": {
+      "resilie": "Résiliés",
+      "solde": "Soldés",
+      "recu_definitif": "Réception définitive",
+      "recu_provisoire": "Réception provisoire",
+      "ajourne": "Ajournés",
+      "en_cours": "En cours",
+      "notifie": "Notifiés"
+    },
+    "guarantee": {
+      "saisie": "Saisies",
+      "liberee": "Libérées",
+      "a_liberer": "À libérer",
+      "active": "Actives",
+      "a_constituer": "À constituer"
+    },
+    "stage": {
+      "annule": "Annulés",
+      "perdu": "Perdus",
+      "gagne": "Gagnés",
+      "depose": "Déposés",
+      "preparation": "Préparation",
+      "etude": "Étude",
+      "repere": "Repérés"
+    }
+  },
   "configNav": {
     "domains": "Domaines",
     "trades": "Métiers",
@@ -8,7 +53,7 @@
     "jump": "Aller à…",
     "profile": "Profil",
     "qualifications": "Qualifications",
-    "buyers": "Acheteurs",
+    "buyers": "Maîtres d'ouvrage",
     "templates": "Modèles",
     "wordHint": "Mots séparés par des virgules",
     "amounts": "Montants TTC et caution bancaire"
@@ -2703,7 +2748,7 @@
     "searchHint": "Nom du client",
     "hint": "Le maître d'ouvrage avec qui le marché sera conclu.",
     "none": "— Aucun client lié —",
-    "public": "Acheteurs publics",
+    "public": "Maîtres d'ouvrage publics",
     "others": "Autres clients",
     "create": "Créer le client « {{name}} »",
     "unlinked": "Aucun client lié",
@@ -2719,7 +2764,7 @@
     "non": "Non"
   },
   "buyers": {
-    "title": "Acheteurs publics",
+    "title": "Maîtres d'ouvrage publics",
     "help": "Les clients marqués comme maîtres d'ouvrage publics sont proposés comme maître d'ouvrage d'un nouvel appel d'offres.",
     "add": "Ajouter un maître d'ouvrage public",
     "edit": "Modifier le maître d'ouvrage public",
@@ -2743,7 +2788,7 @@
     "saved": "Maître d'ouvrage public enregistré",
     "removed": "Maître d'ouvrage public retiré",
     "noneYet": "Aucun maître d'ouvrage public n'est encore enregistré.",
-    "goConfig": "Ajouter des acheteurs publics"
+    "goConfig": "Ajouter des maîtres d'ouvrage publics"
   },
   "next": {
     "projectTitle": "Créer le projet",

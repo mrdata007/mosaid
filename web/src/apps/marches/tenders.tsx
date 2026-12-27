@@ -63,7 +63,7 @@ export const TENDER_SEARCH = {
     { id: 'mine', labelKey: mk('filters.mine'), group: 1 },
     { id: 'due_week', labelKey: mk('filters.dueWeek'), group: 1 },
     { id: 'open', labelKey: mk('filters.open'), group: 2 },
-    ...(['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule'] as const).map((s) => ({ id: s, labelKey: stageKey(s), group: 3 })),
+    ...(['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule'] as const).map((s) => ({ id: s, labelKey: mk(`filterSets.stage.${s}`), group: 3 })),
   ],
   groupBys: [
     { id: 'stage', labelKey: mk('groupBy.stage') },

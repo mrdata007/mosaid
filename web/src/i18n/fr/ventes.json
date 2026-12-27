@@ -81,8 +81,8 @@
     },
     "filters": {
       "mine": "Mes devis",
-      "draft": "Devis",
-      "sent": "Devis envoyé",
+      "draft": "Brouillons",
+      "sent": "Devis envoyés",
       "accepted": "Commandes clients",
       "refused": "Refusés",
       "expired": "Expirés"

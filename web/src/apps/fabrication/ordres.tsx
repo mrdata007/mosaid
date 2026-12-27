@@ -119,8 +119,8 @@ export const ORDRES_LIST = defineList({
     filters: [
       // "À faire" of the reference = not done, not cancelled = our open runs
       { id: 'open', labelKey: k('filters.todo'), group: 1 },
-      { id: 'closed', labelKey: k('status.closed'), group: 1 },
-      { id: 'cancelled', labelKey: k('status.cancelled'), group: 1 },
+      { id: 'closed', labelKey: 'fabrication:filterSets.closed', group: 1 },
+      { id: 'cancelled', labelKey: 'fabrication:filterSets.cancelled', group: 1 },
       { id: 'abnormal', labelKey: k('filters.abnormal'), group: 2 },
       { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 3 },
       { id: 'late', labelKey: k('filters.late'), group: 4, stub: true },

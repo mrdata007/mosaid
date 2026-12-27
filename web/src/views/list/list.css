@@ -249,9 +249,6 @@
 
 .o-search-panel__item {
   position: relative;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   display: flex;
   align-items: center;
   gap: var(--mo-s-2);
@@ -289,11 +286,6 @@
   inline-size: var(--o-search-toggle-icon);
   block-size: var(--o-search-toggle-icon);
   margin-inline-start: var(--mo-s-2);
-}
-
-.o-search-panel__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .o-search-panel__select {

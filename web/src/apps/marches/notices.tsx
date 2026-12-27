@@ -140,7 +140,7 @@ export function useNoticeInput(): Record<string, unknown> {
 
 export const NOTICE_SEARCH: SearchDef = {
   filters: [
-    ...PROCEDURES.map((p) => ({ id: p, labelKey: mk(`procedure.${p}`), group: 1 })),
+    ...PROCEDURES.map((p) => ({ id: p, labelKey: mk(`filterSets.procedure.${p}`), group: 1 })),
     ...NATURES.map((x) => ({ id: x, labelKey: mk(`nature.${x}`), group: 2 })),
     { id: 'due_week', labelKey: nk('filters.dueWeek'), group: 3 },
     { id: 'due_month', labelKey: nk('filters.dueMonth'), group: 4 },

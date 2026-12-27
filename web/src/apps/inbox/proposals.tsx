@@ -2,6 +2,7 @@
 // ai_drafts.list shows only what the caller may see (per kind, server side). Buttons follow the person's codes:
 // a transfer is validated with stock.post (the client asks the PIN: the op is stepUp), a partner accepted with
 // partners.edit, a filing with drive.upload; refusing needs the same code (or being its author: the server says).
+import { folderNameLabel } from '../documents/folder-label';
 import { aiDraftsAccept, aiDraftsAcceptTransfer, aiDraftsList, aiDraftsReject, type AiDraftRow, type z } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -75,7 +76,7 @@ function Summary({ d }: { d: Draft }) {
   if (d.filing) {
     const f = d.filing;
     const what = [
-      f.folderName ? t('proposals.filing.folder', { folder: f.folderName }) : null,
+      f.folderName ? t('proposals.filing.folder', { folder: folderNameLabel(f.folderName) }) : null,
       f.tags.length > 0 ? t('proposals.filing.tags', { tags: f.tags.map((x) => x.name).join(', ') }) : null,
       f.recordType ? t('proposals.filing.link') : null,
     ].filter(Boolean);

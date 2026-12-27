@@ -101,7 +101,7 @@ it('locks the opposite choice on uncertain delivery and reuses the event ID, wit
 it('renders Arabic actions, isolated Western digits and a terminal expiry', async () => {
   await setLanguage('ar', document, '');
   const { onResolved } = show({ [approve]: { status: 409, body: { code: 'deadline_passed' } } });
-  const button = await screen.findByRole('button', { name: 'الموافقة' });
+  const button = await screen.findByRole('button', { name: 'المصادقة' });
   // right-to-left: the amount is isolated, so it is not drawn "DH 1 234,56"
   expect(screen.getByText('\u20661 234,56 DH\u2069')).toHaveAttribute('dir', 'ltr');
   fireEvent.click(button);
@@ -194,7 +194,7 @@ it.each([
   if (ar) await setLanguage('ar', document, '');
   const draft = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'journal_draft', id: quoteId }] } };
   const { onResolved } = show({ [approve]: draft }, true, false, false, allowed ? 'post' : 'view');
-  fireEvent.click(await screen.findByRole('button', { name: ar ? 'الموافقة' : 'Approuver' }));
+  fireEvent.click(await screen.findByRole('button', { name: ar ? 'المصادقة' : 'Approuver' }));
   await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
   if (allowed) expect(await screen.findByRole('link', { name: ar ? 'فتح مسودات OD' : 'Ouvrir les brouillons OD' }))
     .toHaveAttribute('href', '/a/comptabilite/journal-cgnc?new=OD');
@@ -210,7 +210,7 @@ it.each([
   if (arabic) await setLanguage('ar', document, '');
   const draft = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'ai_draft', id: quoteId }] } };
   const { onResolved } = show({ [approve]: draft }, true, false, allowed);
-  fireEvent.click(await screen.findByRole('button', { name: arabic ? 'الموافقة' : 'Approuver' }));
+  fireEvent.click(await screen.findByRole('button', { name: arabic ? 'المصادقة' : 'Approuver' }));
   await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
   if (allowed) expect(await screen.findByRole('link', { name: arabic ? 'فتح اقتراحات Mosaid IA' : 'Ouvrir les propositions de Mosaid IA' })).toHaveAttribute('href', '/a/inbox/propositions-ia');
   else expect(screen.queryByRole('link')).toBeNull();

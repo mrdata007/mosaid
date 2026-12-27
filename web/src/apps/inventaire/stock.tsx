@@ -260,10 +260,10 @@ export const EMPLACEMENTS_LIST = defineList({
   ],
   search: {
     filters: [
-      { id: 'warehouse', labelKey: 'inventaire:locationKind.warehouse', group: 1 },
-      { id: 'vehicle', labelKey: 'inventaire:locationKind.vehicle', group: 1 },
-      { id: 'site', labelKey: 'inventaire:locationKind.site', group: 1 },
-      { id: 'damaged', labelKey: 'inventaire:locationKind.damaged', group: 1 },
+      { id: 'warehouse', labelKey: 'inventaire:filterSets.warehouse', group: 1 },
+      { id: 'vehicle', labelKey: 'inventaire:filterSets.vehicle', group: 1 },
+      { id: 'site', labelKey: 'inventaire:filterSets.site', group: 1 },
+      { id: 'damaged', labelKey: 'inventaire:filterSets.damaged', group: 1 },
       { id: 'in_stock', labelKey: o('filters.inStock'), group: 2 },
     ],
     groupBys: [

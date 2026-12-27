@@ -1143,7 +1143,6 @@ html[data-customer] .tender-card {
 
 .tender-workboard .tender-overview h2 {
   font-size: var(--mo-text-lg);
-  overflow-wrap: anywhere;
 }
 
 .tender-workboard .tender-overview__heading > svg {
@@ -1222,7 +1221,8 @@ html[data-customer] .tender-workboard .o-dragboard {
   .o-mp-pay td.o-mp-date { white-space: nowrap; }
   .o-mp-pay th[data-col="base"] { inline-size: 7.5rem; }
   .o-mp-pay th[data-col="contract"] { inline-size: 5.25rem; }
-  .o-mp-pay th[data-col="daysLate"] { inline-size: 3.5rem; }
+  .o-mp-pay th[data-col="daysLate"] { inline-size: 4.75rem; }
+  .o-mp-pay th[data-col="interest"] { inline-size: 6.75rem; }
   /* a date keeps its whole column: the references, which may wrap, share what is left */
   .o-mp-pay th[data-col="date"] { inline-size: 6.5rem; }
 

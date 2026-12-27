@@ -655,9 +655,7 @@
   font-size: var(--mo-text-sm);
   font-weight: var(--mo-weight-bold);
   inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .mo-cap-qitem__meta {

@@ -3,7 +3,7 @@
 // (download, restore = a new version), the paper's type and dates (M-DO-31) and the log (owner / audit.view).
 // Buttons follow canWrite / canManage from drive_documents.get and the codes; a read-only company keeps
 // download only. The file is never fetched to draw anything: Aperçu / Télécharger open the file route on click.
-import { folderLabel } from './folder-label';
+import { folderLabel, folderNameLabel } from './folder-label';
 import {
   CALC_ANNEX_DOC_TYPE,
   driveDocumentsDeletePermanently,
@@ -245,7 +245,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
   const tags = tagLabels(categories, doc.tagIds);
   const offered = categoriesFor(categories, doc.folderId).flatMap((c) => c.tags.filter((t) => !doc.tagIds.includes(t.id)).map((t) => ({ id: t.id, text: `${c.name} > ${t.name}` })));
   const currentFolder = folders.find((f) => f.id === doc.folderId);
-  const currentLabel = currentFolder ? folderLabel(currentFolder) : doc.folderName ?? '';
+  const currentLabel = currentFolder ? folderLabel(currentFolder) : folderNameLabel(doc.folderName ?? '');
   const targets = writableFolders(folders);
   // the linked record's screen when the person may open it (a supplier payment opens the supplier payments, B7)
   const path = useRecordLink(doc.linkedType, doc.linkedId);

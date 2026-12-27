@@ -18,9 +18,11 @@ const EXCEPT: [RegExp, string[]][] = [
   // The printed document and the procurement procedure keep "Bon de commande" (the admin pages name the signed one).
   [/bons? de commande/i, [
     'achats:mail.orderIntro', 'achats:form.actions.emailPo', 'achats:form.actions.gear.print', 'achats:form.preview.doc',
-    'ventes:commandeForm.preview.doc', 'ventes:send.titleOrder', 'marches:procedure.bon_de_commande',
+    'ventes:commandeForm.preview.doc', 'ventes:send.titleOrder', 'marches:procedure.bon_de_commande', 'marches:filterSets.procedure.bon_de_commande',
     'parametres:letterhead.help', 'admin:onboarding.ownerPhoneHint', 'admin:onboarding.ownerWarn',
   ]],
+  // The procurement procedure is a « سند طلب » in the law.
+  [/سندات طلب/, ['marches:filterSets.procedure.bon_de_commande']],
   // « صنف » there means a class or a category, not a product.
   [/صنف/, ['employes:pay.fields.payProfile', 'marches:pv.category', 'marches:qualifications.class', 'marches:reco.reason.qualification_class']],
   // Payroll law: the employee's share and the labour-code fields of the payslip.
@@ -57,6 +59,7 @@ const FRENCH: [RegExp, string][] = [
   [/partiellement réglée?/i, 'Partiellement payée'],
   [/courriel/i, 'e-mail'],
   [/solde antérieur/i, "Solde d'ouverture"],
+  [/acheteurs? publics?/i, "Maître d'ouvrage"],
 ];
 /** An Arabic word, with the joined article and prepositions, not inside another word. */
 const word = (stem: string) => new RegExp(`(?<![\\u0621-\\u065f])(?:[وف]?[بكل]?(?:ال|لل)?)(?:${stem})(?![\\u0621-\\u065f])`);
@@ -67,6 +70,9 @@ const ARABIC: [RegExp, string][] = [
   [/المجموع الفرعي/, 'المجموع دون ضريبة'],
   [/الباقي المستحق|الباقي للأداء/, 'المبلغ المستحق'],
   [/رصيد سابق/, 'رصيد افتتاحي'],
+  [/(?<!قابلة )للمراجعة|تمت المراجعة|تمت مراجعة|مراجعة الأجور/, 'التدقيق'],
+  [/الموافق عليها|تمت الموافقة على/, 'المصادقة'],
+  [/المشترون|مشتر(?:ي|\u064d) عمومي|مشترين عموميين/, 'صاحب المشروع'],
   [/سندات? ?(ال)?طلب/, 'طلبية'],
   [word('صنف|أصناف'), 'منتج'],
   [word('منتوج|منتوجات'), 'منتج'],

@@ -62,9 +62,9 @@ export const EMPLOYES_LIST = defineLocalList({
   search: {
     // E-01 filters that our data backs: the kind (Mosaid), Sans n° CNSS, Archivé
     filters: [
-      { id: 'permanent', labelKey: k('kind.permanent'), group: 1 },
-      { id: 'journalier', labelKey: k('kind.journalier'), group: 1 },
-      { id: 'tacheron', labelKey: k('kind.tacheron'), group: 1 },
+      { id: 'permanent', labelKey: k('filterSets.permanent'), group: 1 },
+      { id: 'journalier', labelKey: k('filterSets.journalier'), group: 1 },
+      { id: 'tacheron', labelKey: k('filterSets.tacheron'), group: 1 },
       { id: 'no_cnss', labelKey: k('filters.noCnss'), group: 2 },
       { id: 'archived', labelKey: k('filters.archived'), group: 3 },
       { id: 'photo_missing', labelKey: k('filters.photoMissing'), group: 4 },

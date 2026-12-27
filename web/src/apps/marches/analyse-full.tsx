@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import { CURRENCY_LABEL, formatMoney, formatNumber0 } from '../../i18n/format';
+import { CURRENCY_LABEL, formatMoney, formatNumber0, isolated } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { monthLabel } from '../../views/analysis/labels';
 import { dateText } from '../../views/form/parse';
@@ -238,7 +238,7 @@ const activityCols = <R extends Activity>(first: Col<R>, extra: Col<R>[] = []): 
   { key: 'submitted', head: ft('measure.submitted'), num: true, cell: (r) => num(r.submitted) },
   { key: 'won', head: ft('measure.won'), num: true, cell: (r) => num(r.won) },
   { key: 'lost', head: ft('measure.lost'), num: true, cell: (r) => num(r.lost) },
-  { key: 'rate', head: ft('rate'), num: true, cell: (r) => rateText(r.ratePct) },
+  { key: 'rate', head: ft('rate'), num: true, cell: (r) => isolated(rateText(r.ratePct)) },
   { key: 'wonCentimes', head: ft('measure.wonCentimes'), num: true, strong: true, cell: (r) => money(r.wonCentimes) },
   ...extra,
 ];
@@ -256,7 +256,7 @@ export function OverviewTab({ period }: { period: AnalysePeriod }) {
     <div className="o-mp-full">
       <Span from={v.from} to={v.to} />
       <Tiles label={ft('results')}>
-        <Tile label={ft('rate')} value={rateText(c.ratePct)} note={ft('wonOf', { won: num(c.won), total: num(c.won + c.lost) })} before={compare(c.ratePct, p.ratePct, rateText)} />
+        <Tile label={ft('rate')} value={isolated(rateText(c.ratePct))} note={ft('wonOf', { won: num(c.won), total: num(c.won + c.lost) })} before={compare(c.ratePct, p.ratePct, (v) => isolated(rateText(v)))} />
         <Tile label={ft('measure.wonCentimes')} value={dirhams(c.wonCentimes)} before={compare(c.wonCentimes, p.wonCentimes, dirhams)} />
         <Tile label={ft('lostMoney')} value={dirhams(c.lostCentimes)} before={compare(c.lostCentimes, p.lostCentimes, dirhams)} />
         <Tile label={ft('measure.submitted')} value={num(c.submitted)} before={compare(c.submitted, p.submitted, num)} />

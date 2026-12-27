@@ -210,18 +210,6 @@
   line-height: 18px;
 }
 
-.o-crm-tag[data-color]:not([data-color="0"]) { color: #1e1b2e; }
-.o-crm-tag[data-color="1"] { background: #f4c4c4; }
-.o-crm-tag[data-color="2"] { background: #f9d9b6; }
-.o-crm-tag[data-color="3"] { background: #f6ecb0; }
-.o-crm-tag[data-color="4"] { background: #c4e6f0; }
-.o-crm-tag[data-color="5"] { background: #d9cbe8; }
-.o-crm-tag[data-color="6"] { background: #f5d0c4; }
-.o-crm-tag[data-color="7"] { background: #c0e5df; }
-.o-crm-tag[data-color="8"] { background: #c8d5f0; }
-.o-crm-tag[data-color="9"] { background: #efc4d6; }
-.o-crm-tag[data-color="10"] { background: #cce8c4; }
-.o-crm-tag[data-color="11"] { background: #e2d2ec; }
 
 .o-crm-chip {
   padding: 0 6px;

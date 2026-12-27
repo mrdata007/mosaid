@@ -13,7 +13,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n, LOCALE } from '../../i18n';
-import { formatMoney } from '../../i18n/format';
+import { formatMoney, isolated } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { searchFold } from '../../lib/search-fold';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -483,7 +483,7 @@ function VatTables({ v, ttc, isRange = false }: { v: Vat; ttc: boolean; isRange?
                     <td>{sideText(l.side)}</td>
                     <td data-label={col('source')}>{codeText(label, 'source', l.source)}</td>
                     <td data-num data-label={col('rate')}>
-                      {rateText(l.vatRateBp)}
+                      {isolated(rateText(l.vatRateBp))}
                     </td>
                     <td data-num data-label={col('base')}>
                       <Money centimes={l.baseHtCentimes} />

@@ -10,12 +10,12 @@
     "waiting_many": "{{count}} إدخالًا للإرسال",
     "waiting_other": "{{count}} إدخال للإرسال",
     "sending": "جارٍ الإرسال…",
-    "check_zero": "لا شيء للمراجعة",
-    "check_one": "إدخال واحد للمراجعة",
-    "check_two": "إدخالان للمراجعة",
-    "check_few": "{{count}} إدخالات للمراجعة",
-    "check_many": "{{count}} إدخالًا للمراجعة",
-    "check_other": "{{count}} إدخال للمراجعة",
+    "check_zero": "لا شيء للتدقيق",
+    "check_one": "إدخال واحد للتدقيق",
+    "check_two": "إدخالان للتدقيق",
+    "check_few": "{{count}} إدخالات للتدقيق",
+    "check_many": "{{count}} إدخالًا للتدقيق",
+    "check_other": "{{count}} إدخال للتدقيق",
     "others": "عمل شخص آخر ينتظر على هذا الهاتف",
     "open": "عرض"
   },
@@ -26,12 +26,12 @@
     "sent_few": "أُرسلت {{count}} إدخالات",
     "sent_many": "أُرسل {{count}} إدخالًا",
     "sent_other": "أُرسل {{count}} إدخال",
-    "refused_zero": "لا شيء للمراجعة",
-    "refused_one": "إدخال واحد للمراجعة",
-    "refused_two": "إدخالان للمراجعة",
-    "refused_few": "{{count}} إدخالات للمراجعة",
-    "refused_many": "{{count}} إدخالًا للمراجعة",
-    "refused_other": "{{count}} إدخال للمراجعة"
+    "refused_zero": "لا شيء للتدقيق",
+    "refused_one": "إدخال واحد للتدقيق",
+    "refused_two": "إدخالان للتدقيق",
+    "refused_few": "{{count}} إدخالات للتدقيق",
+    "refused_many": "{{count}} إدخالًا للتدقيق",
+    "refused_other": "{{count}} إدخال للتدقيق"
   },
   "state": {
     "online": "متصل",
@@ -52,7 +52,7 @@
     "openRollCalls": "فتح الحضور"
   },
   "check": {
-    "title": "للمراجعة",
+    "title": "للتدقيق",
     "help": "لم يسجل Mosaid هذه الإدخالات. اختاروا ما يجب فعله."
   },
   "others": {

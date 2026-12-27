@@ -1,4 +1,9 @@
 {
+  "filterSets": {
+    "tacheron": "Tâcherons",
+    "journalier": "Journaliers",
+    "permanent": "Permanents"
+  },
   "app": "Employés",
   "menu": {
     "employes-menu": "Employés",

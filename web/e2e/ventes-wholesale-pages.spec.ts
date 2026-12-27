@@ -76,6 +76,9 @@ test('scope: own settings stay read-only, inherited access reflects the server r
 });
 
 for (const lang of ['fr', 'ar']) {
+  // In Arabic a percent is isolated, so that it is drawn "20 %".
+  const pct = (value: string) => (lang === 'ar' ? `\u2066${value}\u2069` : value);
+
   test(`discount limits (${lang}): own rows stay locked and the applied percentage follows saved changes`, async ({ page, isMobile }) => {
     const base = defaultOps({ permissions: office });
     const sales = wholesaleServer({ create: base.find((e) => e.op === quotesCreate)!, update: base.find((e) => e.op === quotesUpdate)! });
@@ -95,7 +98,7 @@ for (const lang of ['fr', 'ar']) {
     const applied = row.locator('td:last-child');
     const own = row.getByRole('textbox');
     const save = roles.getByRole('button', { name: lang === 'fr' ? 'Enregistrer' : 'حفظ' });
-    await expect(applied).toHaveText('0,00 %');
+    await expect(applied).toHaveText(pct('0,00 %'));
     expect(await role.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
     await role.fill('101');
     await expect(role).toHaveAttribute('aria-invalid', 'true');
@@ -105,17 +108,17 @@ for (const lang of ['fr', 'ar']) {
     await role.fill('5,25');
     await expect(save).toBeEnabled();
     await role.press('Enter');
-    await expect(applied).toHaveText('5,25 %');
+    await expect(applied).toHaveText(pct('5,25 %'));
     await expect(roles.getByRole('status')).toHaveText(lang === 'fr' ? 'Enregistré' : 'تم الحفظ');
     await expect(own).toHaveValue('');
     await own.fill('0');
     await fits(page);
     await row.getByRole('button').click();
-    await expect(applied).toHaveText('0,00 %');
+    await expect(applied).toHaveText(pct('0,00 %'));
     await expect(own).toHaveValue('0');
     await own.fill('');
     await own.press('Enter');
-    await expect(applied).toHaveText('5,25 %');
+    await expect(applied).toHaveText(pct('5,25 %'));
     await fits(page);
   });
 
@@ -148,14 +151,14 @@ for (const lang of ['fr', 'ar']) {
       release();
     }
 
-    await expect(applied).toHaveText('5,25 %');
+    await expect(applied).toHaveText(pct('5,25 %'));
     await expect(role).toHaveValue('9,75');
     await expect(save).toBeEnabled();
     await expect(roles.getByRole('status')).toHaveCount(0);
     expect(seen.filter((r) => r.path === path)).toHaveLength(1);
 
     await save.click();
-    await expect(applied).toHaveText('9,75 %');
+    await expect(applied).toHaveText(pct('9,75 %'));
     await expect(roles.getByRole('status')).toHaveText(lang === 'fr' ? 'Enregistré' : 'تم الحفظ');
     await expect(save).toHaveCount(0);
     expect(seen.filter((r) => r.path === path).map((r) => r.body)).toEqual([

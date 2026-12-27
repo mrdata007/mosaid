@@ -88,7 +88,7 @@ export function PaymentsTable({ contractId, state }: { contractId: string | null
             <th className="o-list__head" data-col="date">{label(mk('pay.dueOn'))}</th>
             <th className="o-list__head" data-col="date">{label(mk('pay.paidOn'))}</th>
             <th className="o-list__head o-mp-num" data-col="daysLate">{label(mk('pay.daysLate'))}</th>
-            <th className="o-list__head o-mp-num">{label(mk('pay.interest'))}</th>
+            <th className="o-list__head o-mp-num" data-col="interest">{label(mk('pay.interest'))}</th>
             <th className="o-list__head">{label(mk('pay.state'))}</th>
           </tr>
         </thead>

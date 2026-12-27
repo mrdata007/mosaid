@@ -1,4 +1,17 @@
 {
+  "filterSets": {
+    "docTypes": {
+      "assurance": "التأمينات",
+      "certificat_qualification": "شهادات التأهيل والتصنيف",
+      "references": "شهادات المراجع",
+      "pouvoirs": "التفويضات",
+      "statuts": "الأنظمة الأساسية",
+      "registre_commerce": "السجلات التجارية (RC)",
+      "attestation_cnss": "شهادات CNSS",
+      "attestation_fiscale": "الشهادات الجبائية"
+    },
+    "expired": "منتهية الصلاحية"
+  },
   "chooseArea": "اختيار مساحة",
   "noCategories": "لا توجد فئات",
   "library": {

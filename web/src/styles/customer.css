@@ -1538,6 +1538,14 @@ html[data-customer] .design-ranges button[aria-pressed='true'] {
   }
 }
 
+/* A column heading, a tab and a badge break between words only, also inside a sheet or a list that breaks anywhere. */
+@media (width >= 48em) {
+  html[data-customer] :is(th, [role='tab'], .o-badge, .o-mp-chip) {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+
 /* Marchés publics. The board and list keep the same entry points on the office and site screens. */
 .tender-overview {
   display: flex;

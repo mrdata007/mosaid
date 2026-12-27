@@ -57,8 +57,11 @@ export function formatLongDate(date: Date, language: string): string {
   return moroccoFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long' })(date);
 }
 
-/** In a right-to-left page a bare "107,25 DH" among Arabic words is drawn "DH 107,25": it is isolated left-to-right. */
-const isolated = (amount: string): string => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? `\u2066${amount}\u2069` : amount);
+/** Every bare "20 %" of an Arabic sentence, isolated: unisolated it is drawn "% 20". A run already isolated is left. */
+export const isolatePercents = (text: string): string => text.replace(/(?<![\u2066\d.,+\-−])([+\-−]?\d+(?:[.,]\d+)?[ \u00a0]?%)(?![\u2069\d])/g, '\u2066$1\u2069');
+
+/** In a right-to-left page a bare "107,25 DH" among Arabic words is drawn "DH 107,25": it is isolated left-to-right. Percents built in code go through it too. */
+export const isolated = (amount: string): string => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? `\u2066${amount}\u2069` : amount);
 
 export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string {
   if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');

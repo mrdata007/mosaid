@@ -20,6 +20,7 @@ import {
 } from './directory-model';
 import '../../views/bureau/bureau.css';
 import './directory-settings.css';
+import '../tag-colors.css';
 
 const colorKey = (index: number) => `crm:colors.${index}` as LabelKey;
 

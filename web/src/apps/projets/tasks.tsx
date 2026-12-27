@@ -43,12 +43,12 @@ const STATE_BADGE: Record<TaskStateId, { tone: 'neutral' | 'warning' | 'success'
 export const TASK_SEARCH = {
   filters: [
     { id: 'mine', labelKey: pk('filters.myTasks'), group: 1 },
-    { id: 'unassigned', labelKey: pk('filters.unassigned'), group: 1 },
+    { id: 'unassigned', labelKey: pk('filterSets.unassignedTasks'), group: 1 },
     { id: 'high', labelKey: pk('filters.high'), group: 2 },
     { id: 'late', labelKey: pk('filters.late'), group: 3 },
     { id: 'open', labelKey: pk('filters.openTasks'), group: 4 },
     { id: 'closed', labelKey: pk('filters.closedTasks'), group: 4 },
-    { id: 'archived', labelKey: pk('filters.archived'), group: 5 },
+    { id: 'archived', labelKey: pk('filterSets.archivedTasks'), group: 5 },
   ],
   groupBys: [
     { id: 'assignees', labelKey: pk('groupBy.assignees'), stub: true as const },

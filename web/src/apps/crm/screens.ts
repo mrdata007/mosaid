@@ -8,6 +8,7 @@ import { ClientsRedirect, MesDevisRedirect, ReasonsPage, SettingsPage, StagesPag
 import { ACTIVITES_LIST, ANALYSE_LIST, OPP_FORM, PIPELINE_LIST, PREVISION_KANBAN, PREVISION_LIST } from './opportunities';
 import { TeamsPage } from './TeamsPage';
 import './crm.css';
+import '../tag-colors.css';
 
 export const SCREENS: AppScreens = {
   pipeline: { list: PIPELINE_LIST, kanban: PIPELINE_KANBAN, form: OPP_FORM },

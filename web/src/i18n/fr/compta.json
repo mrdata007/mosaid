@@ -1,4 +1,13 @@
 {
+  "filterSets": {
+    "lcn": "LCN",
+    "transfer": "Virements",
+    "cheque": "Chèques",
+    "cash": "Espèces",
+    "slipCancelled": "Annulées",
+    "slipDone": "Déposées",
+    "slipDraft": "Brouillons"
+  },
   "otherChannels": "Autres actions",
   "favoriteChannel": "Contact principal",
   "accountSummary": "Solde et relevé",
@@ -596,7 +605,7 @@
       "paid": "Payées",
       "overdue": "En retard"
     },
-    "creditFilters": {"mine": "Mes avoirs", "draft": "Brouillons", "posted": "Comptabilisés", "cancelled": "Annulés", "unpaid": "Impayés", "paid": "Payés", "overdue": "En retard"},
+    "creditFilters": {"mine": "Mes avoirs", "draft": "Brouillons", "posted": "Comptabilisés", "cancelled": "Annulés", "unpaid": "Non payés", "paid": "Payés", "overdue": "En retard"},
     "groupBy": {
       "customer": "Client",
       "status": "Statut"

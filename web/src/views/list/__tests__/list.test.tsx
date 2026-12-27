@@ -234,11 +234,11 @@ describe('search', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByRole('menuitemcheckbox', { name: 'Mes devis' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveFocus();
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' })).toHaveFocus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(lastQuery().filters).toEqual(['draft']));
-    expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText('Devis', { selector: '.o-facet__values' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Brouillons', { selector: '.o-facet__values' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(toggle).toHaveFocus();
@@ -248,10 +248,10 @@ describe('search', () => {
     const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis envoyé' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis envoyés' }));
     await waitFor(() => expect(lastQuery().filters).toEqual(['draft', 'sent']));
-    expect(screen.getByText('Devis ou Devis envoyé')).toBeInTheDocument();
+    expect(screen.getByText('Brouillons ou Devis envoyés')).toBeInTheDocument();
   });
 
   it('favourites: save the current search, it is listed and applies', async () => {
@@ -264,7 +264,7 @@ describe('search', () => {
     await user.type(name, 'Mes brouillons');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(screen.getByRole('menuitem', { name: 'Mes brouillons' })).toBeInTheDocument();
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis' })); // untick
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' })); // untick
     await waitFor(() => expect(router.state.location.search).toBe('?f='));
     await user.click(screen.getByRole('menuitem', { name: 'Mes brouillons' }));
     await waitFor(() => expect(router.state.location.search).toBe('?f=draft'));

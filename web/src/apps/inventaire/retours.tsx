@@ -86,9 +86,9 @@ export const RETOURS_LIST = defineList({
   search: {
     filters: [
       { id: 'mine', labelKey: k('filters.mine'), group: 1 },
-      { id: 'draft', labelKey: p('status.draft'), group: 2 },
-      { id: 'posted', labelKey: p('status.done'), group: 2 },
-      { id: 'cancelled', labelKey: p('status.cancelled'), group: 2 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.returnDraft', group: 2 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.returnDone', group: 2 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.returnCancelled', group: 2 },
     ],
     groupBys: [
       { id: 'reason', labelKey: k('columns.reason') },

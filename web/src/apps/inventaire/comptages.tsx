@@ -203,9 +203,9 @@ export const AJUSTEMENTS_LIST = defineList({
   ],
   search: {
     filters: [
-      { id: 'draft', labelKey: k('status.draft'), group: 1 },
-      { id: 'posted', labelKey: k('status.posted'), group: 1 },
-      { id: 'cancelled', labelKey: k('status.cancelled'), group: 1 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.countDraft', group: 1 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.countPosted', group: 1 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.countCancelled', group: 1 },
     ],
     groupBys: [
       { id: 'location', labelKey: k('columns.location') },

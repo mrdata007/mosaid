@@ -1,4 +1,19 @@
 {
+  "filterSets": {
+    "damaged": "تالفة",
+    "site": "أوراش",
+    "vehicle": "مركبات",
+    "warehouse": "مستودعات",
+    "countCancelled": "ملغاة",
+    "countPosted": "مصادق عليها",
+    "countDraft": "جارية",
+    "returnCancelled": "ملغاة",
+    "returnDone": "مصادق عليها",
+    "returnDraft": "مسودات",
+    "receiptCancelled": "ملغاة",
+    "receiptDone": "مصادق عليها",
+    "receiptDraft": "مسودات"
+  },
   "chooseReceipt": "اختيار استلام",
   "postedDeliveries": "وصولات التسليم المصادق عليها",
   "countProgress_zero": "تم عدّ {{n}} من {{count}}",
@@ -88,12 +103,12 @@
     "todo_few": "{{count}} قيد المعالجة",
     "todo_many": "{{count}} قيد المعالجة",
     "todo_other": "{{count}} قيد المعالجة",
-    "toCheck_zero": "{{count}} للمراجعة",
-    "toCheck_one": "{{count}} للمراجعة",
-    "toCheck_two": "{{count}} للمراجعة",
-    "toCheck_few": "{{count}} للمراجعة",
-    "toCheck_many": "{{count}} للمراجعة",
-    "toCheck_other": "{{count}} للمراجعة",
+    "toCheck_zero": "{{count}} للتدقيق",
+    "toCheck_one": "{{count}} للتدقيق",
+    "toCheck_two": "{{count}} للتدقيق",
+    "toCheck_few": "{{count}} للتدقيق",
+    "toCheck_many": "{{count}} للتدقيق",
+    "toCheck_other": "{{count}} للتدقيق",
     "firstCount": {
       "title": "الجرد",
       "value": "قيمة المخزون",
@@ -265,7 +280,7 @@
       "supplierRef": "مرجع المورّد"
     },
     "filters": {
-      "needsCheck": "للمراجعة"
+      "needsCheck": "للتدقيق"
     },
     "fields": {
       "supplier": "استلام من",
@@ -278,7 +293,7 @@
     "posted": "تمت المصادقة على الاستلام: المنتجات أصبحت في المخزون",
     "banner": {
       "over": "أكثر مما تبقّى استلامه في الطلبية: تحقّق من الكميات قبل المصادقة.",
-      "needsCheck": "للمراجعة: تم إدخال هذا الاستلام من هاتف أو صورة."
+      "needsCheck": "للتدقيق: تم إدخال هذا الاستلام من هاتف أو صورة."
     },
     "smart": {
       "po": "طلبية المورّد"

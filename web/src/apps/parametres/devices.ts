@@ -34,7 +34,7 @@ export const DEVICES_LIST = defineLocalList({
   ],
   page: (all, query) => devicesPage(all, query),
   search: {
-    filters: [...DEVICE_KINDS.map((x) => ({ id: x, labelKey: `parametres:deviceKind.${x}` as LabelKey, group: 1 })), { id: 'revoked', labelKey: k('filters.revoked'), group: 2 }],
+    filters: [...DEVICE_KINDS.map((x) => ({ id: x, labelKey: `parametres:filterSets.${x}` as LabelKey, group: 1 })), { id: 'revoked', labelKey: k('filters.revoked'), group: 2 }],
     groupBys: [],
     searchFields: [
       { id: 'label', labelKey: k('search.label') },

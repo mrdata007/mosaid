@@ -78,9 +78,9 @@ export const LIVRAISONS_LIST = defineList({
   search: {
     filters: [
       { id: 'mine', labelKey: p('filters.mine'), group: 1 },
-      { id: 'draft', labelKey: p('status.draft'), group: 2 },
-      { id: 'posted', labelKey: p('status.done'), group: 2 },
-      { id: 'cancelled', labelKey: p('status.cancelled'), group: 2 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.receiptDraft', group: 2 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.receiptDone', group: 2 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.receiptCancelled', group: 2 },
       { id: 'to_invoice', labelKey: k('filters.toInvoice'), group: 3 },
       { id: 'late', labelKey: p('filters.late'), group: 4, stub: true },
       { id: 'backorders', labelKey: p('filters.backorders'), group: 5, stub: true },

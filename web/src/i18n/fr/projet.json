@@ -1,4 +1,10 @@
 {
+  "filterSets": {
+    "validatedLines": "Validées",
+    "draftLines": "Brouillons",
+    "archivedTasks": "Archivées",
+    "unassignedTasks": "Non assignées"
+  },
   "jumpStage": "Aller à une étape",
   "pendingHours": "En attente",
   "reviewEntry": "Examiner",

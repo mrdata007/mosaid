@@ -8,6 +8,7 @@
 // Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
 // MP1b: those three send expectedRev = the check's subjectRev; a 409 stale locks the buttons (reload).
 // Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
+import { isolated } from '../../i18n/format';
 import { billsGet, checksDecide, checksDecideCompanyLegal, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
@@ -228,7 +229,7 @@ function BillLines({ lines, caption, priceBasis }: { lines: readonly ShownLine[]
               {l.unitPriceCentimes === null ? '' : <Money centimes={l.unitPriceCentimes} />}
             </td>
             <td className="o-list__cell" data-num="" data-label={t('bill.vatRate')}>
-              {l.vatRateBp === null ? '' : `${formatQty(l.vatRateBp / 100).replace(/,00$/, '')} %`}
+              {l.vatRateBp === null ? '' : isolated(`${formatQty(l.vatRateBp / 100).replace(/,00$/, '')} %`)}
             </td>
             <td className="o-list__cell" data-num="" data-label={t('bill.lineHt')}>
               {lineHt(l) === null ? '' : <Money centimes={lineHt(l)!} />}

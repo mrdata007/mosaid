@@ -124,9 +124,9 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
   ],
   search: {
     filters: [
-      { id: 'draft', labelKey: p('status.draft'), group: 1 },
-      { id: 'posted', labelKey: p('status.done'), group: 1 },
-      { id: 'cancelled', labelKey: p('status.cancelled'), group: 1 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.returnDraft', group: 1 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.returnDone', group: 1 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.returnCancelled', group: 1 },
     ],
     groupBys: [
       { id: 'supplier', labelKey: k('columns.supplier') },

@@ -70,6 +70,7 @@ type LazyCatalogues = {
 export type LazyNamespace = keyof LazyCatalogues;
 type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shell; plan: typeof plan; admin: typeof admin } & LazyCatalogues;
 
+import { isolatePercents } from './format';
 import { applyDirection, saveLanguage, type AppLanguage } from './direction';
 import { preloadArabicFonts } from '../styles/preload-ar-font';
 
@@ -87,7 +88,16 @@ let arFiles: typeof import('./ar-files') | null = null;
 let arCorePromise: Promise<void> | null = null;
 
 export const i18n = i18next.createInstance();
-void i18n.use(initReactI18next).init({
+/** One form for a percent in Arabic, "20 %", whatever catalogue wrote it (format.ts). Only an Arabic sentence or a lone
+ * percent: a French label ("TVA 20 %") is isolated whole by the screen that shows it. */
+const needsIsolation = (text: string) => text.includes('%') && (/[\u0600-\u06ff]/.test(text) || /^[+\-−\d.,\s]+%$/.test(text));
+const arabicPercent = {
+  type: 'postProcessor' as const,
+  name: 'arabicPercent',
+  process: (text: string) => (i18n.language === 'ar' && typeof text === 'string' && needsIsolation(text) ? isolatePercents(text) : text),
+};
+void i18n.use(arabicPercent).use(initReactI18next).init({
+  postProcess: 'arabicPercent',
   lng: 'fr',
   fallbackLng: 'fr',
   ns: Object.keys(resources.fr),

@@ -108,9 +108,9 @@ export const RECEPTIONS_LIST = defineList({
   ],
   search: {
     filters: [
-      { id: 'draft', labelKey: p('status.draft'), group: 1 },
-      { id: 'posted', labelKey: p('status.done'), group: 1 },
-      { id: 'cancelled', labelKey: p('status.cancelled'), group: 1 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.receiptDraft', group: 1 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.receiptDone', group: 1 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.receiptCancelled', group: 1 },
       { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 2 },
       valuationFilter,
       { id: 'late', labelKey: p('filters.late'), group: 3, stub: true },

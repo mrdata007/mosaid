@@ -17,7 +17,8 @@ function onTop(el: HTMLDivElement, button: HTMLElement, align: 'start' | 'end') 
     const docH = window.visualViewport?.height ?? window.innerHeight;
     Object.assign(el.style, { position: 'fixed', inset: 'auto', margin: '0', insetBlockStart: '0px', left: '0px' });
     const below = docH - at.bottom - 12;
-    const up = el.offsetHeight > below && at.top > below;
+    // scrollHeight: the whole content, also once --menu-max-h has capped the box.
+    const up = Math.max(el.offsetHeight, el.scrollHeight) > below && at.top > below;
     el.style.setProperty('--menu-max-h', `${Math.max(140, Math.floor(up ? at.top - 12 : below))}px`);
     const leftEdge = (align === 'start') !== (getComputedStyle(el).direction === 'rtl');
     const left = leftEdge ? at.left : at.right - el.offsetWidth;
@@ -25,9 +26,13 @@ function onTop(el: HTMLDivElement, button: HTMLElement, align: 'start' | 'end') 
     el.style.insetBlockStart = `${Math.round(up ? Math.max(8, at.top - el.offsetHeight - 4) : at.bottom + 4)}px`;
   };
   place();
+  // A list that arrives after the menu opened ("Abonnés") changes its height: placed again.
+  const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+  sized?.observe(el);
   window.addEventListener('scroll', place, true);
   window.addEventListener('resize', place);
   return () => {
+    sized?.disconnect();
     window.removeEventListener('scroll', place, true);
     window.removeEventListener('resize', place);
   };
@@ -73,7 +78,12 @@ export function Dropdown({
     el.style.removeProperty('--menu-max-h');
     el.style.removeProperty('--menu-shift');
     // A table scrolls inside its own box and would cut a row's menu: it opens above the page instead (top layer).
-    if (root.current?.closest('td, th') && typeof el.showPopover === 'function') return onTop(el, btn.current!, align);
+    // The same for a button low in the window ("Abonnés" at the foot of a record, the last card of a board) whose menu would
+    // end below it, or may once its list has arrived: it opens upward when it does not fit.
+    const at = btn.current!.getBoundingClientRect();
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    const low = at.top > vh - at.bottom && (vh - at.bottom < 320 || el.getBoundingClientRect().bottom > vh - 8);
+    if ((low || root.current?.closest('td, th')) && typeof el.showPopover === 'function') return onTop(el, btn.current!, align);
     const clip = el.parentElement?.closest('main, [role="dialog"]')?.getBoundingClientRect();
     const docW = document.documentElement.clientWidth;
     const minX = Math.max(0, clip?.left ?? 0);
