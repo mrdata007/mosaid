@@ -120,6 +120,18 @@
   transform: scaleX(-1);
 }
 
+/* the arrows of both pagers: the icon brings no size of its own, so without this the button is empty. Mirrored in Arabic. */
+.o-inbox__pager .o-btn svg,
+.o-inbox-item__pager .o-btn svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+[dir='rtl'] .o-inbox__prev {
+  transform: none;
+}
+
 .o-inbox__muted {
   color: var(--o-color-muted);
 }
@@ -455,4 +467,15 @@
 
 @media (width >= 48em) {
   html[data-customer] .o-proposals > p.o-inbox__muted { margin-inline: var(--mo-s-7); }
+}
+
+/* the description takes what the two figures leave, and is read whole */
+.o-inbox-item__lines.o-list {
+  table-layout: auto;
+}
+
+.o-inbox-item__lines.o-list tr > :first-child {
+  inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
