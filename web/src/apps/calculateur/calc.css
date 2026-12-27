@@ -25,7 +25,7 @@
 .o-calc-unit { color: var(--o-color-muted); padding-inline-start: 4px; }
 .o-calc-formula { font-family: monospace; font-size: var(--mo-text-xs); }
 /* a formula is a text, not a figure: it starts at the left in both languages */
-.o-calc .o-field__input.o-calc-formula { text-align: left; }
+.o-calc .o-field__input.o-calc-formula { text-align: start; } /* the box is dir="ltr": start is its left */
 
 .o-calc-note {
   margin: 0;
