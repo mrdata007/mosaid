@@ -133,6 +133,26 @@ describe('from a message to the phone', () => {
     expect(JSON.stringify(said)).not.toContain('4821');
   });
 
+  it('a note under a record (1631): the person named is rung; neither the text nor which record', async () => {
+    const [cu] = await t.asAdmin((q) => q<{ id: string }>(
+      `INSERT INTO customers (company_id, name, photo_path, created_by) VALUES ($1, 'Hôtel Atlas', 'test/p.jpg', $2) RETURNING id::text AS id`, [A.companyId, A.userIds.owner]));
+    const ref = { recordType: 'customer', recordId: cu!.id };
+    expect((await op<{ userId: string }[]>('team_chat.work_people', 'achats', ref)).data.map((p) => p.userId)).toContain(A.userIds.ventes);
+    const before = sent.length;
+    expect((await op('notes.post', 'achats', { ...ref, body: '@Ventes le code est 4821', clientEventId: crypto.randomUUID(), mentions: [A.userIds.ventes] })).status).toBe(200);
+    await settle();
+    expect(sent).toHaveLength(before + 1);
+    const said = open(sent.at(-1)!.body);
+    expect(said).toMatchObject({ body: 'Vous a cité dans une note', work: cu!.id });
+    expect(JSON.stringify(said)).not.toMatch(/4821|Atlas/);
+    const state = () => op<{ workUnread: number }>('team_chat.state', 'ventes');
+    expect((await state()).data.workUnread).toBe(1);
+    expect((await op<object[]>('team_chat.work', 'ventes')).data).toMatchObject([{ ...ref, label: 'Hôtel Atlas', named: true, unread: 1 }]);
+    expect((await op('team_chat.work_read', 'ventes', ref)).status).toBe(200);
+    expect((await state()).data.workUnread).toBe(0);
+    expect((await op('team_chat.work_alerts', 'achats', { noteId: cu!.id })).status).toBe(404); // never a client's
+  });
+
   it('a service that is down: the message is sent all the same, the log names nobody; a dead address is forgotten', async () => {
     const read = () => op('team_chat.read', 'ventes', { chatId: chat, seq: '999' });
     for (const [status, code] of [[0, 'TypeError'], [500, 'push_500']] as const) {

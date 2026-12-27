@@ -198,6 +198,39 @@
   box-shadow: none;
 }
 
+/* "@": the colleagues who may open this record */
+.o-chatter__mentions {
+  display: grid;
+  margin-block-start: var(--mo-s-1);
+  padding: var(--mo-s-1);
+  border: var(--o-hairline) solid var(--mo-line);
+  border-radius: var(--design-radius);
+  background: var(--mo-surface);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    min-block-size: var(--design-hit);
+    padding-inline: var(--mo-s-3);
+    border: 0;
+    border-radius: var(--mo-s-2);
+    background: none;
+    color: var(--mo-text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  button:is(:hover, [aria-selected="true"]) { background: var(--design-selected); color: var(--design-selected-ink); }
+}
+
+.o-chatter__hint {
+  margin-block: var(--mo-s-2);
+  font-size: var(--mo-text-xs);
+  color: var(--mo-muted);
+}
+
 .o-chatter__composer-tools {
   display: flex;
   align-items: center;

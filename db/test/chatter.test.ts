@@ -67,6 +67,9 @@ const CALLS: Record<string, (type: string, id: string) => [string, unknown[]]> =
 // Drive (0064): the record type is a document's LINK, checked by app._drive_check_link (=
 // chatter_require read side) and app.drive_doc_visible (= _chatter_visible); test/drive-rights.test.ts.
 const NO_WALL = new Set([
+  // 1631: internal (revoked from app_user), each one runs the wall itself (_chatter_visible); the next two hold the wall of
+  // Messages too (company switch, office staff) and are tested with it in team-chat-work.test.ts.
+  '_chatter_label', '_work_open', '_chatter_visible_to', 'team_chat_work_people', 'team_chat_work_read',
   'record_activity_state', 'record_activity_states', '_chatter_table', '_chatter_visible',
   '_drive_check_link', 'drive_create_document_once', 'drive_doc_visible', 'drive_link_document',
   // 0101: internal keep rule of the bin / purge (no grant to app_user, reads no chatter)

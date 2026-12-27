@@ -78,8 +78,8 @@ export const CHATTER_ENTRIES = [
   }),
 
   registerOp(notesPost, {
-    sql: `SELECT app.post_note($1, $2, $3, $4)::text AS id`,
-    params: (i) => [i.recordType, i.recordId, i.body, i.clientEventId],
+    sql: `SELECT app.post_note($1, $2, $3, $4, $5::uuid[])::text AS id`,
+    params: (i) => [i.recordType, i.recordId, i.body, i.clientEventId, i.mentions],
     guard: { permission: 'chatter.post' },
     map: idOf,
   }),

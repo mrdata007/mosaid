@@ -1,7 +1,7 @@
-// The alerts of Messages (docs/messages.md). It shows what the server sent (who wrote, never what) and opens that chat.
+// The alerts of Messages (docs/messages.md). It shows what the server sent (who wrote, never what) and opens that chat, or the notes.
 // Nothing else: no file kept, no page answered (its scope, /alerts/, holds no page). Registered by src/apps/messages/alerts.ts
 // after the person said yes. The worker that opens the app without a connection is another one (sw.js).
-const CHAT = /^[0-9a-f-]{36}$/;
+const ID = /^[0-9a-f-]{36}$/;
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -12,22 +12,24 @@ self.addEventListener('push', (e) => {
   } catch {
     // an alert must always be shown: iPhone ends the permission of a silent one
   }
-  const chat = CHAT.test(a.chat) ? a.chat : '';
+  const chat = ID.test(a.chat) ? a.chat : '';
+  // a note under a document: its id only keeps one alert per document
+  const work = ID.test(a.work) ? a.work : '';
   e.waitUntil(self.registration.showNotification(String(a.title || 'Mosaid'), {
     body: String(a.body || ''),
     lang: a.lang === 'ar' ? 'ar' : 'fr',
     dir: 'auto',
     icon: '/icon-192.png',
-    tag: `chat-${chat}`,
+    tag: work ? `work-${work}` : `chat-${chat}`,
     renotify: true,
-    data: { chat },
+    data: { chat, notes: work !== '' },
   }));
 });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const { chat } = e.notification.data ?? {};
-  const to = `/a/messages/discussions${chat ? `?c=${chat}` : ''}`;
+  const { chat, notes } = e.notification.data ?? {};
+  const to = `/a/messages/discussions${chat ? `?c=${chat}` : notes ? '?v=notes' : ''}`;
   e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const app = open.find((c) => c.focused) ?? open.find((c) => c.visibilityState === 'visible') ?? open[0];

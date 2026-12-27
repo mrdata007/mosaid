@@ -22,7 +22,8 @@ export interface AlertKeys {
   publicKey: string;
   privateKey: KeyObject;
 }
-interface Target { id: string; endpoint: string; p256dh: string; auth: string; lang: 'fr' | 'ar'; chatId: string; title: string | null; authorName: string }
+type About = { chatId: string; title: string | null } | { recordId: string; named: boolean };
+type Target = { id: string; endpoint: string; p256dh: string; auth: string; lang: 'fr' | 'ar'; authorName: string } & About;
 
 const DELAY_MS = 5_000;
 const TIMEOUT_MS = 10_000;
@@ -69,8 +70,13 @@ export function vapidHeader(keys: AlertKeys, endpoint: string, contact: string, 
 }
 
 /** What the phone shows. web/public/alerts-sw.js only displays it. */
-export function alertText(t: Pick<Target, 'lang' | 'chatId' | 'title' | 'authorName'>): { title: string; body: string; chat: string; lang: string } {
+export function alertText(t: Pick<Target, 'lang' | 'authorName'> & About): { title: string; body: string; chat?: string; work?: string; lang: string } {
   const ar = t.lang === 'ar';
+  // a note under a record: neither its text nor which record
+  if ('recordId' in t) {
+    const body = t.named ? (ar ? 'أشار إليك في ملاحظة' : 'Vous a cité dans une note') : ar ? 'ملاحظة جديدة' : 'Nouvelle note';
+    return { title: t.authorName, body, work: t.recordId, lang: t.lang };
+  }
   const fresh = ar ? 'رسالة جديدة' : 'Nouveau message';
   return {
     title: t.title ?? t.authorName,
@@ -80,15 +86,17 @@ export function alertText(t: Pick<Target, 'lang' | 'chatId' | 'title' | 'authorN
   };
 }
 
-export type ChatAlerts = (token: string, messageId: string, log: { warn: (o: object, msg: string) => void }) => void;
+/** what: 'message' = team_chat.send, 'note' = notes.post (1631). */
+export type ChatAlerts = (token: string, what: 'message' | 'note', id: string, log: { warn: (o: object, msg: string) => void }) => void;
 
 export function makeChatAlerts(
   deps: ExecDeps & { keys: AlertKeys | null; contact: string; fetch?: PushFetch | undefined; delayMs?: number | undefined },
 ): ChatAlerts {
   const { keys, contact, fetch: send = fetch as unknown as PushFetch, delayMs = DELAY_MS, ...exec } = deps;
   const alerts = INTERNAL_REGISTRY.get('team_chat.alerts');
+  const workAlerts = INTERNAL_REGISTRY.get('team_chat.work_alerts');
   const gone = INTERNAL_REGISTRY.get('team_chat.push_gone');
-  if (!alerts || !gone) throw new Error('team_chat alert ops missing');
+  if (!alerts || !workAlerts || !gone) throw new Error('team_chat alert ops missing');
   if (!keys) return () => {};
 
   async function ring(token: string, to: Target): Promise<void> {
@@ -101,8 +109,8 @@ export function makeChatAlerts(
         'content-type': 'application/octet-stream',
         ttl: String(TTL_S),
         urgency: 'high',
-        // a phone that was off receives one alert per chat, the last one
-        topic: to.chatId.replaceAll('-', ''),
+        // a phone that was off receives one alert per chat or record, the last one
+        topic: ('chatId' in to ? to.chatId : to.recordId).replaceAll('-', ''),
       },
       body: encryptAlert(JSON.stringify(alertText(to)), to),
       redirect: 'error',
@@ -112,7 +120,7 @@ export function makeChatAlerts(
     else if (status >= 300) throw new Error(`push_${status}`);
   }
 
-  return (token, messageId, log) => {
+  return (token, what, id, log) => {
     const warn = (err: unknown) => {
       const e = err as { code?: unknown; name?: unknown; message?: unknown };
       const code = typeof e?.code === 'string' ? e.code : typeof e?.message === 'string' && /^push_\d+$/.test(e.message) ? e.message : String(e?.name ?? 'unknown');
@@ -120,7 +128,7 @@ export function makeChatAlerts(
     };
     setTimeout(() => {
       void (async () => {
-        const to = (await runOp(exec, alerts, token, { messageId })) as Target[];
+        const to = (await (what === 'message' ? runOp(exec, alerts, token, { messageId: id }) : runOp(exec, workAlerts, token, { noteId: id }))) as Target[];
         for (const r of await Promise.allSettled(to.map((x) => ring(token, x)))) if (r.status === 'rejected') warn(r.reason);
       })().catch(warn);
     }, delayMs).unref();

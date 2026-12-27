@@ -2,8 +2,8 @@
 import {
   companySetTeamChat, companyTeamChat, teamChatDelete, teamChatGet, teamChatGroupAdd, teamChatGroupCreate, teamChatGroupRemove, teamChatGroupRename, teamChatList,
   teamChatMonitorList, teamChatMonitorLog, teamChatMonitorThread, teamChatOpen, teamChatPeople, teamChatPushKey, teamChatPushOn, teamChatRead, teamChatSend,
-  teamChatState, teamChatThread,
-  type TeamChatMessageValue, type TeamChatPersonValue,
+  teamChatState, teamChatThread, teamChatWork, teamChatWorkPeople, teamChatWorkRead,
+  type TeamChatMessageValue, type TeamChatPersonValue, type TeamChatWorkRowValue,
 } from '@erp/contract';
 import { fixture } from '../../api/transport';
 
@@ -27,8 +27,9 @@ interface Chat {
   gone?: boolean;
 }
 
-export function messagesServer({ on = true, empty = false, alertKey = null, now = () => new Date() }: { on?: boolean; empty?: boolean; alertKey?: string | null; now?: () => Date } = {}) {
+export function messagesServer({ on = true, empty = false, alertKey = null, notes = [], now = () => new Date() }: { on?: boolean; empty?: boolean; alertKey?: string | null; notes?: TeamChatWorkRowValue[]; now?: () => Date } = {}) {
   let enabled = on;
+  const work = notes.map((n) => ({ ...n }));
   let next = 7200;
   const everybody = [ME, SALMA, OMAR, NADIA];
   const log: { id: string; at: string; viewerName: string; chatId: string }[] = [];
@@ -77,15 +78,24 @@ export function messagesServer({ on = true, empty = false, alertKey = null, now 
 
   return {
     chats,
+    /** The notes for the person, last first. */
+    work,
     /** A colleague writes: the next "anything new?" says so. */
     receive: (chatId: string, who: TeamChatPersonValue, text: string) => message(chat(chatId), who, text),
     entries: [
       fixture(teamChatState, ({ chatId }) => ({
         me: ME.userId, enabled, unread: enabled ? mine().reduce((n, c) => n + unread(c), 0) : 0,
         listMark: mine().map((c) => `${c.version}.${c.read}`).join('-'), chatMark: mine().find((c) => c.id === chatId)?.version.toString() ?? null,
+        workUnread: enabled ? work.reduce((n, r) => n + r.unread, 0) : 0, workMark: `${work.length}.${work.reduce((n, r) => n + r.unread, 0)}`,
       })),
       fixture(companyTeamChat, () => ({ on: enabled })),
       fixture(companySetTeamChat, (i) => ({ on: (enabled = i.on) })),
+      fixture(teamChatWork, () => work),
+      fixture(teamChatWorkPeople, () => [SALMA, OMAR]),
+      fixture(teamChatWorkRead, (i) => {
+        for (const r of work) if (r.recordId === i.recordId) Object.assign(r, { unread: 0, named: false });
+        return ok;
+      }),
       fixture(teamChatPushKey, () => ({ key: alertKey })),
       fixture(teamChatPushOn, () => ok),
       fixture(teamChatPeople, ({ q }) => everybody.filter((p) => p !== ME && p !== NADIA).filter(found(q))),

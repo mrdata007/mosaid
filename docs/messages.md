@@ -1,7 +1,7 @@
 # Messages between colleagues
 
 People of one company write to each other in MOSAID, one to one or in groups, with photos and PDF files.
-Code: migrations 1628 and 1629 (alerts), `contract/src/ops/team-chat.ts`, `api/src/registry/team-chat.ts`, `api/src/team-chat/alerts.ts`, `web/src/apps/messages/`.
+Code: migrations 1628, 1629 (alerts), 1630 and 1631 (chat on the work), `contract/src/ops/team-chat.ts`, `api/src/registry/team-chat.ts`, `api/src/team-chat/alerts.ts`, `web/src/apps/messages/`.
 
 ## Principles (Boss, 2026-12-27)
 
@@ -54,7 +54,26 @@ The open screen asks `team_chat.state` every 3 seconds and the counter in the ba
 - **Its own worker.** `web/public/alerts-sw.js` shows the alert and opens the chat. It keeps no file and answers no page; the offline mode has a separate one (`sw.js`), and turning offline off leaves the alerts alone.
 - **iPhone:** iOS 16.4 or later, and only once MOSAID is added to the home screen. The app says so.
 
+## Chat on the work (1630, 1631)
+
+The notes under a document (`views/chatter`) are the discussion of that document. What Messages adds to them:
+
+- **`@name` calls a colleague.** The list holds only office staff who may already open that document. Naming never gives access: `app._chatter_visible_to` asks the document's own rule as that person, and somebody who may not open it is told nothing, even when the id is sent by hand.
+- **Followers are told too.** Writing a note, or being named in one, makes one a follower. "Abonné(e)" stops it.
+- **Where one sees it.** The counter in the bar, Messages > Notes, and the phone ("Vous a cité dans une note", never the text). Opening the document's notes marks them read. A person who loses the right to the document loses the line at once.
+- **Marché folders** have notes (tab Notes, record type `marche_folder`, id of the project). They belong to the construction pack: pack off, they are hidden and tell nobody.
+- **Not private.** Whoever may open the document reads its notes, as before. No monitoring, no log.
+- **Messages off:** notes work as before, without `@`, and tell nobody.
+
+| Threat | Answer | Test |
+|---|---|---|
+| A name is used to show a document to somebody | no access, no line, no alert | `db/test/team-chat-work.test.ts`, `web/e2e/real-api/messages.spec.ts` |
+| The list of names tells who works elsewhere | only this company, only who may open this document | same |
+| An alert shows a price on a locked phone | author and "a note", never the text or the document | `api/test/team-chat-alerts.test.ts` |
+
 ## Known limits
+
+- One names at most 20 people in a note. Editing a note does not exist; a deleted note leaves the list.
 
 - A person with alerts on 10 devices has the oldest one replaced by the next.
 

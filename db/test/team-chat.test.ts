@@ -91,9 +91,14 @@ const CALLS: Record<string, [string, () => unknown[]]> = {
   team_chat_push_on: ['SELECT app.team_chat_push_on($1, $2, $3, $4)', () => phone('calls')],
   team_chat_push_gone: ['SELECT app.team_chat_push_gone($1, $2)', () => [randomUUID(), 'https://fcm.googleapis.com/x']],
   team_chat_alerts: ['SELECT * FROM app.team_chat_alerts($1)', () => [randomUUID()]],
+  // 1631 (team-chat-work.test.ts)
+  team_chat_work: ['SELECT * FROM app.team_chat_work()', () => []],
+  team_chat_work_people: [`SELECT * FROM app.team_chat_work_people('customer', $1)`, () => [randomUUID()]],
+  team_chat_work_read: [`SELECT app.team_chat_work_read('customer', $1)`, () => [randomUUID()]],
 };
-// answer without content: the state (needs the right), whether it is on, the owner's switch
-const NO_WALL = ['team_chat_state', 'team_chat_on', 'set_company_team_chat'];
+// answer without content: the state (needs the right), whether it is on, the owner's switch; 1631: zero notes without the right, and the phones to
+// alert for a note, asked by whoever wrote it, with or without Messages
+const NO_WALL = ['team_chat_state', 'team_chat_on', 'set_company_team_chat', 'team_chat_work_state', 'team_chat_work_alerts'];
 
 describe('rights, switch, wall', () => {
   it('the list above holds every function app_user may call', async () => {
@@ -105,7 +110,7 @@ describe('rights, switch, wall', () => {
   });
 
   it('no table is readable or writable by the app directly', async () => {
-    for (const tb of ['team_chats', 'team_chat_members', 'team_chat_messages', 'team_chat_files', 'team_chat_monitor_log', 'team_chat_push']) {
+    for (const tb of ['team_chats', 'team_chat_members', 'team_chat_messages', 'team_chat_files', 'team_chat_monitor_log', 'team_chat_push', 'record_note_tells']) {
       await expect(as(ctx(A, 'owner'), `SELECT * FROM ${tb}`)).rejects.toThrow('permission denied');
       await expect(as(ctx(A, 'owner'), `DELETE FROM ${tb}`)).rejects.toThrow('permission denied');
     }

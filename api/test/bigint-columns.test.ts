@@ -34,6 +34,7 @@ const REVIEWED = [
   'team_chat.monitor_thread',
   'team_chat.state',
   'team_chat.thread',
+  'team_chat.work',
   'tender_lines.price_from_calc',
   'tender_lines.price_from_estimate',
   'tenders.aggregate',

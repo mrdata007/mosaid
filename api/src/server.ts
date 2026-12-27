@@ -3,7 +3,7 @@ import { registerUbl } from './einvoice/routes.js';
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
 import { createHmac, createPublicKey, type KeyObject } from 'node:crypto';
 import { issueRegisterHealth } from './issue-register-health.js';
-import { teamChatSend } from '@erp/contract';
+import { notesPost, teamChatSend } from '@erp/contract';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -413,7 +413,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
         await fileCalcAnnexes(calcPdfDeps, token, (input.data as { id: string }).id, req.log);
       }
       // 1629: the phones of the people who have not read it a few seconds later; never waited for, never fails the message.
-      if (entry.op === teamChatSend) chatAlerts(token, (data as { id: string }).id, req.log);
+      if (entry.op === teamChatSend || entry.op === notesPost) chatAlerts(token, entry.op === notesPost ? 'note' : 'message', (data as { id: string }).id, req.log);
       let result: unknown = data;
       if (entry.op.name === 'portal.contacts_invite' && data && typeof data === 'object') {
         const inv = data as {

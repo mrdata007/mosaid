@@ -35,6 +35,11 @@ function op<T = unknown>(page: Page, name: string, input: object): Promise<{ sta
   );
 }
 
+// the pages ask for news by themselves: none may go on during the next test (one database connection for all)
+test.afterEach(async ({ browser }) => {
+  for (const c of browser.contexts()) await c.close();
+});
+
 const box = (page: Page) => page.getByRole('textbox', { name: 'Écrire un message' });
 const said = (page: Page, text: string) => page.locator('.mo-msg-item__text', { hasText: text });
 
@@ -225,4 +230,72 @@ test('real API Messages: alerts on the phone, from the tap to the chat it opens'
   await omar.goto('/a/messages/discussions?lang=fr');
   await omar.getByRole('button', { name: 'Désactiver les alertes' }).click();
   await expect(omar.getByRole('button', { name: 'Activer les alertes' })).toBeVisible();
+});
+
+test('real API Messages: @name in a note of a quote and of a Marché folder, the Notes tab, and nobody without the right', async ({ browser, request }) => {
+  test.setTimeout(180_000);
+  mkdirSync(SHOTS, { recursive: true });
+  const s = (await (await request.post(`${CONTROL}/messages/setup`)).json()) as Record<'owner' | 'ventes' | 'achats' | 'quote' | 'customer', string>;
+  const owner = await signIn(browser, s.owner);
+  expect((await op(owner, 'company.set_team_chat', { on: true })).status).toBe(200);
+  const salma = await signIn(browser, s.ventes, PHONE);
+  const omar = await signIn(browser, s.achats);
+  const note = (page: Page) => page.getByRole('textbox', { name: 'Enregistrer une note interne…' });
+
+  // the boss names Salma on the quote
+  await owner.goto(`/a/ventes/devis/${s.quote}`);
+  await owner.getByRole('button', { name: 'Note', exact: true }).click();
+  await note(owner).pressSequentially('Tu peux revoir le prix ? @salma ben');
+  await expect(owner.getByRole('option', { name: 'Salma Bennis' })).toBeVisible();
+  await owner.locator('.o-chatter').scrollIntoViewIfNeeded();
+  await owner.screenshot({ path: `${SHOTS}/note-at-fr-computer.png` });
+  await owner.keyboard.type('n');
+  await owner.keyboard.press('Enter');
+  await expect(note(owner)).toHaveValue('Tu peux revoir le prix ? @Salma Bennis ');
+  await owner.getByRole('button', { name: 'Publier' }).click();
+  await expect(owner.locator('.o-chatter').getByText('Tu peux revoir le prix ? @Salma Bennis')).toBeVisible();
+
+  // on her phone: the counter, the Notes tab, the quote at its notes; then nothing left to count
+  await salma.goto('/apps');
+  await salma.getByRole('link', { name: 'Messages : 1 non lu' }).click();
+  await expect(salma).toHaveURL(/v=notes$/);
+  const line = salma.getByRole('link', { name: /^@?\s*Devis/ });
+  await expect(line).toContainText('Karim Patron');
+  await salma.screenshot({ path: `${SHOTS}/notes-fr-phone.png` });
+  await line.click();
+  await expect(salma.getByText('Tu peux revoir le prix ? @Salma Bennis')).toBeInViewport();
+  await expect.poll(async () => (await op<{ workUnread: number }>(salma, 'team_chat.state', {})).data.workUnread).toBe(0);
+  // she answers without naming: the boss follows, it comes by itself on the open page
+  await salma.getByRole('button', { name: 'Note', exact: true }).click();
+  await note(salma).fill('تمت المراجعة، 48 000 درهم.');
+  await salma.screenshot({ path: `${SHOTS}/note-write-fr-phone.png` });
+  await salma.getByRole('button', { name: 'Publier' }).click();
+  await expect(owner.locator('.o-chatter').getByText('تمت المراجعة')).toBeVisible({ timeout: 30_000 });
+
+  // the folder: Omar may not open it, so he is not in the list and naming him by hand tells him nothing
+  const folder = (await op<{ id: string }>(owner, 'marche_folders.save', { clientEventId: crypto.randomUUID(), folderId: null, fields: { code: 'D-7', title: 'Lycée de Fès', customerId: s.customer } })).data.id;
+  await owner.goto(`/a/marches/dossiers?id=${folder}`);
+  await owner.getByRole('tab', { name: 'Notes' }).click();
+  await owner.getByRole('button', { name: 'Note', exact: true }).click();
+  await note(owner).pressSequentially('Livraison lundi @');
+  await expect(owner.getByRole('option', { name: 'Salma Bennis' })).toBeVisible();
+  await expect(owner.getByRole('option', { name: /عمر/ })).toHaveCount(0);
+  await owner.screenshot({ path: `${SHOTS}/folder-at-fr-computer.png` });
+  await owner.getByRole('option', { name: 'Salma Bennis' }).click();
+  await owner.getByRole('button', { name: 'Publier' }).click();
+  const record = { recordType: 'marche_folder', recordId: folder };
+  const me = (await op<{ me: string }>(omar, 'team_chat.state', {})).data.me;
+  const forced = await op(owner, 'notes.post', { ...record, body: '@عمر', clientEventId: crypto.randomUUID(), mentions: [me] });
+  expect(forced.status).toBe(200);
+  expect((await op(omar, 'chatter.thread', { ...record, before: null, limit: 20, q: null })).status).toBeGreaterThanOrEqual(400);
+  expect((await op<unknown[]>(omar, 'team_chat.work', {})).data).toEqual([]);
+  for (const [page, name] of [[salma, 'phone'], [owner, 'computer']] as const) {
+    await page.goto('/a/messages/discussions?v=notes&lang=ar');
+    await expect(page.locator('.mo-msg-row').first()).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/notes-ar-${name}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  }
+  await salma.getByRole('link', { name: /ملف/ }).click();
+  await expect(salma.getByText('Livraison lundi @Salma Bennis')).toBeInViewport();
+  await salma.screenshot({ path: `${SHOTS}/folder-ar-phone.png` });
 });

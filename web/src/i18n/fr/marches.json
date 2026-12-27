@@ -2383,7 +2383,8 @@
       "resume": "Vue d'ensemble",
       "depenses": "Dépenses",
       "produits": "Produits fabriqués",
-      "factures": "Factures et encaissements"
+      "factures": "Factures et encaissements",
+      "notes": "Notes"
     },
     "kpi": {
       "value": "Valeur du marché",

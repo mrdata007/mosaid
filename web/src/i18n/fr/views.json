@@ -281,6 +281,11 @@
     "editFollower": "Modifier l'abonnement",
     "removeFollower": "Retirer cet abonné",
     "notePlaceholder": "Enregistrer une note interne…",
+    "mention": {
+      "list": "Collègues à prévenir",
+      "hint": "Écrivez @ pour prévenir un collègue. Les abonnés sont prévenus aussi.",
+      "nobody": "Aucun autre collègue ne peut ouvrir ce document."
+    },
     "messagePlaceholder": "Envoyer un message aux abonnés…",
     "publish": "Publier",
     "send": "Envoyer",
@@ -408,7 +413,8 @@
       "document": "Document",
       "opportunity": "Opportunité",
       "calc_estimate": "Calcul de devis",
-      "public_contract": "Marché"
+      "public_contract": "Marché",
+      "marche_folder": "Dossier"
     }
   },
   "kanban": {

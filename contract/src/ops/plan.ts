@@ -271,7 +271,7 @@ export const MARCHES_CHECK_SUBJECTS: readonly string[] = Object.freeze([
   'decompte_approved',
 ]);
 
-export const MARCHES_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee', 'public_contract', 'decompte']);
+export const MARCHES_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee', 'public_contract', 'decompte', 'marche_folder']);
 /**
  * Chatter / notes / activities / followers / record documents on a Pro-only record (CRM opportunity,
  * product, project and its tasks (a chantier's thread is its project's), production run). Writes need 'pro';
@@ -877,6 +877,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'team_chat.push_key',
   'team_chat.state',
   'team_chat.thread',
+  'team_chat.work',
+  'team_chat.work_people',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 

@@ -1188,6 +1188,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'team_chat.monitor_list': async () => ({}),
   'team_chat.monitor_thread': async () => ({ chatId: randomUUID() }),
   'team_chat.monitor_log': async () => ({}),
+  'team_chat.work': async () => ({}),
+  'team_chat.work_people': async () => ITEM(),
+  'team_chat.work_read': async () => ITEM(),
   'team_chat.push_key': async () => ({}),
   'team_chat.push_on': async () => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${uniq()}`, p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22), lang: 'fr' }),
   // Marchés > Dossiers (1627): unknown folders, the right is what matters; save makes a real one

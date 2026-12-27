@@ -32,6 +32,7 @@ export type RecordKind =
   | 'tender'
   | 'guarantee'
   | 'public_contract'
+  | 'marche_folder'
   | 'calc_estimate';
 
 type Target = readonly [app: string, action: string];
@@ -64,6 +65,8 @@ export const RECORD_TARGETS: Readonly<Record<RecordKind, readonly Target[]>> = {
   tender: [['marches', 'appels-offres']],
   guarantee: [['marches', 'cautions']],
   public_contract: [['marches', 'contrats']],
+  // 1631: a folder of Marchés; its links come from its notes, so they open there
+  marche_folder: [['marches', 'dossiers']],
   // 1449: « À chiffrer » activities sit on a calculation; it opens in the Calculateur (?id=, like its own links)
   calc_estimate: [['calculateur', 'calculs']],
 };
@@ -72,6 +75,7 @@ const isKind = (type: string): type is RecordKind => Object.hasOwn(RECORD_TARGET
 function pathOf([app, action]: Target, id: string): string {
   const path = `/a/${app}/${action}`;
   if (app === 'documents') return path + '?doc=' + encodeURIComponent(id);
+  if (app === 'marches' && action === 'dossiers') return `${path}?id=${encodeURIComponent(id)}&tab=notes`;
   if (app === 'calculateur' || app === 'finance') return path + '?id=' + encodeURIComponent(id);
   return path + '/' + encodeURIComponent(id);
 }

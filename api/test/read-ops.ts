@@ -171,6 +171,8 @@ export const READ_OPS = new Set([
   'team_chat.push_key',
   'team_chat.state',
   'team_chat.thread',
+  'team_chat.work',
+  'team_chat.work_people',
   'chatter.thread',
   'activities.for_record',
   'money.director_access',

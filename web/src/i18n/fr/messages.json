@@ -28,6 +28,15 @@
     "pick": "Choisissez une discussion",
     "pickHelp": "Ou écrivez à un collègue avec « Nouveau message »."
   },
+  "work": {
+    "tab": "Notes",
+    "tabs": "Discussions ou notes",
+    "empty": "Aucune note pour vous",
+    "emptyHelp": "Quand un collègue vous cite avec @ dans une note, ou écrit sur un document que vous suivez, la ligne apparaît ici.",
+    "named": "On vous a cité",
+    "pick": "Choisissez une note",
+    "pickHelp": "Le document s'ouvre avec ses notes."
+  },
   "notice": "La direction de votre société peut lire toutes les discussions, même les messages supprimés. Chaque lecture est notée dans un journal.",
   "noticeShort": "La direction peut lire cette discussion.",
   "alerts": {

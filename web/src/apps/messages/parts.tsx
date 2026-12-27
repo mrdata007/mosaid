@@ -84,3 +84,15 @@ export function Thread({ items, me, watched, actionsOf }: { items: readonly Team
     </>
   );
 }
+
+/** Unread, as a number in a circle and in words. */
+export function Count({ n }: { n: number }) {
+  const { t } = useTranslation('messages');
+  if (n === 0) return null;
+  return (
+    <span className="mo-msg-row__count">
+      <span aria-hidden="true" dir="ltr">{n > 99 ? '99+' : n}</span>
+      <span className="design-sr">{t('list.unread', { count: n })}</span>
+    </span>
+  );
+}

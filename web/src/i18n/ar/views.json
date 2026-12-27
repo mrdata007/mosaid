@@ -289,6 +289,11 @@
     "editFollower": "تعديل المتابعة",
     "removeFollower": "إزالة هذا المتابع",
     "notePlaceholder": "تسجيل ملاحظة داخلية...",
+    "mention": {
+      "list": "زملاء لتنبيههم",
+      "hint": "اكتبوا @ لتنبيه زميل. المتابعون يُنبَّهون أيضًا.",
+      "nobody": "لا يمكن لأي زميل آخر فتح هذه الوثيقة."
+    },
     "messagePlaceholder": "إرسال رسالة إلى المتابعين...",
     "publish": "نشر",
     "send": "إرسال",
@@ -416,7 +421,8 @@
       "document": "مستند",
       "opportunity": "فرصة",
       "calc_estimate": "حساب تكلفة",
-      "public_contract": "صفقة"
+      "public_contract": "صفقة",
+      "marche_folder": "ملف"
     }
   },
   "kanban": {

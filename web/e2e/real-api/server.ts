@@ -165,8 +165,15 @@ createServer((req, res) => {
         for (const [who, name] of [['owner', 'Karim Patron'], ['ventes', 'Salma Bennis'], ['achats', 'عمر العلوي'], ['worker', 'Hassan Ouvrier']] as const)
           await q('UPDATE users SET display_name = $2 WHERE id = $1', [co.userIds[who], name]);
       });
+      // chat on the work: a quote; Salma may open Marché folders, Omar may not
+      const customer = (await seedPartners(t, co)).customer;
+      const quote = await t.asAdmin(async (q) => {
+        for (const right of ['tenders.view', 'contracts.view'])
+          await q('INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [co.companyId, co.roleIds.ventes, right]);
+        return (await q<{ id: string }>('INSERT INTO quotes (company_id, customer_id, prices_include_vat, created_by) VALUES ($1, $2, true, $3) RETURNING id::text AS id', [co.companyId, customer, co.userIds.owner]))[0]!.id;
+      });
       const code = (c: typeof co, who: 'owner' | 'ventes' | 'achats' | 'worker') => adminEnrolment(t.db, { companyId: c.companyId, userId: c.userIds[who], isShop: false, label: `e2e messages ${who}` });
-      return { owner: await code(co, 'owner'), ventes: await code(co, 'ventes'), achats: await code(co, 'achats'), worker: await code(co, 'worker'), other: await code(other, 'owner') };
+      return { owner: await code(co, 'owner'), ventes: await code(co, 'ventes'), achats: await code(co, 'achats'), worker: await code(co, 'worker'), other: await code(other, 'owner'), quote, customer };
     })().then(
       (payload) => {
         res.setHeader('Content-Type', 'application/json');

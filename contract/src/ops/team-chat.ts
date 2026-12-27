@@ -7,6 +7,7 @@
 // or no such chat); 403 forbidden_role (not the one who runs the group; not one's own message or older than 24 hours).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { ActivityRecordType, RecordType } from './chatter.js';
 import { Id, IdAnswer, Ok, Timestamp } from './common.js';
 
 export const TEAM_CHAT_MAX_FILES = 10;
@@ -29,7 +30,9 @@ export const TeamChatFile = z.strictObject({ fileId: Id, name: z.string(), mime:
 export const teamChatState = defineOp({
   name: 'team_chat.state',
   input: z.strictObject({ chatId: Id.nullable().default(null) }),
-  output: z.strictObject({ me: Id, enabled: z.boolean(), unread: z.number().int(), listMark: z.string(), chatMark: z.string().nullable() }),
+  output: z.strictObject({ me: Id, enabled: z.boolean(), unread: z.number().int(), listMark: z.string(), chatMark: z.string().nullable(),
+    /** Unread notes on records (team_chat.work), and the mark of that list. */
+    workUnread: z.number().int(), workMark: z.string() }),
 });
 
 /** Owner only: Messages on or off for the company. Off hides everything and deletes nothing. */
@@ -155,7 +158,33 @@ export const teamChatPushOn = defineOp({
   output: Ok,
 });
 
+// ---- chat on the work (1631): the notes under a record that name the caller or sit on a record they follow ----
+
+export const TeamChatWorkRow = z.strictObject({
+  recordType: ActivityRecordType,
+  recordId: Id,
+  /** The record's number or name; null when it has none yet. */
+  label: z.string().nullable(),
+  lastAt: Timestamp,
+  authorName: z.string(),
+  /** The start of the last note. */
+  body: z.string(),
+  unread: z.number().int(),
+  /** An unread note names the caller. */
+  named: z.boolean(),
+});
+export type TeamChatWorkRowValue = z.infer<typeof TeamChatWorkRow>;
+/** The last 50 records with a note for the caller. A record they may no longer open is left out. */
+export const teamChatWork = defineOp({ name: 'team_chat.work', input: z.strictObject({}), output: z.array(TeamChatWorkRow) });
+const WorkRef = z.strictObject({ recordType: RecordType, recordId: Id });
+/** The colleagues one can name with @ on this record: office staff who may open it. */
+export const teamChatWorkPeople = defineOp({ name: 'team_chat.work_people', input: WorkRef, output: z.array(TeamChatPerson) });
+export const teamChatWorkRead = defineOp({ name: 'team_chat.work_read', input: WorkRef, output: Ok });
+
 export const TEAM_CHAT_OPS = [
+  teamChatWork,
+  teamChatWorkPeople,
+  teamChatWorkRead,
   teamChatState,
   companySetTeamChat,
   companyTeamChat,

@@ -22,6 +22,9 @@ import {
   teamChatSend,
   teamChatState,
   teamChatThread,
+  teamChatWork,
+  teamChatWorkPeople,
+  teamChatWorkRead,
 } from '@erp/contract';
 import { z } from 'zod';
 import { registerOp, type RegistryEntry } from '../op-registry.js';
@@ -30,6 +33,7 @@ import { bool, idOf, int, iso, ok, str, strOrNull } from '../rows.js';
 const USE = { permission: 'team_chat.use' } as const;
 const MONITOR = { permission: 'team_chat.monitor' } as const;
 type Row = Record<string, unknown>;
+const people = (rows: Row[]) => rows.map((r) => ({ userId: str(r.user_id), displayName: str(r.display_name), facePhotoPath: strOrNull(r.face_photo_path) }));
 
 const page = (rows: Row[]) => ({
   hasMore: bool(rows.at(-1)?.more),
@@ -66,10 +70,11 @@ export const TEAM_CHAT_ENTRIES = [
   pushKeyEntry(null),
   registerOp(teamChatPushOn, { sql: `SELECT app.team_chat_push_on($1, $2, $3, $4)`, params: (i) => [i.endpoint, i.p256dh, i.auth, i.lang], guard: USE, map: ok }),
   registerOp(teamChatState, {
-    sql: `SELECT s.*, app.current_user_id() AS me FROM app.team_chat_state($1) s`,
+    sql: `SELECT s.*, w.*, app.current_user_id() AS me FROM app.team_chat_state($1) s CROSS JOIN app.team_chat_work_state() w`,
     params: (i) => [i.chatId],
     guard: USE,
-    map: (rows) => ({ me: str(rows[0]?.me), enabled: bool(rows[0]?.enabled), unread: int(rows[0]?.unread), listMark: str(rows[0]?.list_mark), chatMark: strOrNull(rows[0]?.chat_mark) }),
+    map: (rows) => ({ me: str(rows[0]?.me), enabled: bool(rows[0]?.enabled), unread: int(rows[0]?.unread), listMark: str(rows[0]?.list_mark), chatMark: strOrNull(rows[0]?.chat_mark),
+      workUnread: int(rows[0]?.work_unread), workMark: str(rows[0]?.work_mark) }),
   }),
   registerOp(companySetTeamChat, {
     sql: `SELECT app.set_company_team_chat($1) AS chat_on`,
@@ -83,7 +88,7 @@ export const TEAM_CHAT_ENTRIES = [
     sql: `SELECT * FROM app.team_chat_people($1)`,
     params: (i) => [i.q],
     guard: USE,
-    map: (rows) => rows.map((r) => ({ userId: str(r.user_id), displayName: str(r.display_name), facePhotoPath: strOrNull(r.face_photo_path) })),
+    map: people,
   }),
   registerOp(teamChatList, {
     sql: `SELECT * FROM app.team_chat_list()`,
@@ -163,6 +168,24 @@ export const TEAM_CHAT_ENTRIES = [
     guard: MONITOR,
     map: (rows) => rows.map((r) => ({ id: str(r.id), at: iso(r.at), viewerName: str(r.viewer_name), chat: watched(r, r.chat_id) })),
   }),
+  // 1631: chat on the work
+  registerOp(teamChatWork, {
+    sql: `SELECT * FROM app.team_chat_work()`,
+    params: () => [],
+    guard: USE,
+    map: (rows) =>
+      rows.map((r) => ({
+        recordType: str(r.record_type) as 'quote', recordId: str(r.record_id), label: strOrNull(r.label), lastAt: iso(r.last_at),
+        authorName: str(r.author_name), body: str(r.body), unread: int(r.unread), named: bool(r.named),
+      })),
+  }),
+  registerOp(teamChatWorkPeople, {
+    sql: `SELECT * FROM app.team_chat_work_people($1, $2)`,
+    params: (i) => [i.recordType, i.recordId],
+    guard: USE,
+    map: people,
+  }),
+  registerOp(teamChatWorkRead, { sql: `SELECT app.team_chat_work_read($1, $2)`, params: (i) => [i.recordType, i.recordId], guard: USE, map: ok }),
 ];
 
 // ---- internal (the /v1/files routes) ---------------------------------------------------------
@@ -193,18 +216,33 @@ export const teamChatAlerts = defineOp({
     id: z.uuid(), endpoint: z.string(), p256dh: z.string(), auth: z.string(), lang: z.enum(['fr', 'ar']), chatId: z.uuid(), title: z.string().nullable(), authorName: z.string(),
   })),
 });
+/** 1631: the same for a note under a record. */
+export const teamChatWorkAlerts = defineOp({
+  name: 'team_chat.work_alerts',
+  input: z.strictObject({ noteId: z.uuid() }),
+  output: z.array(z.strictObject({
+    id: z.uuid(), endpoint: z.string(), p256dh: z.string(), auth: z.string(), lang: z.enum(['fr', 'ar']), recordId: z.uuid(), named: z.boolean(), authorName: z.string(),
+  })),
+});
 export const teamChatPushGone = defineOp({ name: 'team_chat.push_gone', input: z.strictObject({ id: z.uuid(), endpoint: z.string() }), output: z.strictObject({ ok: z.literal(true) }) });
 
+const phoneOf = (r: Row) => ({
+  id: str(r.id), endpoint: str(r.endpoint), p256dh: str(r.p256dh), auth: str(r.auth), lang: r.lang === 'ar' ? ('ar' as const) : ('fr' as const), authorName: str(r.author_name),
+});
+
 export const TEAM_CHAT_INTERNAL_ENTRIES = [
+  // whoever writes a note, with or without Messages themselves
+  registerOp(teamChatWorkAlerts, {
+    sql: `SELECT * FROM app.team_chat_work_alerts($1)`,
+    params: (i) => [i.noteId],
+    guard: { permission: 'chatter.post' },
+    map: (rows) => rows.map((r) => ({ ...phoneOf(r), recordId: str(r.record_id), named: bool(r.named) })),
+  }),
   registerOp(teamChatAlerts, {
     sql: `SELECT * FROM app.team_chat_alerts($1)`,
     params: (i) => [i.messageId],
     guard: USE,
-    map: (rows) =>
-      rows.map((r) => ({
-        id: str(r.id), endpoint: str(r.endpoint), p256dh: str(r.p256dh), auth: str(r.auth), lang: r.lang === 'ar' ? ('ar' as const) : ('fr' as const),
-        chatId: str(r.chat_id), title: strOrNull(r.title), authorName: str(r.author_name),
-      })),
+    map: (rows) => rows.map((r) => ({ ...phoneOf(r), chatId: str(r.chat_id), title: strOrNull(r.title) })),
   }),
   registerOp(teamChatPushGone, { sql: `SELECT app.team_chat_push_gone($1, $2)`, params: (i) => [i.id, i.endpoint], guard: USE, map: ok }),
   registerOp(filesTeamChatKey, {

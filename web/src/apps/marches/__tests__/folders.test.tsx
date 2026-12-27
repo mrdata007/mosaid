@@ -219,10 +219,10 @@ describe('Dossiers (a folder)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Terminer le dossier' })).not.toBeInTheDocument();
   });
 
-  it('without the money rights: two tabs, no money, no button, and nothing hidden is asked', async () => {
+  it('without the money rights: three tabs, no money, no button, and nothing hidden is asked', async () => {
     const { calls } = renderAt(`${FOLDER}&tab=factures`, { codes: ['contracts.view', 'tenders.view'], server: { readOnly: true } });
     expect(await screen.findByRole('list', { name: "Vue d'ensemble" })).toBeInTheDocument();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(["Vue d'ensemble", 'Produits fabriqués']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(["Vue d'ensemble", 'Produits fabriqués', 'Notes']);
     for (const t of ['Encaissé', 'Bénéfice net', 'Dépenses par catégorie']) expect(screen.queryByText(t)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
     expect(calls('marche_folders.invoices')).toHaveLength(0);

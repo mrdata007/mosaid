@@ -15,7 +15,7 @@ export const FOLDERS_PATH = '/a/marches/dossiers';
 export const folderPath = (id: string, tab?: FolderTab) => `${FOLDERS_PATH}?id=${id}${tab && tab !== 'resume' ? `&tab=${tab}` : ''}`;
 export const PAGE_SIZE = 40;
 
-export const FOLDER_TABS = ['resume', 'depenses', 'produits', 'factures'] as const;
+export const FOLDER_TABS = ['resume', 'depenses', 'produits', 'factures', 'notes'] as const;
 export type FolderTab = (typeof FOLDER_TABS)[number];
 export const folderTab = (v: string | null): FolderTab => FOLDER_TABS.find((t) => t === v) ?? 'resume';
 

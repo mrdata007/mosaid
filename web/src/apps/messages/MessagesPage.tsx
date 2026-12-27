@@ -1,5 +1,5 @@
 // Messages: the conversations on one side, the open one on the other (a phone shows one at a time). The open conversation is
-// in the address (?c=), so Back closes it.
+// in the address (?c=), so Back closes it. ?v=notes: what colleagues wrote on the documents (WorkList.tsx).
 import { teamChatList, type TeamChatRowValue } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -15,7 +15,8 @@ import { useLive } from './live';
 import { listTime } from './logic';
 import { NewGroupDialog, NewMessageDialog } from './NewDialogs';
 import { useOutbox } from './outbox';
-import { chatName, Face } from './parts';
+import { chatName, Count, Face } from './parts';
+import { WorkList } from './WorkList';
 
 function Row({ row, me, open, now }: { row: TeamChatRowValue; me: string | null; open: boolean; now: number }) {
   const { t } = useTranslation('messages');
@@ -31,13 +32,8 @@ function Row({ row, me, open, now }: { row: TeamChatRowValue; me: string | null;
       <Face name={name} group={row.kind === 'group'} />
       <span className="mo-msg-row__name"><bdi>{name}</bdi></span>
       <time className="mo-msg-row__time" dateTime={row.lastAt} dir="ltr">{listTime(row.lastAt, new Date(now))}</time>
-      <span className="mo-msg-row__last"><bdi>{said}</bdi></span>
-      {row.unread > 0 && (
-        <span className="mo-msg-row__count">
-          <span aria-hidden="true" dir="ltr">{row.unread > 99 ? '99+' : row.unread}</span>
-          <span className="design-sr">{t('list.unread', { count: row.unread })}</span>
-        </span>
-      )}
+      <span className="mo-msg-row__last" dir="auto">{said}</span>
+      <Count n={row.unread} />
     </Link>
   );
 }
@@ -47,6 +43,7 @@ export function MessagesPage() {
   const cache = useQueryClient();
   const [params, setParams] = useSearchParams();
   const chatId = params.get('c');
+  const notes = params.get('v') === 'notes' && !chatId;
   const live = useLive(chatId);
   const list = useOp(teamChatList, {});
   const outbox = useOutbox();
@@ -71,8 +68,12 @@ export function MessagesPage() {
             <button type="button" className="o-btn o-btn--secondary" onClick={() => setStarting('group')}>{t('list.newGroup')}</button>
           </div>
         </header>
-        <nav className="mo-msg-side__list" aria-label={t('list.title')}>
-          {list.isPending ? <Loading rows={5} /> : !rows ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : rows.length === 0
+        <nav className="mo-msg-tabs" aria-label={t('work.tabs')}>
+          <Link to="?" replace aria-current={notes ? undefined : 'page'}>{t('list.title')}<Count n={live.data?.unread ?? 0} /></Link>
+          <Link to="?v=notes" replace aria-current={notes ? 'page' : undefined}>{t('work.tab')}<Count n={live.data?.workUnread ?? 0} /></Link>
+        </nav>
+        <nav className="mo-msg-side__list" aria-label={t(notes ? 'work.tab' : 'list.title')}>
+          {notes ? <WorkList /> : list.isPending ? <Loading rows={5} /> : !rows ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : rows.length === 0
             ? <Empty icon={<ChatIcon />} title={t('list.empty')} help={t('list.emptyHelp')} />
             : <ul>{rows.map((r) => <li key={r.id}><Row row={r} me={me} open={r.id === chatId} now={list.dataUpdatedAt} /></li>)}</ul>}
         </nav>
@@ -89,7 +90,7 @@ export function MessagesPage() {
           onDraft={(d) => setDrafts((all) => ({ ...all, [chatId]: d }))}
           onBack={() => setParams({})}
         />
-      ) : <div className="mo-msg-chat mo-msg-chat--none"><Empty icon={<ChatIcon />} title={t('list.pick')} help={t('list.pickHelp')} /></div>}
+      ) : <div className="mo-msg-chat mo-msg-chat--none"><Empty icon={<ChatIcon />} title={t(notes ? 'work.pick' : 'list.pick')} help={t(notes ? 'work.pickHelp' : 'list.pickHelp')} /></div>}
       {starting === 'message' && <NewMessageDialog onClose={() => setStarting(null)} onOpened={opened} />}
       {starting === 'group' && <NewGroupDialog onClose={() => setStarting(null)} onOpened={opened} />}
     </section>
