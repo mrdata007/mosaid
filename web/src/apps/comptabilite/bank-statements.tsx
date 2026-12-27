@@ -4,7 +4,7 @@ import {
   statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput, type z,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +30,7 @@ import './bank-statements.css';
 
 const separator = ' · ';
 const dateRange = ' – ';
+const STATUS_TONE = { proposed: 'info', needs_check: 'warning', balanced: 'info', reconciled: 'success', void: undefined } as const;
 
 function StatementAmount({ value }: { value: string }) {
   return (
@@ -626,9 +627,9 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
     )}
     {flagged && <p role="status">{t('accountant')}</p>}
     <div className="o-bank-line-actions">
-      {(mayConfirm || (flagged && keywordFlag && perms.has('cash.manage'))) && <button type="button" data-testid="bank-line-accountant" disabled={write.busy} onClick={() => void write.run('accountant' + lineId + !flagged,
+      {(mayConfirm || (flagged && keywordFlag && perms.has('cash.manage'))) && <button type="button" className="o-btn o-btn--secondary" data-testid="bank-line-accountant" disabled={write.busy} onClick={() => void write.run('accountant' + lineId + !flagged,
         clientEventId => client.callOp(bankAccountant, { clientEventId, lineId, flag: !flagged }))}>{t(flagged ? 'release' : 'accountant')}</button>}
-      {perms.has('bank.import') && <button type="button" data-testid="bank-line-personal" disabled={write.busy}
+      {perms.has('bank.import') && <button type="button" className="o-btn o-btn--secondary" data-testid="bank-line-personal" disabled={write.busy}
         onClick={() => void write.run('personal' + lineId, clientEventId => client.callOp(bankMarkPersonal, { clientEventId, lineId }))}>{t('personal')}</button>}
     </div>
     {write.error != null && <LinkError error={write.error} />}
@@ -656,21 +657,24 @@ export function BankStatements() {
       {accounts.isError && <ErrorState error={accounts.error} />}
       {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> :
         !statements.data.length ? null :
-          <ul>{statements.data.map(s => <li key={s.id}><button className="o-link" type="button" onClick={() => select(s.id)}>
-            {accounts.data?.find(a => a.id === s.accountId)?.label ?? t('account')}{separator}{formatDateValue(s.start)}{dateRange}{formatDateValue(s.end)}{separator}{t(s.status)}
+          <ul className="o-bank-statements">{statements.data.map(s => <li key={s.id}><button type="button" aria-current={s.id === id || undefined} onClick={() => select(s.id)}>
+            <span>{accounts.data?.find(a => a.id === s.accountId)?.label ?? t('account')}{separator}<bdi dir="ltr">{formatDateValue(s.start)}{dateRange}{formatDateValue(s.end)}</bdi></span>
+            <span className="o-badge" data-tone={STATUS_TONE[s.status]}>{t(s.status)}</span>
           </button></li>)}</ul>}
       {selected && <>
         <p>{t('opening')} <StatementAmount value={selected.opening} />{separator}{t('closing')} <StatementAmount value={selected.closing} /></p>
         {selected.checks.map((issue, i) => <p role="status" key={i}>{t(`issue_${issue.issue}` as const)}
           {'line' in issue && separator + issue.line}{'gap' in issue && <>{separator}<StatementAmount value={issue.gap} /></>}</p>)}
         {lines.isPending ? <Loading /> : lines.isError ? <ErrorState error={lines.error} /> :
-          <table className="o-list"><thead><tr><th>{t('date')}</th><th>{t('label')}</th><th>{t('amount')}</th></tr></thead>
-            <tbody>{lines.data.map(l => <tr key={l.id}><td>{formatDateValue(l.date)}</td><td><button className="o-link" type="button"
-              onClick={() => setLineId(l.id)}>{l.label}</button></td><td><StatementAmount value={l.amount} /></td></tr>)}</tbody></table>}
-        {selectedLine && <Matches key={selectedLine.id} lineId={selectedLine.id} accountId={selected.accountId} lineAmount={selectedLine.amount} incoming={BigInt(selectedLine.amount) > 0n}
-          keywordFlag={selectedLine.keywordFlag} flagged={selectedLine.accountantReview} balanced={selected.status === 'balanced'} />}
+          <table className="o-list o-bank-lines"><thead><tr><th>{t('date')}</th><th>{t('label')}</th><th data-money>{t('amount')}</th></tr></thead>
+            <tbody>{lines.data.map(l => <Fragment key={l.id}><tr data-selected={l.id === lineId || undefined}><td>{formatDateValue(l.date)}</td><td><button className="o-link" type="button"
+              aria-expanded={l.id === lineId} onClick={() => setLineId(l.id)}>{l.label}</button></td><td data-money><StatementAmount value={l.amount} /></td></tr>
+              {/* what can be done with a line opens under it, not below the last line of the statement */}
+              {l.id === selectedLine?.id && <tr className="o-bank-lines__detail"><td colSpan={3}><Matches lineId={l.id} accountId={selected.accountId} lineAmount={l.amount} incoming={BigInt(l.amount) > 0n}
+                keywordFlag={l.keywordFlag} flagged={l.accountantReview} balanced={selected.status === 'balanced'} /></td></tr>}
+            </Fragment>)}</tbody></table>}
         {perms.has('bank.reconcile') && perms.has('cash.manage') && selected.status !== 'void' &&
-          <details><summary>{t('voidAction')}</summary><button type="button" disabled={write.busy}
+          <details className="o-bank-void"><summary>{t('voidAction')}</summary><button type="button" className="o-btn o-btn--secondary" disabled={write.busy}
             onClick={() => void write.run('void' + id, clientEventId => client.callOp(bankVoid, { clientEventId, statementId: id }))}>{t('confirmVoid')}</button></details>}
         {write.error != null && <ErrorState error={write.error} />}
       </>}

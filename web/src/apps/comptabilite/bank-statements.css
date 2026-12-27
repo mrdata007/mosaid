@@ -150,3 +150,78 @@
   gap: var(--mo-s-3);
   margin-block-start: var(--mo-s-3);
 }
+
+/* Rapprocher › the statements: one bordered list, a row each, the state as its tag at the end */
+.o-bank-statements {
+  list-style: none;
+  margin: var(--mo-s-4) 0;
+  padding: 0;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  overflow: hidden;
+}
+
+.o-bank-statements li + li {
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-bank-statements button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-3);
+  inline-size: 100%;
+  min-block-size: var(--mo-s-10);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border: 0;
+  background: transparent;
+  color: var(--o-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-bank-statements button:hover,
+.o-bank-statements button[aria-current] {
+  background: var(--o-color-surface-2);
+}
+
+.o-bank-statements button[aria-current] {
+  font-weight: var(--mo-weight-bold);
+}
+
+/* the bank's own wording wraps inside its column; the amount never does */
+.o-bank-lines {
+  inline-size: 100%;
+}
+
+.o-bank-lines td .o-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  min-block-size: var(--mo-s-7);
+}
+
+.o-bank-lines [data-money] {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.o-bank-lines tr[data-selected],
+.o-bank-lines__detail {
+  background: var(--o-color-surface-2);
+}
+
+.o-bank-lines__detail > td {
+  white-space: normal;
+}
+
+.o-bank-void > summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mo-s-7);
+  margin-block: var(--mo-s-4) var(--mo-s-2);
+  cursor: pointer;
+}
