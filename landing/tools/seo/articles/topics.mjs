@@ -56,4 +56,7 @@ export const TOPICS = [
   ['ajournement-resiliation-marche-public-travaux', 'marches', 'logiciel-btp-suivi-chantier.html', null, 'Ajournement et résiliation d’un marché public de travaux au Maroc (CCAG-T)', '2026-12-24'],
   ['interets-moratoires-delai-paiement-marche-public', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Intérêts moratoires et délai de paiement des marchés publics au Maroc', '2026-12-24'],
   ['groupement-entreprises-marche-public-maroc', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Groupement d’entreprises en marché public au Maroc : conjoint, solidaire et convention', '2026-12-24'],
+  ['ccag-emo-maroc', 'marches', 'logiciel-marches-publics-maroc.html', null, 'CCAG-EMO au Maroc : champ d’application, règles clés et différences avec le CCAG-T', '2026-12-27'],
+  ['travaux-hors-bordereau-marche-public', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Travaux hors bordereau et travaux supplémentaires en marché public au Maroc', '2026-12-27'],
+  ['mowakaba-transport-2026', 'gestion', 'logiciel-erp-maroc.html', null, 'Mowakaba transport 2026 : soutien carburant, calendrier officiel et distinction avec Maroc PME', '2026-12-27'],
 ];

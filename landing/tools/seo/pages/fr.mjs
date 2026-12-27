@@ -105,7 +105,7 @@ export default enrichBuy(enrichMoney([
     ],
   },
   {
-    file: 'guide-marches-publics-maroc.html', lang: 'fr', updated, modified: '2026-12-24', crumb: 'Guide des marchés publics', parent: 'logiciel-marches-publics-maroc.html',
+    file: 'guide-marches-publics-maroc.html', lang: 'fr', updated, modified: '2026-12-27', crumb: 'Guide des marchés publics', parent: 'logiciel-marches-publics-maroc.html',
     title: 'Marchés publics Maroc : guide, CCAG-T et lexique | Mosaid',
     description: 'Décret 2-22-431 et CCAG-Travaux 2016 au Maroc : appel d’offres, CPS, BPDE, cautions, retenue de garantie, attachement, avenant et décompte expliqués.',
     h1: 'Marchés publics au Maroc : le guide des mots à connaître (décret 2-22-431 et CCAG-T)',
@@ -115,7 +115,7 @@ export default enrichBuy(enrichMoney([
     sections: [
       {
         id: 'cadre', h2: 'Le cadre : décret des marchés publics et CCAG', toc: 'Cadre',
-        body: `<p>Le décret des marchés publics au Maroc en vigueur est le décret n° 2-22-431 du 8 mars 2023, applicable depuis le 1<sup>er</sup> septembre 2023 ; on l’appelle souvent « décret marchés publics 2023 » (voir aussi notre <a href="guides/marches-publics-tpme-offre-basse-enregistrement.html">guide marchés réservés TPME 30 % et offre basse</a>). L’exécution des travaux relève en outre du cahier des clauses administratives générales, le CCAG-Travaux au Maroc (CCAG-T 2016, décret n° 2-14-394), et des clauses propres à chaque marché.</p>
+        body: `<p>Le décret des marchés publics au Maroc en vigueur est le décret n° 2-22-431 du 8 mars 2023, applicable depuis le 1<sup>er</sup> septembre 2023 ; on l’appelle souvent « décret marchés publics 2023 » (voir aussi notre <a href="guides/marches-publics-tpme-offre-basse-enregistrement.html">guide marchés réservés TPME 30 % et offre basse</a>). L’exécution des travaux relève en outre du cahier des clauses administratives générales, le <a href="guides/ccag-travaux-maroc.html">CCAG-Travaux au Maroc (CCAG-T 2016, décret n° 2-14-394)</a>, et des clauses propres à chaque marché. Pour les marchés d’études et de maîtrise d’œuvre, consultez notre article sur le <a href="articles/ccag-emo-maroc.html">CCAG-EMO au Maroc</a>.</p>
 <p>Les avis et les dossiers sont publiés sur le portail des marchés publics du Maroc, marchespublics.gov.ma, qui reste la source de référence.</p>
 <p class="doc__note">Ces définitions sont simplifiées. Elles ne remplacent ni les textes en vigueur ni le dossier de votre marché : en cas de doute, c’est le texte officiel qui s’applique.</p>`,
       },
@@ -140,7 +140,7 @@ export default enrichBuy(enrichMoney([
           ['ordre-service', 'Ordre de service de marché public : définition', 'Décision écrite du maître d’ouvrage adressée au titulaire, par exemple pour commencer, arrêter ou reprendre les travaux. Types, délais et réserves : <a href="articles/ordre-de-service-marche-public-maroc.html">ordre de service (OS) en marché public</a>.'],
           ['attachement', 'Attachement de travaux : définition', 'Constat écrit des quantités réellement exécutées. L’attachement de travaux au Maroc sert de base au décompte. Exemple et modèle : <a href="articles/attachements-decomptes-travaux.html">attachement des travaux et décompte</a>.'],
           ['retenue', 'Retenue de garantie', 'La retenue de garantie de travaux en marché public est une somme prélevée sur les paiements pour couvrir la réparation des défauts. Elle peut être remplacée par une caution lorsque les textes le permettent.'],
-          ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables. Les valeurs des index du mois et un calculateur sont sur notre page <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation et index de révision des prix 2026</a>. En cas de travaux supplémentaires, voir <a href="articles/avenant-marche-public-travaux.html">avenant de marché public au Maroc</a>.'],
+          ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables. Les valeurs des index du mois et un calculateur sont sur notre page <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation et index de révision des prix 2026</a>. En cas de travaux imprévus ou <a href="articles/travaux-hors-bordereau-marche-public.html">travaux hors bordereau</a>, voir <a href="articles/avenant-marche-public-travaux.html">avenant de marché public au Maroc</a> et notre <a href="modeles/modele-avenant-marche-public.html">modèle d’avenant Word</a>.'],
         ],
       },
       {

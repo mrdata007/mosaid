@@ -477,4 +477,108 @@ ${table(
   end: ['Suivez vos impayés et vos relances dans Mosaid', `Clients classés par montant dû et jours de retard, trois paliers de relance, messages préparés ou envoyés automatiquement par e-mail, pause par client. ${TRIAL}`],
 };
 
-export const TEMPLATE_PAGES = [ATTACHEMENT, DECOMPTE, BPDE, ACOMPTE, AVOIR, REMISE, RELANCE];
+const AVENANT = {
+  ...base,
+  file: 'modeles/modele-avenant-marche-public.html',
+  updated: '2026-12-27',
+  modified: '2026-12-27',
+  crumb: 'Modèle avenant marché public',
+  title: 'Modèle d’avenant marché public travaux (Word) | Mosaid',
+  description: 'Modèle d’avenant pour travaux supplémentaires en marché public au Maroc (CCAG-T art. 12 et 55) prêt à copier ou télécharger en Word, avec exemple chiffré.',
+  h1: 'Modèle d’avenant pour travaux supplémentaires (marché public au Maroc, Word)',
+  lead: 'Ce modèle d’avenant de marché public au Maroc permet de formaliser des travaux supplémentaires imprévus dans le cadre des articles 12 et 55 du CCAG-Travaux (décret n° 2-14-394). Il est prêt à copier dans Word ou à télécharger au format .docx, avec tous les champs entre crochets à adapter à votre cahier des prescriptions spéciales (CPS).',
+  card: ['Modèle d’avenant (travaux)', 'Word (.docx) + texte prêt à copier, champs [à remplir], art. 12 et 55 du CCAG-T et exemple en DH.'],
+  related: ['articles/avenant-marche-public-travaux.html', 'articles/travaux-hors-bordereau-marche-public.html', 'guides/ccag-travaux-maroc.html'],
+  sections: [
+    {
+      id: 'telecharger',
+      h2: 'Télécharger le modèle d’avenant en Word (.docx)',
+      toc: 'Télécharger',
+      body: `${download('modele-avenant-travaux-supplementaires.docx', 'modele-avenant-travaux-supplementaires.docx', 'trame complète d’avenant pour travaux supplémentaires (articles 12 et 55 du CCAG-T), champs entre crochets prêts à adapter.', 'Word (.docx)')}
+<p class="doc__note"><strong>Avertissement :</strong> ceci est un modèle général et indicatif. Il ne remplace pas la relecture du CPS de votre marché ni la validation juridique ou comptable de votre dossier avant signature.</p>
+<p>Pour bien distinguer les prestations imprévues des simples hausses de quantités, lisez aussi notre article sur les <a href="articles/travaux-hors-bordereau-marche-public.html">travaux hors bordereau</a> et notre guide <a href="articles/avenant-marche-public-travaux.html">avenant de marché public de travaux</a>.</p>`,
+    },
+    {
+      id: 'modele',
+      h2: 'Modèle d’avenant pour travaux supplémentaires (prêt à copier)',
+      toc: 'Modèle complet',
+      body: `<p>Copiez le texte ci-dessous dans Microsoft Word ou LibreOffice Writer, puis remplacez chaque mention entre crochets <code>[…]</code> par les informations exactes de votre contrat.</p>
+<p><strong>AVENANT N° [N°] AU MARCHÉ N° [N° du marché / année]</strong><br>
+Relatif à : [Objet exact du marché initial]<br>
+<em>Travaux supplémentaires (articles 12 et 55 du CCAG-Travaux — modèle indicatif)</em></p>
+<p><strong>Article 1 — Parties contractantes</strong><br>
+Entre le maître d’ouvrage : <strong>[Nom de l’administration / collectivité / établissement public]</strong>, représenté par [Nom, prénom et qualité], domicilié à [Adresse complète], ci-après « le Maître d’ouvrage », d’une part ;<br>
+Et l’entreprise titulaire : <strong>[Raison sociale]</strong>, [Forme juridique] au capital de [Montant] DH, représentée par [Nom, prénom et qualité], RC de [Ville] n° [N°], IF n° [N°], ICE n° [15 chiffres], CNSS n° [N°], taxe professionnelle n° [N°], RIB (24 chiffres) n° [RIB] auprès de [Banque / agence], domiciliée à [Adresse], ci-après « l’Entrepreneur », d’autre part. <em>(Si groupement : citer le mandataire et chaque membre.)</em></p>
+<p><strong>Article 2 — Rappel du marché initial</strong><br>
+Vu le marché n° [N° / année] ayant pour objet [Objet exact], exécuté à [Lieu d’exécution], approuvé le [Date] et notifié le [Date] (OS n° [N°]).<br>
+Montant initial : [Montant HT] DH HT — TVA ([Taux] %) : [Montant TVA] DH — Total : [Montant TTC] DH TTC.<br>
+Avenants antérieurs approuvés : [Néant / n° et montant HT]. Délai initial : [Durée] jours calendaires ou mois (OS de commencement n° [N°] du [Date]).<br>
+Texte de référence : CCAG-Travaux (décret n° 2-14-394 du 13 mai 2016) et CPS du marché.</p>
+<p><strong>Article 3 — Objet et motif</strong><br>
+Le présent avenant constate la nature, les prix et, le cas échéant, le délai d’exécution des travaux supplémentaires imprévus prescrits par ordre de service n° [N°] du [Date], selon les articles 12 et 55 du CCAG-Travaux et l’article 89 du décret n° 2-22-431.<br>
+Motif technique : [Décrire l’imprévu constaté, les plans modifiés et la référence du rapport technique].<br>
+Les parties constatent que ces travaux : (1) sont accessoires et ne changent ni l’objet ni le lieu d’exécution ; (2) utilisent du matériel déjà mobilisé sur place ; (3) gagnent à être confiés à l’Entrepreneur pour le délai ou la bonne exécution ; (4) ne dépassent pas, cumulés avec les précédents travaux de l’article 55, <strong>10 % du montant du marché initial</strong>.</p>
+<p><strong>Article 4 — Nouveaux prix et détail des travaux</strong></p>
+${table(
+  ['Prix n°', 'Désignation', 'Unité', 'Qté', 'PU HT (DH)', 'Total HT (DH)', 'Base du prix'],
+  [
+    ['[Réf.]', '[Description]', '[U]', '[Q]', '[PU]', '[Total]', '[Analogue / négocié]'],
+    ['[Réf.]', '[Description]', '[U]', '[Q]', '[PU]', '[Total]', '[Analogue / négocié]'],
+  ],
+  [['Total avenant HT / TVA [Taux] % / TTC', '', '', '', '', '[HT] / [TVA] / [TTC]', '[X %] ≤ 10 %']],
+)}
+<p><strong>Article 5 — Nouveau montant total du marché</strong><br>
+Montant initial : [Montant] DH HT ([Montant] DH TTC). Avenants antérieurs : [Montant] DH HT. Présent avenant : [Montant] DH HT ([Montant] DH TTC).<br>
+<strong>Nouveau montant total arrêté à : [Total HT] DH HT — [Total TVA] DH TVA — [Total TTC] DH TTC</strong>, soit en toutes lettres : [Montant TTC en toutes lettres] dirhams toutes taxes comprises.</p>
+<p><strong>Article 6 — Délai supplémentaire</strong><br>
+[Option A : délai inchangé.] / [Option B : délai supplémentaire de [N] jours calendaires ou mois, portant le délai global à [Total].]</p>
+<p><strong>Article 7 — Garanties et clauses inchangées</strong><br>
+Les garanties pécuniaires (cautionnement définitif et plafond de retenue de garantie) s’ajustent selon le CPS et le CCAG-Travaux. Toutes les autres clauses du marché initial non modifiées par le présent avenant demeurent inchangées.</p>
+<p><strong>Article 8 — Approbation, visa et enregistrement</strong><br>
+Selon l’article 12 du CCAG-Travaux, l’avenant n’est valable et définitif qu’après approbation par l’autorité compétente et visa préalable lorsqu’il est requis. Il est notifié à l’Entrepreneur par ordre de service. Les droits d’enregistrement éventuels sont acquittés selon la réglementation fiscale en vigueur.</p>
+<p><strong>Signatures</strong> — Fait à [Ville], le [Date]<br>
+L’Entrepreneur (lu et accepté, cachet et signature) : [Nom, qualité] | Le Maître d’ouvrage (signature et cachet) : [Nom, qualité] | L’Autorité compétente — Approbation : [Date, signature et cachet].</p>`,
+    },
+    {
+      id: 'quand',
+      h2: 'Quand faut-il un avenant et comment le remplir ?',
+      toc: 'Mode d’emploi',
+      body: `<p>Selon l’article 12 du CCAG-Travaux, un avenant est un contrat additif qui modifie ou complète certaines clauses sans changer l’objet ni le lieu d’exécution du marché. Il intervient notamment pour des travaux supplémentaires (article 55), un délai lié à l’augmentation de la masse (article 57), une modification des dimensions d’ouvrages (article 43), une cession ou un changement de raison sociale ou de domiciliation bancaire.</p>
+<ol><li><strong>Reprenez les références exactes</strong> de l’acte d’engagement, de l’approbation et des avenants précédents.</li><li><strong>Citez l’ordre de service</strong> (numéro et date) qui a prescrit les travaux supplémentaires avant toute exécution.</li><li><strong>Calculez le cumul des travaux supplémentaires</strong> sur la même base (HT ou TTC) pour vérifier le plafond de 10 % du montant initial.</li><li><strong>Justifiez chaque prix nouveau</strong> par analogie avec le bordereau ou par sous-détail et devis fournisseurs.</li><li><strong>Faites relire l’avenant</strong> par le maître d’ouvrage et l’autorité compétente avant tout paiement définitif.</li></ol>
+<p>Retrouvez l’ensemble des articles utiles dans notre <a href="guides/ccag-travaux-maroc.html">guide du CCAG-Travaux au Maroc</a>.</p>`,
+    },
+    {
+      id: 'exemple',
+      h2: 'Exemple chiffré d’avenant en dirhams',
+      toc: 'Exemple en DH',
+      body: `<p><strong>Exemple fictif à titre illustratif :</strong> marché initial de travaux de voirie de <strong>1 500 000 DH HT</strong> (1 800 000 DH TTC avec TVA à 20 %). Une canalisation non signalée impose deux prestations accessoires absentes du bordereau :</p>
+${table(
+  ['Poste', 'Unité', 'Qté', 'PU HT (DH)', 'Total HT (DH)'],
+  [
+    ['A1. Déplacement et protection de conduite', 'ml', '60', '1 100,00', '66 000,00'],
+    ['A2. Regards de visite renforcés', 'u', '3', '13 000,00', '39 000,00'],
+  ],
+  [['Total avenant n° 1 HT', '', '', '', '105 000,00'], ['TVA 20 %', '', '', '', '21 000,00'], ['Total avenant n° 1 TTC', '', '', '', '126 000,00']],
+)}
+<p>Vérification du plafond de l’article 55 : 105 000 / 1 500 000 = <strong>7,0 %</strong> (inférieur à 10 %, soit 150 000 DH HT). Le nouveau montant du marché est porté à <strong>1 605 000 DH HT</strong> (1 926 000 DH TTC). Si le CPS retient une base TTC pour le plafond de retenue de garantie (7 %), celui-ci passe de 126 000 DH à 134 820 DH.</p>`,
+    },
+    {
+      id: 'erreurs',
+      h2: 'Erreurs fréquentes à éviter',
+      toc: 'Erreurs courantes',
+      body: `<ul><li><strong>Démarrer sans ordre de service écrit :</strong> un accord verbal sur chantier ne permet ni la facturation définitive ni la prolongation du délai.</li><li><strong>Dépasser le plafond de 10 % :</strong> vérifiez le cumul de tous les avenants relevant de l’article 55 sur le montant initial (et non sur le montant déjà augmenté).</li><li><strong>Confondre quantité en plus et hors bordereau :</strong> l’augmentation de quantités sur un prix existant relève de l’article 57, pas de l’article 55.</li><li><strong>Oublier l’approbation :</strong> tant que l’avenant n’est pas approuvé par l’autorité compétente et notifié par OS, il n’a pas valeur définitive (article 12).</li></ul>
+<p>Pour suivre vos avenants, ordres de service, décomptes et plafonds dans un seul dossier, consultez la page <a href="logiciel-marches-publics-maroc.html">logiciel marchés publics Mosaid</a>.</p>`,
+    },
+  ],
+  faq: [
+    ['Ce modèle d’avenant est-il gratuit et prêt à modifier dans Word ?', 'Oui. Vous pouvez télécharger le fichier .docx sans inscription ou copier directement le texte structuré de cette page dans Word ou LibreOffice Writer.'],
+    ['Peut-on dépasser 10 % avec un avenant de travaux supplémentaires ?', 'Non sous l’article 55 du CCAG-Travaux : les travaux supplémentaires sont plafonnés à 10 % du montant du marché initial. Au-delà, l’entrepreneur doit refuser d’exécuter un deuxième ordre de service prescrivant le dépassement (article 11).'],
+    ['Qui doit signer et approuver un avenant au Maroc ?', 'Il est signé par l’entrepreneur et le maître d’ouvrage, mais n’est valable et définitif qu’après approbation par l’autorité compétente et visa de contrôle préalable lorsqu’il est requis (article 12 du CCAG-T).'],
+    ['Faut-il toujours accorder un délai supplémentaire dans un avenant ?', 'Non. Si les travaux imprévus s’exécutent en parallèle sans retarder le chemin critique, l’avenant peut garder le délai initial inchangé (Option A).'],
+    ['Dois-je enregistrer l’avenant fiscalement ?', 'Les formalités et droits éventuels dépendent de la nature de l’avenant et de la loi de finances en vigueur : confirmez toujours le traitement exact auprès de votre comptable ou du service fiscal compétent.'],
+  ],
+  sources: [SOURCES.ccagt('articles 11, 12, 43, 55 et 57', 12), SOURCES.decret('articles 89 et 170')],
+  end: ['Centralisez vos avenants et ordres de service dans Mosaid', `Formule Marchés : chaque marché regroupe ses ordres de service, avenants, attachements, décomptes et réceptions dans le même dossier. ${TRIAL}`],
+};
+
+export const TEMPLATE_PAGES = [ATTACHEMENT, DECOMPTE, BPDE, ACOMPTE, AVOIR, REMISE, RELANCE, AVENANT];

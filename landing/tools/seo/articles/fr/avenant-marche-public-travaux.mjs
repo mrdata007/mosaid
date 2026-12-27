@@ -3,7 +3,7 @@ export default [
     slug: 'avenant-marche-public-travaux',
     title: 'Avenant marché public Maroc : plafond 10 % et CCAG-T',
     description: 'Avenant de marché public de travaux au Maroc (CCAG-T art. 12 et 55) : plafond 10 %, travaux supplémentaires, chiffrage, ordre de service et approbation.',
-    modified: '2026-12-24',
+    modified: '2026-12-27',
     h1: 'Comment préparer et suivre un avenant de marché public de travaux ?',
     lead: 'Une prestation imprévue apparaît en cours de travaux. Avant de la chiffrer, retrouvez la clause concernée et identifiez la pièce qui encadre le changement. Un dossier bien suivi permet de rapprocher la demande, son coût, sa notification et les travaux exécutés.',
     crumb: 'Avenant de marché de travaux',
@@ -18,13 +18,13 @@ export default [
     sections: [
       {
         id: 'cadre', h2: '1. Vérifier le cadre de votre marché', toc: 'Cadre du marché',
-        body: `<p>Ouvrez le dossier du marché et retrouvez le cahier des prescriptions spéciales, les plans et les documents de prix. Vérifiez quel cahier général s’applique. Le décret sur les marchés publics n° 2-22-431 prévoit à l’article 170 le maintien transitoire des textes d’application de l’ancien décret jusqu’à leur abrogation ou leur remplacement. Ce guide traite du CCAG-Travaux approuvé par le décret n° 2-14-394.</p>
+        body: `<p>Ouvrez le dossier du marché et retrouvez le cahier des prescriptions spéciales, les plans et les documents de prix. Vérifiez quel cahier général s’applique. Le décret sur les marchés publics n° 2-22-431 prévoit à l’article 170 le maintien transitoire des textes d’application de l’ancien décret jusqu’à leur abrogation ou leur remplacement. Ce guide traite du <a href="guides/ccag-travaux-maroc.html">CCAG-Travaux approuvé par le décret n° 2-14-394</a>.</p>
 <p>Son article 12 présente l’avenant comme l’accord qui ajoute ou modifie des clauses du marché initial, dans les cas prévus et en gardant son objet et son lieu d’exécution. Relevez la décision ou le changement proposé et la clause concernée. Associez au dossier la référence du plan, les mesures utiles et la date à laquelle votre équipe a identifié le besoin. Pour retrouver la clause dans le dossier, consultez aussi le <a href="articles/lire-cps-reglement-consultation.html">guide de lecture du CPS</a>.</p>`,
       },
       {
         id: 'qualification', h2: '2. Identifier les travaux supplémentaires en marché public', toc: 'Nature du changement',
         body: `<p>L’article 55 traite de travaux ou ouvrages absents du marché initial, imprévus et accessoires à son objet. Il prévoit plusieurs conditions. Il faut notamment que garder le même entrepreneur serve le délai ou la bonne exécution, et que les travaux utilisent du matériel qu’il a déjà mobilisé sur place. Le montant est limité à 10 % du montant du marché initial auquel les travaux se rattachent. L’avenant constate la nature et les prix des travaux ainsi que leur délai si nécessaire.</p>
-<p>Un changement de quantité sur un prix existant appelle un examen distinct. Relisez l’article 59 sur les variations du détail estimatif. Si les travaux évalués aux prix du marché approchent la masse initiale, consultez l’article 57 et ses règles de notification de la décision de poursuivre. Un avenant peut y prévoir le délai supplémentaire lié à cette décision. Examinez l’origine de la demande et les pièces applicables avant de la classer.</p>`,
+<p>Un changement de quantité sur un prix existant appelle un examen distinct : consultez notre article sur les <a href="articles/travaux-hors-bordereau-marche-public.html">travaux hors bordereau et quantités en plus</a>. Relisez l’article 59 sur les variations du détail estimatif. Si les travaux évalués aux prix du marché approchent la masse initiale, consultez l’article 57 et ses règles de notification de la décision de poursuivre. Un avenant peut y prévoir le délai supplémentaire lié à cette décision. Examinez l’origine de la demande et les pièces applicables avant de la classer.</p>`,
       },
       {
         id: 'ordre', h2: '3. Traiter l’ordre de service pour travaux supplémentaires', toc: 'Ordre de service',
@@ -39,7 +39,7 @@ export default [
       },
       {
         id: 'suivi', h2: '5. Assurer le suivi des avenants après approbation', toc: 'Approbation et suivi',
-        body: `<p>L’article 12 rattache le caractère définitif de l’avenant à son approbation par l’autorité compétente. Le maître d’ouvrage en notifie une copie à l’entrepreneur par ordre de service. Enregistrez la date, l’ordre et la version reçue. Vérifiez le prix, les références et le délai qui figurent sur la pièce. Reportez les modifications au responsable du planning et à l’équipe qui suit les dépenses.</p>
+        body: `<p>L’article 12 rattache le caractère définitif de l’avenant à son approbation par l’autorité compétente. Le maître d’ouvrage en notifie une copie à l’entrepreneur par ordre de service. Enregistrez la date, l’ordre et la version reçue. Vérifiez le prix, les références et le délai qui figurent sur la pièce. Reportez les modifications au responsable du planning et à l’équipe qui suit les dépenses. Pour rédiger le document, partez de notre <a href="modeles/modele-avenant-marche-public.html">modèle d’avenant Word prêt à remplir</a>.</p>
 <p>Lors des relevés, conservez la référence de chaque prestation modifiée et rapprochez ce qui est exécuté de la pièce correspondante. Cela permet de suivre les quantités constatées, le montant valorisé et l’état des pièces avant les opérations de fin de chantier. Pour les étapes suivantes, voyez le <a href="articles/attachements-decomptes-travaux.html">guide sur les attachements et décomptes</a> et notre <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation de révision des prix 2026</a>.</p>
 <p>Dans la formule Marchés de Mosaid, vous pouvez suivre les avenants avec les ordres de service et le dossier du marché. Découvrez la <a href="logiciel-marches-publics-maroc.html">page Mosaid Marchés publics</a> ou <a href="inscription/">créez votre compte</a> autour d’un exemple de changement en cours de chantier.</p>`,
       },

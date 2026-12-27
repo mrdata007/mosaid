@@ -286,24 +286,119 @@ const GUIDES = [
       ['Mosaid dépose-t-il automatiquement la déclaration sur Damancom ?', 'Non. Mosaid importe le préétabli Damancom, contrôle les écarts et génère votre fichier BDS prêt à être vérifié et déposé par vous ou votre comptable sur Damancom.'],
     ],
   },
+  {
+    file: 'guides/ccag-travaux-maroc.html',
+    lang: 'fr',
+    updated: '2026-12-27',
+    published: '2026-12-27',
+    modified: '2026-12-27',
+    parent: 'guides/index.html',
+    crumb: 'Guide CCAG-T Maroc',
+    article: true,
+    extraCss,
+    title: 'CCAG-T Maroc : guide, version 2026 et PDF officiel | Mosaid',
+    description: 'Guide du CCAG-Travaux au Maroc (décret 2-14-394) : version en vigueur en 2026, PDF officiel TGR, différence avec le CPS, articles clés et focus article 12.',
+    h1: 'CCAG-T Maroc : le guide complet du CCAG-Travaux (version 2026, PDF et articles clés)',
+    lead: 'Le CCAG-T (Cahier des clauses administratives générales applicables aux marchés de travaux) fixe les règles communes d’exécution des chantiers publics au Maroc : délais, garanties, ordres de service, avenants, décomptes, pénalités et réceptions. En 2026, la version en vigueur reste celle de 2016 (décret n° 2-14-394), maintenue à titre transitoire par le décret n° 2-22-431.',
+    card: ['Guide CCAG-T Maroc', 'Version 2026, PDF officiel TGR, différence avec le CPS, articles clés et article 12 (avenants).'],
+    related: ['guide-marches-publics-maroc.html', 'articles/ordre-de-service-marche-public-maroc.html', 'articles/ccag-emo-maroc.html'],
+    sections: [
+      {
+        id: 'version-2026',
+        h2: 'Quelle version du CCAG-T s’applique au Maroc en 2026 ?',
+        toc: 'Version 2026 & PDF',
+        body: `<p>En 2026, le <strong>CCAG travaux Maroc</strong> en vigueur est celui approuvé par le <strong>décret n° 2-14-394 du 13 mai 2016</strong>, publié au Bulletin officiel n° 6470 du 2 juin 2016. Le décret n° 2-22-431 du 8 mars 2023 relatif aux marchés publics maintient en effet, à son article 170, l’application transitoire des textes pris sous l’ancien décret jusqu’à leur abrogation ou remplacement.</p>
+<p>Le <strong>CCAGT Maroc</strong> s’applique à tous les marchés de travaux dont le cahier des prescriptions spéciales (CPS) s’y réfère expressément. Pour un marché d’études ou de maîtrise d’œuvre, vérifiez plutôt notre article sur le <a href="articles/ccag-emo-maroc.html">CCAG-EMO au Maroc</a>.</p>
+<p><strong>Télécharger le texte officiel (PDF) :</strong> <a href="https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES" target="_blank" rel="noopener">PDF officiel du CCAG-Travaux (décret n° 2-14-394 — Trésorerie Générale du Royaume)</a>.</p>
+<p>Pour le vocabulaire de base de la commande publique, commencez par notre <a href="guide-marches-publics-maroc.html">guide des marchés publics au Maroc</a>.</p>`,
+      },
+      {
+        id: 'ccagt-vs-cps',
+        h2: 'CCAG-T et CPS : quelle différence sur votre marché ?',
+        toc: 'CCAG-T vs CPS',
+        body: `<p>De nombreux entrepreneurs confondent le texte général et le contrat propre au chantier. Ce tableau clarifie la hiérarchie prévue par le CCAG-T :</p>
+<div class="calc__table-wrap"><table class="calc__table"><thead><tr><th>Critère</th><th>CCAG-T (texte général)</th><th>CPS (cahier propre au marché)</th></tr></thead><tbody>
+<tr><td>Nature</td><td>Décret réglementaire commun aux marchés de travaux</td><td>Pièce contractuelle rédigée pour un appel d’offres précis</td></tr>
+<tr><td>Contenu</td><td>Règles générales : délais, garanties, OS, avenants, paiements, litiges</td><td>Objet, prix, délai exact, pénalités dérogatoires, spécifications techniques</td></tr>
+<tr><td>Priorité</td><td>Vient après l’acte d’engagement, le CPS, le BPDE et les plans</td><td>Prévaut sur le CCAG-T pour les dérogations expressément listées</td></tr>
+<tr><td>Dérogations</td><td>N’autorise que les dérogations prévues par ses propres articles</td><td>Doit indiquer explicitement les articles du CCAG-T auxquels il déroge</td></tr>
+</tbody></table></div>`,
+      },
+      {
+        id: 'articles-cles',
+        h2: 'Tableau des articles les plus utiles du CCAG-Travaux sur chantier',
+        toc: 'Articles clés',
+        body: `<p>Ces articles concentrent l’essentiel des décisions et des risques financiers pendant l’exécution d’un chantier public (vérifiez toujours les dérogations éventuelles de votre CPS) :</p>
+<div class="calc__table-wrap"><table class="calc__table"><thead><tr><th>Article</th><th>Sujet</th><th>Ce que cela veut dire sur le chantier</th></tr></thead><tbody>
+<tr><td>Art. 1 et 2</td><td>Champ et dérogations</td><td>Le CCAG-T s’applique si le CPS s’y réfère ; les dérogations doivent être explicitement listées.</td></tr>
+<tr><td>Art. 8</td><td>Délais</td><td>Les délais en jours sont calendaires et démarrent à l’ordre de service de commencement.</td></tr>
+<tr><td>Art. 11</td><td>Ordres de service</td><td>Tout OS est écrit, daté, numéroté et signé. Réserves écrites sous 10 jours. Voir <a href="articles/ordre-de-service-marche-public-maroc.html">l’article sur l’ordre de service</a>.</td></tr>
+<tr><td>Art. 12</td><td>Avenants</td><td>Contrat additif valable après approbation (voir section dédiée ci-dessous).</td></tr>
+<tr><td>Art. 15</td><td>Cautionnement définitif</td><td>3 % du montant initial (sauf CPS contraire), constitué dans les 20 jours après notification d’approbation.</td></tr>
+<tr><td>Art. 16 et 64</td><td>Retenue de garantie</td><td>1/10<sup>e</sup> par acompte, plafonnée à 7 % du montant initial (avenants compris) sauf CPS différent.</td></tr>
+<tr><td>Art. 18 et 19</td><td>Saisie et restitution</td><td>Perte de garantie en cas de manquement ; libération à la réception définitive.</td></tr>
+<tr><td>Art. 25</td><td>Assurances</td><td>Attestations d’assurance à fournir avant tout commencement des travaux.</td></tr>
+<tr><td>Art. 40</td><td>Commencement</td><td>Le chantier démarre sur ordre de service écrit, pas sur parole.</td></tr>
+<tr><td>Art. 43</td><td>Changements techniques</td><td>Aucun changement décidé seul par l’entreprise, sous peine de reconstruction ou refus de paiement.</td></tr>
+<tr><td>Art. 48</td><td>Ajournement</td><td>Arrêt et reprise par OS. Au-delà de 12 mois cumulés, résiliation demandable. Voir <a href="articles/ajournement-resiliation-marche-public-travaux.html">ajournement et résiliation</a>.</td></tr>
+<tr><td>Art. 54</td><td>Révision des prix</td><td>Application selon la formule du CPS et les index publiés chaque mois.</td></tr>
+<tr><td>Art. 55</td><td>Travaux supplémentaires</td><td>Ouvrages imprévus et accessoires, sur OS, plafonnés à 10 % du marché initial, constatés par avenant.</td></tr>
+<tr><td>Art. 57</td><td>Augmentation de la masse</td><td>Prévenir le MO 20 jours avant le seuil ; s’arrêter sans OS de poursuivre ; plafond cumulé de 10 %.</td></tr>
+<tr><td>Art. 58 et 59</td><td>Diminution / variations</td><td>Indemnisation possible si diminution &gt; 25 % de la masse ou forte variation d’un poste.</td></tr>
+<tr><td>Art. 61</td><td>Attachements</td><td>Relevé mensuel contradictoire ; 15 jours de contrôle, 30 jours d’accord. Voir <a href="articles/attachements-decomptes-travaux.html">attachements et décomptes</a>.</td></tr>
+<tr><td>Art. 62 et 68</td><td>Décomptes</td><td>Décompte provisoire mensuel (copie sous 10 jours) ; mémoire sous 30 jours si réserves sur le décompte définitif.</td></tr>
+<tr><td>Art. 65 et 66</td><td>Pénalités de retard</td><td>1/1000 par jour calendaire, plafond 8 % (sauf CPS contraire). Voir <a href="articles/penalites-retard-reception-travaux.html">pénalités et réceptions</a>.</td></tr>
+<tr><td>Art. 73 à 76</td><td>Réceptions et garantie</td><td>Réception provisoire, délai de garantie de 12 mois par défaut, puis réception définitive.</td></tr>
+<tr><td>Art. 79 à 83</td><td>Mesures coercitives et litiges</td><td>Mise en demeure (15 jours min.), résiliation aux torts, réclamations (art. 81), médiation/arbitrage/tribunal (art. 82–83).</td></tr>
+</tbody></table></div>`,
+      },
+      {
+        id: 'article-12',
+        h2: 'Focus sur l’article 12 du CCAG-Travaux : les avenants',
+        toc: 'Article 12 (avenants)',
+        body: `<p>L’<strong>article 12 CCAG travaux</strong> définit l’avenant comme un contrat additif au marché initial constatant un accord des parties pour modifier ou compléter certaines clauses, sans changer l’objet ni le lieu d’exécution du contrat.</p>
+<p>Il énumère les situations qui justifient un avenant, notamment : changement de maître d’ouvrage ou de raison sociale / domiciliation bancaire, cession du marché (article 27), modification des dimensions d’ouvrages (article 43), ajournement partiel (article 48), continuation par les héritiers (article 50), <strong>travaux supplémentaires (article 55)</strong>, changement de provenance de matériaux (article 56), délais liés à l’augmentation de la masse (article 57), diminution de plus de 25 % (article 58), et révision des marchés-cadre ou reconductibles.</p>
+<p>Règle impérative : selon le paragraphe 2 de l’article 12, un avenant n’est valable et définitif qu’après <strong>approbation par l’autorité compétente</strong> et visa de contrôle préalable lorsqu’il est requis. Pour passer directement à la pratique, téléchargez notre <a href="modeles/modele-avenant-marche-public.html">modèle d’avenant Word prêt à remplir</a>.</p>`,
+      },
+      {
+        id: 'exemple',
+        h2: 'Exemple pratique en dirhams : appliquer le CCAG-T sur un marché',
+        toc: 'Exemple en DH',
+        body: `<p><strong>Exemple fictif à titre illustratif :</strong> pour un marché de travaux de <strong>2 500 000 DH TTC</strong> soumis au CCAG-T sans clause dérogatoire :</p>
+<ul><li><strong>Cautionnement définitif (art. 15, 3 %) :</strong> 75 000 DH, à constituer sous 20 jours après notification de l’approbation.</li><li><strong>Plafond de retenue de garantie (art. 64, 7 %) :</strong> 175 000 DH (prélevée à 10 % sur chaque acompte jusqu’au plafond).</li><li><strong>Pénalité de retard (1/1000 par jour, plafond 8 %) :</strong> 2 500 DH par jour calendaire de retard, plafonnée à 200 000 DH.</li><li><strong>Plafond travaux supplémentaires (art. 55, 10 %) :</strong> 250 000 DH sur la même base TTC.</li></ul>
+<p>Pour centraliser votre CPS, vos ordres de service, avenants, décomptes et pénalités en un seul endroit, découvrez le <a href="logiciel-marches-publics-maroc.html">logiciel marchés publics Mosaid</a>.</p>`,
+      },
+    ],
+    faq: [
+      ['Existe-t-il un nouveau CCAG-T Maroc en 2026 ?', 'Non : au 27 décembre 2026, le texte appliqué reste le CCAG-Travaux approuvé par le décret n° 2-14-394 du 13 mai 2016 (BO n° 6470), maintenu à titre transitoire par l’article 170 du décret n° 2-22-431.'],
+      ['Où télécharger le PDF officiel du CCAGT Maroc ?', 'Sur le site de la Trésorerie Générale du Royaume (TGR) via le lien PDF officiel indiqué en haut de cette page.'],
+      ['Le CPS peut-il contredire le CCAG-T ?', 'Seulement sur les articles pour lesquels le CCAG-T autorise expressément une dérogation, et le CPS doit citer ces articles. Toute autre dérogation est réputée nulle (article 2).'],
+      ['Quelle est la différence entre CCAG-T et CCAG-EMO ?', 'Le CCAG-T régit les chantiers de travaux BTP. Le CCAG-EMO régit les marchés de services d’études, de maîtrise d’œuvre, de contrôle technique et d’essais de laboratoire.'],
+      ['Que faire si le délai de garantie de 12 mois se termine ?', 'Demandez par écrit la réception définitive au moins 20 jours avant la fin de la garantie, levez les éventuelles réserves et récupérez la mainlevée de vos cautions après signature du procès-verbal.'],
+    ],
+    sources: [
+      'Décret n° 2-14-394 du 13 mai 2016 approuvant le CCAG-Travaux (BO n° 6470 du 2 juin 2016) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-27',
+      'Décret n° 2-22-431 du 8 mars 2023 relatif aux marchés publics (article 170) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/1f3081fc-2d01-41de-8339-9a2c7de0480f/DECRET+2-22-431+FR.pdf?MOD=AJPERES — consulté le 2026-12-27',
+    ],
+  },
 ];
 
 const HUB = {
   file: 'guides/index.html',
   lang: 'fr',
-  updated,
+  updated: '2026-12-27',
   crumb: 'Guides 2026 Maroc',
   extraCss,
   title: 'Guides réglementaires et gestion PME Maroc 2026 | Mosaid',
-  description: '7 guides pratiques 2026 pour PME au Maroc : facturation électronique, loi 69-21 et SIMPL, TVA 20 % / 10 %, marchés publics TPME, index BAT6, LCN et paie CNSS.',
+  description: '8 guides pratiques 2026 pour PME au Maroc : e-facture, loi 69-21, TVA 20 % / 10 %, marchés publics TPME, CCAG-T, index BAT6, LCN et paie CNSS.',
   h1: 'Guides réglementaires et gestion pour les PME au Maroc (2026)',
-  lead: 'Sept dossiers de référence pour les gérants, comptables et conducteurs de travaux au Maroc : fiscalité 2026, délais de paiement, marchés publics, trésorerie et paie.',
-  card: ['Guides PME Maroc 2026', '7 guides complets : e-facture, loi 69-21, TVA 2026, marchés publics, BAT6, LCN, paie.'],
+  lead: 'Huit dossiers de référence pour les gérants, comptables et conducteurs de travaux au Maroc : fiscalité 2026, délais de paiement, marchés publics, CCAG-T, trésorerie et paie.',
+  card: ['Guides PME Maroc 2026', '8 guides complets : e-facture, loi 69-21, TVA 2026, marchés publics, CCAG-T, BAT6, LCN, paie.'],
   related: ['outils/index.html', 'modeles/index.html', 'articles/index.html'],
   sections: [
     {
       id: 'dossiers',
-      h2: 'Nos 7 guides de référence 2026',
+      h2: 'Nos 8 guides de référence 2026',
       toc: 'Guides 2026',
       body: `<p>Chaque guide sépare les règles en vigueur des idées reçues et renvoie vers les calculateurs et modèles Excel correspondants.</p>
 <ul class="outils-grid">
@@ -311,6 +406,7 @@ const HUB = {
   <li><a class="outils-card" href="guides/loi-69-21-delais-paiement-simpl-maroc.html"><span class="outils-card__tag">Délais de paiement</span><strong>Loi 69-21 et déclaration trimestrielle SIMPL</strong><span>Seuil de 2 MDH, calcul des amendes BAM + 0,85 %/mois et pièges à éviter.</span></a></li>
   <li><a class="outils-card" href="guides/tva-maroc-2026-retenue-source-timbre.html"><span class="outils-card__tag">Fiscalité 2026</span><strong>TVA 2026 (20 % / 10 %), RAS TVA et timbre 0,25 %</strong><span>Fin du 7 % et 14 %, retenue à la source et paiement en espèces.</span></a></li>
   <li><a class="outils-card" href="guides/marches-publics-tpme-offre-basse-enregistrement.html"><span class="outils-card__tag">Décret 2-22-431</span><strong>Marchés réservés TPME (30 %) et offre basse</strong><span>Quota TPME, seuils 20 % / 25 % et enregistrement à 0,1 %.</span></a></li>
+  <li><a class="outils-card" href="guides/ccag-travaux-maroc.html"><span class="outils-card__tag">BTP &amp; CCAG-T</span><strong>Guide CCAG-Travaux Maroc (2026 &amp; PDF)</strong><span>Version en vigueur, PDF officiel TGR, CCAG-T vs CPS, articles clés et article 12.</span></a></li>
   <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index</span><strong>Index de révision des prix 2026 (BAT6, TR, OA)</strong><span>Barème d’indexation officiel par mois, calculateur et modèle Excel.</span></a></li>
   <li><a class="outils-card" href="guides/gestion-lcn-cheques-maroc-incidents-bam.html"><span class="outils-card__tag">Trésorerie</span><strong>Chèque et LCN au Maroc : règles, rejet et recours</strong><span>Délais de présentation, protêt, recours, aval, escompte et incidents Bank Al-Maghrib.</span></a></li>
   <li><a class="outils-card" href="guides/paie-marocaine-2026-cnss-amo-damancom.html"><span class="outils-card__tag">Paie &amp; Social</span><strong>Paie marocaine 2026 : CNSS, AMO et Damancom</strong><span>Barème IR 2026, prime d’ancienneté, STC et fichier BDS.</span></a></li>
