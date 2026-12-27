@@ -3,6 +3,7 @@
 // Tabs: À valider | En attente RH | Traités.
 // Split pane on desktop (>= 960px), stacked top-photo / bottom-form on mobile (390x844).
 import { inboxConfirmNotHr, inboxCreateDraft, inboxGet } from '@erp/contract';
+import { DateInput } from '../../views/form/DateInput';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -742,14 +743,7 @@ function ReviewForm({
                   <label className="mo-cap-field__label" htmlFor="cap-date">{t('review.receipt.date')}</label>
                   {isLowConfidence(conf.date) && <LowBadge />}
                 </div>
-                <input
-                  id="cap-date"
-                  type="date"
-                  className="mo-cap-input"
-                  readOnly={readOnly}
-                  value={receipt.date}
-                  onChange={(e) => setReceipt((r) => ({ ...r, date: e.target.value }))}
-                />
+                <DateInput id="cap-date" disabled={readOnly} value={receipt.date || null} onChange={(v) => setReceipt((r) => ({ ...r, date: v ?? '' }))} />
               </div>
               <div className="mo-cap-field" data-low={isLowConfidence(conf.ttcCentimes) ? 'true' : undefined}>
                 <div className="mo-cap-field__head">
@@ -821,6 +815,7 @@ function ReviewForm({
                   <div className="mo-cap-field">
                     <label className="mo-cap-field__label" htmlFor="cap-location">{t('review.stock.location')}</label>
                     <input
+                      dir="auto"
                       id="cap-location"
                       type="text"
                       className="mo-cap-input"
@@ -861,7 +856,8 @@ function ReviewForm({
                           <div className="mo-cap-field">
                             <label className="mo-cap-field__label" htmlFor={`stock-lbl-${idx}`}>{t('review.stock.labelField')}</label>
                             <input
-                              id={`stock-lbl-${idx}`}
+                              dir="auto"
+                      id={`stock-lbl-${idx}`}
                               type="text"
                               className="mo-cap-input"
                               readOnly={readOnly}
@@ -982,7 +978,8 @@ function ReviewForm({
                     <div className="mo-cap-field">
                       <label className="mo-cap-field__label" htmlFor="hw-title">{t('review.handwritten.titleField')}</label>
                       <input
-                        id="hw-title"
+                        dir="auto"
+                      id="hw-title"
                         type="text"
                         className="mo-cap-input"
                         readOnly={readOnly}
@@ -992,19 +989,13 @@ function ReviewForm({
                     </div>
                     <div className="mo-cap-field">
                       <label className="mo-cap-field__label" htmlFor="hw-date">{t('review.handwritten.dateField')}</label>
-                      <input
-                        id="hw-date"
-                        type="date"
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={hw.date}
-                        onChange={(e) => setHw((h) => ({ ...h, date: e.target.value }))}
-                      />
+                      <DateInput id="hw-date" disabled={readOnly} value={hw.date || null} onChange={(v) => setHw((h) => ({ ...h, date: v ?? '' }))} />
                     </div>
                   </div>
                   <div className="mo-cap-field">
                     <label className="mo-cap-field__label" htmlFor="hw-note">{t('review.handwritten.noteText')}</label>
                     <textarea
+                      dir="auto"
                       id="hw-note"
                       className="mo-cap-textarea"
                       readOnly={readOnly}
@@ -1038,7 +1029,8 @@ function ReviewForm({
                           <div key={ln.key} className="mo-cap-line" data-low={low ? 'true' : undefined}>
                             <input
                               type="text"
-                              className="mo-cap-input mo-cap-line__text"
+                              dir="auto"
+                      className="mo-cap-input mo-cap-line__text"
                               aria-label={t('review.handwritten.lineText')}
                               readOnly={readOnly}
                               value={ln.text}

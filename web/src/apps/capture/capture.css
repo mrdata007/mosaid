@@ -1434,3 +1434,9 @@ html[data-customer][data-theme='dark'] [class*='mo-cap'] {
 html[data-customer][data-theme='dark'] .mo-cap-viewer__stage {
   background: var(--mo-surface-2);
 }
+
+/* the shared date box (jj/mm/aaaa) sits like the other boxes of the review */
+.mo-cap-field .o-date { inline-size: 100%; }
+.mo-cap-field .o-date__input,
+.mo-cap-field .o-date__btn { min-block-size: 42px; block-size: 42px; }
+.mo-cap-field[data-low='true'] .o-date__input { border-color: var(--o-color-warning); }
