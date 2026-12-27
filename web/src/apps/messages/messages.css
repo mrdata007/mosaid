@@ -408,3 +408,9 @@
   /* 16 px: an iPhone zooms the page into a smaller writing box */
   .mo-msg-composer__row textarea { font-size: 1rem; }
 }
+
+/* A phone on its side: too low for a fixed head and notice, so they scroll with the list. */
+@media (max-height: 34rem) {
+  .mo-msg-side { overflow-y: auto; }
+  .mo-msg-side__list { flex: 1 0 auto; overflow-y: visible; }
+}
