@@ -4,6 +4,7 @@
 // Commander (site_requests.to_purchase_order, purchases.manage: a draft purchase order priced here, opened in Achats),
 // Transférer (site_requests.to_transfer, stock.post + PIN: depot -> site store), Refuser (site_requests.decide,
 // sites.manage, a reason). No price is ever shown to the site: the request has none.
+import { isolatedLabel } from '../../i18n/format';
 import { locationLabel } from '../inventaire/location-label';
 import {
   FILE_MAX_BYTES,
@@ -439,7 +440,7 @@ function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }
                   <select className="o-field__input" aria-label={`${label(ck('order.vat'))} ${l.label}`} value={String(l.vatRateBp)} onChange={(e) => set(l.key, { vatRateBp: Number(e.target.value) })}>
                     {(activeVats.length ? activeVats : [{ rateBp: l.vatRateBp, label: null, active: true }]).map((v) => (
                       <option key={v.rateBp} value={String(v.rateBp)}>
-                        {v.label ?? i18n.t('order.vatRate', { ns: 'chantiers', rate: v.rateBp / 100 })}
+                        {v.label ? isolatedLabel(v.label) : i18n.t('order.vatRate', { ns: 'chantiers', rate: v.rateBp / 100 })}
                       </option>
                     ))}
                   </select>

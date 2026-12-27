@@ -446,7 +446,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
     return (
       <div className="o-form-view o-inbox">
         {head}
-        <div className="o-content">{q.isPending ? <Loading rows={6} /> : <ErrorState error={q.error} onRetry={() => void q.refetch()} message={q.error ? t(`errors.${inboxCode(q.error)}`) : undefined} />}</div>
+        <div className="o-content">{q.isPending ? <Loading rows={6} /> : <ErrorState back="/a/inbox/boite" error={q.error} onRetry={() => void q.refetch()} message={q.error ? t(`errors.${inboxCode(q.error)}`) : undefined} />}</div>
       </div>
     );
 

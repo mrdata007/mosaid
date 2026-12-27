@@ -115,6 +115,9 @@ a {
 /* Icons that point (chevrons, arrows) turn round in right-to-left. */
 /* Arabic has no italic face: the browser only tilts the letters, and they read badly (DESIGN 3.4) */
 [dir="rtl"] { font-synthesis-style: none; }
+/* A box and its "%" or "DH" read as one figure, the sign after it, also in Arabic. */
+[dir="rtl"] :is(.o-calc-suffix, .o-calc-whatif__field, .o-invoice-deposit__input) { direction: ltr; }
+[dir="rtl"] .o-field__suffix[data-sign] { order: -1; margin-inline: 0 var(--o-field-suffix-gap, var(--mo-s-3)); }
 
 [dir="rtl"] .mo-mirror {
   transform: scaleX(-1);

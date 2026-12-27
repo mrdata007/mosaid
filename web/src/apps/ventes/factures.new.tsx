@@ -82,6 +82,8 @@ interface Row extends TypedLine {
   vatTyped?: boolean;
   /** The basis (priceBasis) whose price was answered or refused; another one on the line = its price is still to come. */
   pricedFor?: string;
+  /** The basis whose price could not be read, not yet said by « Créer ». */
+  unread?: string | undefined;
 }
 
 /** How long "Créer" waits for a price on its way before it goes on with what is on the screen. */
@@ -169,6 +171,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
   const [busy, setBusy] = useState(false);
   const [fixed, setFixed] = useState(false);
   const [problem, setProblem] = useState<NewInvoiceProblem | null>(null);
+  const [unread, setUnread] = useState(false);
   const [refusal, setRefusal] = useState<CreateRefusal | null>(null);
   const [text, setText] = useState('');
   const [customer, setCustomer] = useState<Partner | null>(() => source ? { id: source.customerId, name: source.customerName } : (folder?.customer ?? null));
@@ -246,7 +249,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
 
   /**
    * The lines with the prices still on their way (the pause before asking included): asked now, and proposed() keeps a
-   * typed price. A refused or late answer leaves the lines as they are, as it does while typing.
+   * typed price. A refused or late answer leaves the price as it is and marks the line unread.
    */
   async function pricedLines(): Promise<Row[]> {
     const incl = company.data?.pricesIncludeVat;
@@ -264,11 +267,12 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
       }),
     ]);
     clearTimeout(timer);
-    if (!answer) return lines;
     return lines.map((line) => {
       const i = waiting.findIndex((w) => w.key === line.key);
-      const p = answer.lines[i];
-      return p ? { ...proposed(line, p), pricedFor: priceBasis(customerId, incl, waiting[i]!.ask) } : line;
+      if (i < 0) return line;
+      const basis = priceBasis(customerId, incl, waiting[i]!.ask);
+      const p = answer?.lines[i];
+      return p ? { ...proposed(line, p), pricedFor: basis, unread: undefined } : { ...line, pricedFor: basis, unread: basis };
     });
   }
 
@@ -285,6 +289,17 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
       const rows = write.fixed ? lines : await pricedLines();
       if (!alive.current) return;
       if (rows !== lines) setLines(rows);
+      // a proposed price that could not be read again would go out unnoticed: said once, the next « Créer » saves
+      const older = (l: Row) => {
+        const ask = priceAsk(l, canSee);
+        return !!ask && l.unread === priceBasis(customer?.id ?? null, company.data?.pricesIncludeVat, ask) && l.price !== '' && l.price === l.autoPrice;
+      };
+      if (!write.fixed && rows.some(older)) {
+        setLines(rows.map((l) => ({ ...l, unread: undefined })));
+        setUnread(true);
+        return;
+      }
+      setUnread(false);
       // a body not fixed yet: every problem is said at once, nothing is sent
       if (!write.fixed && checkNewInvoice(customer?.id ?? null, { invoiceDate: shownInvoiceDate, dueDate: shownDueDate }, rows).count > 0) {
         setShowProblems(true);
@@ -542,7 +557,11 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
                 invoiceDate={shownInvoiceDate}
                 customerId={customer?.id ?? null}
                 pricesIncludeVat={company.data?.pricesIncludeVat}
-                onPropose={(itemId, basis, p) => setLines((ls) => ls.map((x) => (x.key === l.key && x.itemId === itemId ? { ...(p ? proposed(x, p) : x), pricedFor: basis } : x)))}
+                onPropose={(itemId, basis, p) => setLines((ls) => ls.map((x) => {
+                  // a late failure for a basis « Créer » already dealt with is not said twice
+                  if (x.key !== l.key || x.itemId !== itemId || (!p && x.pricedFor === basis)) return x;
+                  return p ? { ...proposed(x, p), pricedFor: basis, unread: undefined } : { ...x, pricedFor: basis, unread: basis };
+                }))}
                 disabled={locked}
                 problems={problems?.lines[l.key] ?? (problems?.list && l.key === firstKey ? { description: 'description' } : {})}
                 listError={problems?.list && l.key === firstKey ? err('list') : undefined}
@@ -612,6 +631,11 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
           {problems && problems.count > 0 && (
             <p className="o-new-invoice__refusal" role="alert">
               {i18n.t('newInvoice.fix.summary', { ns: 'ventes', count: problems.count })}
+            </p>
+          )}
+          {unread && (
+            <p className="o-field__error" role="alert">
+              {label('ventes:wholesale.pricing.failed')}
             </p>
           )}
           {problem && (

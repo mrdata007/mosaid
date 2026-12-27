@@ -160,6 +160,8 @@ a.o-accueil__tile:focus-visible {
   color: var(--o-color-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-accueil__chip {
@@ -245,7 +247,7 @@ a.o-accueil__tile:focus-visible {
 .o-accueil__read {
   display: block;
   font-size: 12px;
-  opacity: 0.75;
+  color: var(--mo-muted);
 }
 
 /* 0727: stock valued TTC while the company charges VAT (owner only, CostBasisNotice.tsx). */

@@ -703,7 +703,7 @@
       "amount": "Montant"
     },
     "protestCost": "frais {{amount}}",
-    "settlementVoid": "ce paiement a été rejeté ou annulé",
+    "settlementVoid": "ce paiement est revenu impayé ou a été annulé",
     "endorsementReturned": "retourné le {{date}}"
   },
   "bills": {
@@ -986,7 +986,7 @@
       },
       "bounced": {
         "title": "Paiement impayé",
-        "body": "La banque a rejeté ce paiement. Les factures qu'il payait redeviennent dues.",
+        "body": "Ce paiement est revenu impayé de la banque. Les factures qu'il payait redeviennent dues.",
         "confirm": "Marquer comme impayé"
       },
       "cancelled": {
@@ -1115,7 +1115,7 @@
       "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
       "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour ».",
       "duplicate_document": "Ce numéro existe déjà. Rien n'a été enregistré.",
-      "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (payé, rejeté ou annulé) dans le module Chèques.",
+      "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (payé, impayé ou annulé) dans le module Chèques.",
       "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques.",
       "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré.",
       "expense_category_account_required": "Cette catégorie n'a pas de compte comptable actif : choisissez son compte, ou une autre catégorie. La dépense n'est pas confirmée.",
@@ -1887,7 +1887,7 @@
     "amount": "Montant",
     "link": "Lier",
     "clear": "Encaisser ou débiter",
-    "bounce": "Constater le rejet",
+    "bounce": "Constater l’impayé",
     "expense": "Dépense",
     "cash_movement": "Mouvement de caisse",
     "payment": "Paiement",
@@ -1919,10 +1919,10 @@
     "pendingAccountant": "À traiter par le comptable",
     "manualOverride": "rapprochement manuel",
     "confirmSlip": "Confirmer l’encaissement du bordereau",
-    "confirmBounce": "Confirmer le rejet du chèque ou de l’effet",
+    "confirmBounce": "Confirmer que le chèque ou l’effet est impayé",
     "cancelEffect": "Annuler",
     "instrumentsCleared": "Ces chèques ou effets passeront au statut encaissé (reçus) ou payé (émis).",
-    "instrumentBounced": "Ce chèque ou effet sera rejeté :",
+    "instrumentBounced": "Ce chèque ou effet sera marqué impayé :",
     "reopened": "Les montants suivants seront de nouveau dus sur ces factures :",
     "noReopen": "Aucune facture ne sera rouverte.",
     "unavailable": "Paiement indisponible.",
@@ -2465,7 +2465,7 @@
       "in_circulation": "Remis (en circulation)",
       "not_handed": "Non remis",
       "cashed": "Payé",
-      "rejected": "Rejeté",
+      "rejected": "Impayé",
       "cancelled": "Annulé"
     },
     "kind": {

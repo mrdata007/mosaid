@@ -389,7 +389,7 @@ html[data-theme='dark'] .mo-industry__tick {
 
 .mo-price-basis__hint {
   font-size: 0.9rem;
-  opacity: 0.85;
+  color: var(--mo-muted);
 }
 
 .mo-price-basis__choices {

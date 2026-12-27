@@ -44,7 +44,7 @@ html[data-customer] .o-employees {
   }
   :is(.o-kanban__title, .o-kanban__muted) {
     unicode-bidi: plaintext;
-    text-align: match-parent;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
   &:dir(rtl) :is(.o-kanban__title, .o-kanban__muted) {
     line-height: var(--mo-leading);

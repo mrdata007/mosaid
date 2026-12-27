@@ -412,6 +412,8 @@ html[data-theme="dark"] .mo-asst-panel {
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .mo-asst-file-card__status {

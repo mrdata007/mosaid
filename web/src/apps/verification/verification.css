@@ -730,3 +730,13 @@ html[data-customer] .o-verif[data-bureau] .o-verif__waiting.o-list__scroll { mar
   html[data-customer] .o-verif .o-verif__tools[data-history] { padding-block: var(--mo-s-3); }
   html[data-customer] .o-verif .o-verif__strip { margin-block: 0 var(--mo-s-4); padding-block: 0; }
 }
+
+/* a desktop cell that is one name (the phone's column label is not drawn): cut at the name's own end (cut.test.ts) */
+@media (width >= 48em) {
+  .o-verif__list td.o-list__cell:has(> .o-verif__mobile-label + bdi:last-child) {
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent; text-align: match-parent;
+
+    bdi { unicode-bidi: normal; }
+  }
+}

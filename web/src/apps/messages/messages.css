@@ -19,7 +19,13 @@
 
 /* Only the list and the conversation scroll, never the page. It keeps its room at the bottom for the floating assistant
    button, so that button never sits on the writing box. */
-.o-action-manager:has(> .mo-msg) { overflow: hidden; }
+/* the title on the page, the panel filling what is left */
+.o-action-manager:has(> .mo-msg-page:not([data-log])) { overflow: hidden; }
+.mo-msg-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+.mo-msg-page[data-log] { flex: none; }
+.mo-msg-page__head { flex: none; margin-block-end: var(--mo-s-4); }
+.mo-msg-page__head > p { margin: 0; font-size: var(--mo-text-sm); color: var(--mo-muted); }
+html[data-customer] .mo-msg-page__head > h1.mo-page-title { margin-block-end: var(--mo-s-1); }
 
 .mo-msg--off { display: grid; grid-template-columns: 1fr; place-content: center; }
 
@@ -41,8 +47,6 @@
   padding: var(--mo-s-5);
   border-block-end: 1px solid var(--mo-line);
 
-  h1 { margin: 0; font-size: var(--mo-text-lg); line-height: var(--mo-leading-tight); }
-  p { margin: 0; font-size: var(--mo-text-sm); color: var(--mo-muted); }
   > div { display: flex; flex-wrap: wrap; gap: var(--mo-s-2); }
   .o-btn, .o-field__input { min-block-size: var(--msg-hit); }
   .o-field__input { padding-inline: var(--mo-s-3); border-radius: var(--mo-s-3); }
@@ -150,8 +154,16 @@
 .mo-msg-side__list li:last-child .mo-msg-row { border-block-end-color: transparent; }
 
 .mo-msg-row__name,
-.mo-msg-row__last { overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.mo-msg-row__last { overflow: hidden; text-align: -webkit-match-parent; text-align: match-parent; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
 .mo-msg-row__name { grid-area: name; font-weight: 500; }
+/* a note's line: the kind of document stays whole, its own name is cut at its own end */
+.mo-msg-row__name[data-record] {
+  display: flex;
+  gap: 0.3em;
+
+  > span { flex: none; }
+  > bdi { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; text-align: -webkit-match-parent; text-align: match-parent; }
+}
 .mo-msg-row__time { grid-area: time; font-size: var(--mo-text-xs); color: var(--mo-muted); }
 /* a text in the other script is cut at its own end, on the page's side of the line */
 .mo-msg-row__last { grid-area: last; justify-self: start; max-inline-size: 100%; font-size: var(--mo-text-sm); color: var(--mo-muted); }
@@ -187,7 +199,7 @@
   flex: 1;
   min-inline-size: 0;
 
-  h2, p { overflow: hidden; margin: 0; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+  h2, p { overflow: hidden; margin: 0; text-align: -webkit-match-parent; text-align: match-parent; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
   h2 { font-size: var(--mo-text-lg); line-height: var(--mo-leading-tight); }
   p { font-size: var(--mo-text-sm); color: var(--mo-muted); }
 }
@@ -395,7 +407,7 @@
   list-style: none;
 
   li { display: inline-flex; align-items: center; max-inline-size: 100%; padding-inline-start: var(--mo-s-3); border: 1px solid var(--mo-line); border-radius: var(--mo-s-3); font-size: var(--mo-text-sm); }
-  span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; text-align: -webkit-match-parent; text-align: match-parent; }
   button { flex: none; inline-size: var(--msg-hit); block-size: var(--msg-hit); border: 0; background: transparent; color: inherit; cursor: pointer; }
   svg { inline-size: 1rem; block-size: 1rem; }
 }
@@ -467,9 +479,8 @@
   border-radius: var(--design-radius);
   background: var(--mo-surface);
 
-  h1 { margin: 0 0 var(--mo-s-2); font-size: var(--mo-text-lg); }
-  > p { margin: 0 0 var(--mo-s-4); color: var(--mo-muted); }
   ul { margin: 0; padding: 0; list-style: none; }
+  li:first-child { border-block-start: 0; }
   li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--mo-s-1) var(--mo-s-5); padding-block: var(--mo-s-3); border-block-start: 1px solid var(--mo-line); }
   li span { overflow-wrap: anywhere; }
   time { font-size: var(--mo-text-sm); color: var(--mo-muted); }
@@ -481,6 +492,9 @@
   .mo-msg:not([data-open]) .mo-msg-chat,
   .mo-msg[data-open] .mo-msg-side { display: none; }
   .mo-msg-back { display: inline-grid; }
+  /* an open conversation takes the screen: its head names it */
+  .mo-msg-page:has(> .mo-msg[data-open]) > :not(.mo-msg),
+  html[data-customer] .mo-msg-page:has(> .mo-msg[data-open]) > h1.mo-page-title { display: none; }
   .mo-msg-chat__head, .mo-msg-composer { padding-inline: var(--mo-s-3); }
   .mo-msg-scroll { padding: var(--mo-s-3); }
   /* 16 px: an iPhone zooms the page into a smaller writing box */

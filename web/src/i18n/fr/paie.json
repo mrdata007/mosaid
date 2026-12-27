@@ -378,7 +378,7 @@
   "warn": {
     "blocking": "Bloquant",
     "notice": "À savoir",
-    "unknown": "Point à vérifier ({{code}}).",
+    "unknown": "Point à vérifier.",
     "not_computed": "La paie n'a pas encore été calculée.",
     "stale": "Des données ont changé depuis le dernier calcul : recalculez.",
     "rate_unverified": "Taux non validés par le comptable : {{detail}}.",
@@ -659,7 +659,7 @@
     "amount": "Montant (DH)",
     "reference": "Référence (facultatif)",
     "note": "Note (facultatif)",
-    "due": "Dû",
+    "due": "Total à payer",
     "paid": "Payé",
     "remaining": "Montant dû",
     "confirm": "Enregistrer",
@@ -1033,13 +1033,13 @@
       "rate": "Taux de frais professionnels : celui du dernier bulletin de l’année (35 % ou 25 %).",
       "reductions": "Réductions pour charges de famille : le nombre de personnes à charge (6 au plus), pas le montant.",
       "days": "Période : jours du calendrier des mois payés, entre l’embauche et le départ.",
-      "occasional": "Occasionnels : Mosaid garde un seul nom ; le nom complet va dans « nom », le prénom reste vide, le numéro de pièce va dans « numCNI » (même pour une carte de séjour), la profession reste vide. À corriger sur Simpl-IR si la DGI le demande.",
+      "occasional": "Occasionnels : Mosaid garde un seul nom ; le nom complet est mis comme nom, le prénom reste vide, le numéro de pièce est mis à la place du numéro de CIN (même pour une carte de séjour), la profession reste vide. À corriger sur Simpl-IR si la DGI le demande.",
       "empty": "Pas encore gérés (laissés à zéro) : avantages en nature, indemnités de frais, prêt logement, stagiaires.",
       "headcount": "Effectif total : les salariés encore présents au 31 décembre (pas tous ceux payés dans l’année, ni les occasionnels).",
       "unknownReductions": "Point ouvert : la DGI parle d’un nombre de réductions mais aussi d’un plafond de 3 600 DH ; Mosaid écrit le nombre. À confirmer sur le premier fichier accepté.",
       "unknownRecap": "Point ouvert : les versements IR sont rangés par mois de paie de l’année déclarée (pas par date de paiement).",
       "unknownDates": "Point ouvert : les dates que Mosaid ne connaît pas (statut CFC, permis d’habiter, autorisation de construire) ne sont pas écrites dans le fichier.",
-      "unknownSchema": "Point ouvert : la DGI ne publie pas son schéma XML ; les champs obligatoires et les longueurs ne seront connus qu’au premier dépôt."
+      "unknownSchema": "Point ouvert : la DGI ne publie pas le format exact du fichier ; les champs obligatoires et les longueurs ne seront connus qu’au premier dépôt."
     },
     "introInfo": "L’état 9421 (déclaration des traitements et salaires) de l’année, tiré des paies validées.",
     "verifyLabel": "Format du fichier",

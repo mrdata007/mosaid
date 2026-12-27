@@ -3,7 +3,7 @@
 // Cautions, Réceptions, Paiements. Each tab reads its own op only while it is open; each write goes through
 // useWrite (busy guard, the refusal said in plain words, everything read again) with a clientEventId when it
 // creates a record (events.ts). No figure is computed here.
-import { isolated } from '../../i18n/format';
+import { isolated, isolatedLabel } from '../../i18n/format';
 import {
   amendmentsApprove,
   amendmentsList,
@@ -624,7 +624,7 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
   const w = useWrite();
   const vatQ = useOp(vatRates, {});
   const rateOptions = vatQ.data
-    ? vatQ.data.filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ?? isolated(rateText(r.rateBp)) }))
+    ? vatQ.data.filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ? isolatedLabel(r.label) : isolated(rateText(r.rateBp)) }))
     : [...ALLOWED_RATES_2026].reverse().map((bp) => ({ value: bp, label: isolated(rateText(bp)) }));
   const [eventKey] = useState(() => `amd.new:${crypto.randomUUID()}`);
   const [f, setF] = useState({ reason: '', ht: '', rate: '', days: '0', status: 'projet' });

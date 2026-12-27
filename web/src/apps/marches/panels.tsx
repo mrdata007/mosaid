@@ -5,7 +5,7 @@
 // spreadsheet, preview then all or nothing), Résultat (MP1b: the filing time as the server's Casablanca text
 // submittedAtLocal, the portal receipt linked to the tender). Every write re-reads the record and its lists. A filed or
 // closed tender is read-only (rule 9).
-import { isolated } from '../../i18n/format';
+import { isolated, isolatedLabel } from '../../i18n/format';
 import { withArabic } from '../../i18n';
 import {
   driveDocumentsList,
@@ -734,7 +734,7 @@ function useRateOptions(): { value: number; label: string }[] {
   const granted = usePermissions();
   const q = useOp(vatRates, {}, { enabled: grants(granted, ['sales.view']) });
   // VAT 2026: a bordereau line is priced now: only 0 / 10 / 20 % (the server refuses the rest: vat_rate_retired)
-  return (q.data ?? []).filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ?? isolated(rateText(r.rateBp)) }));
+  return (q.data ?? []).filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ? isolatedLabel(r.label) : isolated(rateText(r.rateBp)) }));
 }
 
 function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; line: Line | null; kind: 'prix' | 'section'; canSeeCosts: boolean; onClose: () => void }) {

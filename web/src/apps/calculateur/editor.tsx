@@ -31,7 +31,7 @@ import {
   type CalcLinePatch,
   type CalcPatch,
 } from '@erp/contract';
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FactoryCost, WonJob, TenderWriteback } from './connections';
@@ -50,7 +50,7 @@ import {
 import { CalcPdfActions } from './pdf';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
 import { PriceListPicker } from './pricelists';
-import { lineWithPending, queueSave } from './save-queue';
+import { failedSaves, lineWithPending, queueSave } from './save-queue';
 import { cat, money, NO, OK, PartError, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, useStockValuedTtc, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
@@ -120,7 +120,7 @@ export function CalcEditor({ id }: { id: string }) {
     return () => window.removeEventListener(FOCUS_PRICE, jump);
   }, [phone]);
   if (q.isPending) return <Loading rows={6} />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
+  if (q.isError) return <ErrorState back="/a/calculateur/calculs" error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
   const e = q.data;
   const lang: Lang = i18n.language === 'ar' ? 'ar' : 'fr';
   const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' ? e.canPrice && e.rateKeys.length > 0 : s === 'resultat' ? e.canSell : true));
@@ -559,6 +559,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
     l.kind === 'percent' ? (
       e.canPrice ? (
         <label className="o-calc-inline">
+          <span className="o-calc-suffix">
           <CommitInput
             value={l.percentBp === null ? '' : String(l.percentBp / 100).replace('.', ',')}
             numeric
@@ -571,7 +572,8 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
               void s.costs([{ lineId: l.id, percentBp: bp }]);
             }}
           />
-          {PCT}
+          <span>{PCT}</span>
+          </span>
         </label>
       ) : (
         <span className="o-calc-help">{t('editor.percentHidden')}</span>
@@ -1243,11 +1245,24 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const [made, setMade] = useState<{ quoteId: string; updated: boolean } | null>(null);
   const [replace, setReplace] = useState<'ask' | 'replace' | 'keep'>(e.openQuoteIds.length > 0 ? 'ask' : 'keep');
 
+  // read as the button is reached: the save of the figure just left is on its way and has not answered yet
+  const failedBefore = useRef<number | null>(null);
+  const reach = () => {
+    failedBefore.current ??= failedSaves(e.id);
+  };
+  const leave = () => {
+    failedBefore.current = null;
+  };
+
   async function make(confirm: boolean) {
+    const since = failedBefore.current ?? failedSaves(e.id);
+    failedBefore.current = null;
     // behind the saves still on their way (a figure left by this very click): the quote is made from what they saved
     const r = await s.run(async () => {
       let quoteId = '';
       await queueSave(e.id, e.revision, async (revision) => {
+        // one of them failed: nothing is made from the older figures, the refusal stays on its field
+        if (failedSaves(e.id) > since) return revision;
         ({ quoteId } = e.quoteId
           ? await client.callOp(calcUpdateQuote, { id: e.id, revision, confirmLowMargin: confirm })
           : await client.callOp(calcToQuote, { clientEventId: crypto.randomUUID(), id: e.id, revision, confirmLowMargin: confirm, replaceQuoteId: replace === 'replace' ? e.openQuoteIds[0] ?? null : null, validUntil: null }));
@@ -1255,7 +1270,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
       });
       return { quoteId };
     });
-    if (r) {
+    if (r?.quoteId) {
       setConfirmLow(false);
       setMade({ quoteId: r.quoteId, updated: e.quoteId !== null });
       if (e.origin === 'ventes' && !e.quoteId) navigate(`${QUOTE_PATH}/${r.quoteId}`);
@@ -1285,7 +1300,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
       ) : (
         <>
           {/* once the quote is made, "open it" is the next step and the one solid button */}
-          <button type="button" className={`o-btn ${made ? 'o-btn--secondary' : 'o-btn--primary'} o-calc-big`} disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
+          <button type="button" className={`o-btn ${made ? 'o-btn--secondary' : 'o-btn--primary'} o-calc-big`} disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onFocus={reach} onPointerDown={reach} onBlur={leave} onClick={() => void make(false)}>
             {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
           </button>
           {blocked && p.blockers.every((b) => b === 'to_price') && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
@@ -1383,7 +1398,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
               </li>
             ))}
           </ul>
-          <button type="button" className="o-btn o-btn--primary" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
+          <button type="button" className="o-btn o-btn--secondary" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
         </div>
       )}
       {phone && success}

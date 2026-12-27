@@ -363,19 +363,40 @@ describe('Créer while a price is still on its way', () => {
     await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 2200 })]));
   });
 
-  it('a failed proposal: the draft is made with what is on the screen, as before', async () => {
-    const { user, tenUnits, create, release, sent } = await open('fails');
+  // "Créer" never saves the older price without a word: it stops once, the next press saves what is on the screen
+  const UNREAD = 'Le prix proposé n’a pas pu être lu.';
+
+  it('a failed proposal: said once, nothing sent; pressed again, the draft is made with what is on the screen', async () => {
+    const { user, dialog, tenUnits, create, release, sent } = await open('fails');
     await tenUnits();
     await user.click(create);
     release();
+    expect(await dialog.findByText(UNREAD)).toBeInTheDocument();
+    expect(sent()).toHaveLength(0);
+    await user.click(create);
     await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 1500 })]));
   });
 
-  it('no answer: after a few seconds the draft is made with what is on the screen', async () => {
-    const { user, tenUnits, create, sent } = await open();
+  it('a proposal that had already failed while typing is said by « Créer » too', async () => {
+    const { user, dialog, tenUnits, create, release, sent } = await open('fails');
+    release();
+    await tenUnits();
+    await new Promise((r) => setTimeout(r, 400));
+    await user.click(create);
+    expect(await dialog.findByText(UNREAD)).toBeInTheDocument();
+    expect(sent()).toHaveLength(0);
+    await user.click(create);
+    await waitFor(() => expect(sent()).toHaveLength(1));
+  });
+
+  it('no answer: after a few seconds it is said, and the next press saves', async () => {
+    const { user, dialog, tenUnits, create, sent } = await open();
     await tenUnits();
     await user.click(create);
-    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 1500 })]), { timeout: 7000 });
+    expect(await dialog.findByText(UNREAD, undefined, { timeout: 7000 })).toBeInTheDocument();
+    expect(sent()).toHaveLength(0);
+    await user.click(create);
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 1500 })]));
   }, 15_000);
 
   it('closed by Back while waiting: no draft is made', async () => {

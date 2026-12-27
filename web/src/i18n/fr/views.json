@@ -977,7 +977,7 @@
         "parse_timeout": "Le fichier a mis trop de temps à être lu. Simplifiez-le ou divisez-le.",
         "parser_busy": "Le serveur lit déjà d'autres fichiers. Réessayez dans un instant.",
         "empty_file": "Le fichier est vide.",
-        "bad_encoding": "Encodage du CSV illisible : enregistrez-le en UTF-8."
+        "bad_encoding": "Les accents du fichier sont illisibles : dans Excel, enregistrez-le au format « CSV UTF-8 »."
       }
     }
   },

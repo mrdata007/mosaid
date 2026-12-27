@@ -312,7 +312,7 @@ describe("on the customer's page", () => {
   it('money given back on a payment the bank returned since: what the customer owes again is said, and only the rest can be given back', async () => {
     const { user } = open(CUSTOMER_PATH, { credit: { creditCentimes: 100_000, refundableCentimes: 40_000, owedCentimes: 60_000, since: '2026-11-18' } });
     const tab = await openTab(user);
-    expect(words(await tab.findByText(/rejeté un paiement déjà remboursé/))).toBe('La banque a rejeté un paiement déjà remboursé : le client vous doit 600,00 DH.');
+    expect(words(await tab.findByText(/Un paiement déjà remboursé est revenu impayé/))).toBe('Un paiement déjà remboursé est revenu impayé de la banque : le client vous doit 600,00 DH.');
     expect(tab.queryByText(/ne peuvent pas encore/)).toBeNull();
     await user.click(tab.getByRole('button', { name: 'Rembourser le client' }));
     expect(await screen.findByLabelText('Montant (DH)')).toHaveValue('400,00');

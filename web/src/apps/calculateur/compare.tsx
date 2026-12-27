@@ -303,7 +303,8 @@ function Gaps({ d }: { d: CalcDiff }) {
 // ---- compare two versions -----------------------------------------------------------------------------------------
 
 function CompareView({ a, b }: { a: string; b: string }) {
-  const { t } = useTranslation('calc');
+  const { t, i18n } = useTranslation('calc');
+  const lang = i18n.language;
   const q = useOp(calcCompare, { a, b });
   if (q.isPending) return <Loading rows={3} />;
   if (q.isError) return <ErrorState error={q.error} message={t('compare.loadError')} onRetry={() => void q.refetch()} />;
@@ -312,7 +313,7 @@ function CompareView({ a, b }: { a: string; b: string }) {
   const name = (s: CalcDiff['a']) => t('home.version', { n: s.version ?? 0 });
   return (
     <div className="o-calc-diffview">
-      {d.b.reason && <p className="o-calc-note" data-tone="info">{t('compare.reason', { n: d.b.version ?? 0 })}{SP}<em>{d.b.reason}</em></p>}
+      {d.b.reason && <p className="o-calc-note" data-tone="info">{t('compare.reason', { n: d.b.version ?? 0 })}{SP}<em>{lang === 'ar' ? isolatePercents(d.b.reason) : d.b.reason}</em></p>}
       <DiffTotals d={d} labelA={name(d.a)} labelB={name(d.b)} />
       {same && <p className="o-calc-help">{t('compare.same')}</p>}
       <Gaps d={d} />

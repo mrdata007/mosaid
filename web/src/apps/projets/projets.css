@@ -1055,4 +1055,6 @@ html[data-customer] .o-pj-card__title > bdi {
   min-inline-size: 0;
   overflow: hidden;
   overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }

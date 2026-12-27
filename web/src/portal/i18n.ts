@@ -321,7 +321,7 @@ export const PORTAL_DICT: Record<PortalLang, PortalDict> = {
     stmtKindCreditNote: 'إشعار دائن',
     stmtKindPayment: 'أداء',
     stmtKindRas: 'اقتطاع من المنبع',
-    stmtKindBounced: 'أداء مرفوض',
+    stmtKindBounced: 'أداء غير مؤدى',
     stmtKindCancelled: 'أداء ملغى',
     stmtKindRasReversed: 'إلغاء اقتطاع',
     stmtKindRefund: 'مبلغ مردود إليكم',

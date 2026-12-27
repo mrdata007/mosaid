@@ -209,7 +209,7 @@
         "unreadable": "Le document est difficilement lisible. Vérifiez la pièce originale dans la Boîte de réception.",
         "capture_review": "Relisez les champs extraits avant de créer le brouillon de facture fournisseur."
       },
-      "reasonFallback": "Vérification demandée ({{code}})."
+      "reasonFallback": "Vérification demandée."
     },
     "actions": {
       "approve": "Approuver",
@@ -291,7 +291,7 @@
     "mosaidNumberLabel": "Numéro WhatsApp Mosaid :",
     "phoneLabel": "Numéro WhatsApp (format international)",
     "phonePlaceholder": "+212612345678",
-    "phoneHint": "Format E.164 commençant par + et l'indicatif pays (ex. : +212612345678).",
+    "phoneHint": "Numéro international, avec + et l'indicatif du pays (ex. : +212612345678).",
     "generateBtn": "Générer un code de liaison",
     "generating": "Création du code…",
     "codeTitle": "Votre code unique (valable 15 minutes)",

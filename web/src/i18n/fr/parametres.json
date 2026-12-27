@@ -206,7 +206,7 @@
           "step1": "Cliquez sur « Connecter à ChatGPT » : la page Plugins de votre compte ChatGPT s'ouvre. Cliquez sur « + », puis sur « Add custom MCP server ».",
           "step2": "Nom : Mosaid. Collez l'adresse du connecteur ci-dessous dans « Connection » (l'adresse du serveur), réglez l'authentification sur OAuth, cochez « I understand and want to continue », puis cliquez sur « Create as a plugin ».",
           "step3": "Quand ChatGPT vous envoie vers Mosaid, connectez-vous si besoin et confirmez avec votre code PIN.",
-          "plan": "D'après l'aide d'OpenAI : les serveurs MCP personnalisés existent sur ChatGPT web, pour les offres Business et Enterprise/Edu. En Business, seuls les administrateurs et propriétaires de l'espace peuvent les ajouter. Les noms des boutons sont ceux de l'aide d'OpenAI, en anglais."
+          "plan": "D'après l'aide d'OpenAI : les connexions personnalisées existent sur ChatGPT web, pour les offres Business et Enterprise/Edu. En Business, seuls les administrateurs et propriétaires de l'espace peuvent les ajouter. Les noms des boutons sont ceux de l'aide d'OpenAI, en anglais."
         }
       }
     },
@@ -1007,7 +1007,7 @@
     "picture": "Image de la page",
     "current": "Papier à en-tête actuel",
     "none": "Aucun papier à en-tête : vos documents s’impriment sur une page blanche.",
-    "refused": "Choisissez une image PNG ou JPEG au format A4 vertical (2480 × 3508 points conseillés), de 2 Mo maximum. Un PNG entrelacé ou 16 bits et un JPEG CMJN (couleurs d’imprimerie) ne sont pas acceptés : exportez l’image en PNG 8 bits ou en JPEG RVB.",
+    "refused": "Choisissez une image PNG ou JPEG au format A4 vertical (2480 × 3508 points conseillés), de 2 Mo maximum. Si l’image est refusée, enregistrez-la de nouveau en PNG ou JPEG ordinaire, en couleurs d’écran (RVB) et non d’imprimerie (CMJN).",
     "save": "Enregistrer le papier à en-tête",
     "remove": "Retirer le papier à en-tête",
     "saved": "Papier à en-tête enregistré. Vos prochains documents l’utilisent.",

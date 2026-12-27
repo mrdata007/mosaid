@@ -1023,7 +1023,7 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     cleanup();
     const s2 = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 400, 'price_required')] });
     await s2.user.click(await screen.findByRole('button', { name: 'Valider' }));
-    expect(await screen.findByText(/Indiquez le montant TTC/)).toBeInTheDocument();
+    expect(await screen.findByText(/Indiquez le total TTC/)).toBeInTheDocument();
     cleanup();
     // BTP-004: a receipt without its supplier was refused as "already recorded" (invalid_event): now said, nothing sent
     const s3 = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
@@ -1152,7 +1152,7 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(screen.queryByRole('columnheader', { name: 'Total TTC' })).toBeNull();
     cleanup();
     renderAt(`/a/inventaire/receptions/${r.id}`, { permissions: [...STOREKEEPER, 'costs.view'], overrides: [assigned(true)] });
-    expect(await screen.findByText(/Saisissez le montant TTC de chaque ligne/)).toBeInTheDocument();
+    expect(await screen.findByText(/Saisissez le total TTC de chaque ligne/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Valider' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Total TTC' })).toBeInTheDocument();
     const cards = overviewCards({ receiptsDraft: 3, receiptsCheck: 1, myValuations: 2, deliveriesDraft: null, internal: false });

@@ -569,6 +569,9 @@
   color: var(--o-color-text-strong);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
+  > bdi:only-child { unicode-bidi: normal; }
 }
 
 .o-mp-reco__card-facts {

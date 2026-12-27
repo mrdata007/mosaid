@@ -254,7 +254,7 @@
       "mine": "À valoriser par moi",
       "queue": "{{count}} à valoriser",
       "assigned": "{{name}} doit saisir les montants puis valider la réception. Le stock n’a pas encore changé.",
-      "instructions": "Saisissez le montant TTC de chaque ligne, puis validez la réception pour mettre le stock à jour.",
+      "instructions": "Saisissez le total TTC de chaque ligne, puis validez la réception pour mettre le stock à jour.",
       "unassigned": "Aucune personne habilitée. Demandez au propriétaire d’attribuer les droits sur les coûts et les réceptions."
     },
     "draftRefused": "Enregistrement refusé. La modification de l'emplacement ou du prix nécessite le droit de gérer les achats. Votre saisie est conservée.",
@@ -471,7 +471,7 @@
     "return_invoiced": "Cette livraison est reprise sur une facture. Si la facture est encore un brouillon, annulez ce brouillon puis validez le retour ; si elle est validée, faites un avoir.",
     "invalid_date": "Date impossible : elle ne peut être ni dans le futur, ni avant la date du bon de livraison.",
     "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
-    "price_required": "Indiquez le montant TTC sur chaque ligne sans commande fournisseur, enregistrez, puis validez.",
+    "price_required": "Indiquez le total TTC sur chaque ligne sans commande fournisseur, enregistrez, puis validez.",
     "other": "Ce mouvement n'a pas pu être enregistré. Rechargez la page et vérifiez.",
     "stale": "Le stock a changé pendant la validation : validez à nouveau.",
     "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, produit ou quantité).",

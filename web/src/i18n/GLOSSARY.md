@@ -43,7 +43,7 @@ Printed and sent texts (PDF, payroll documents, e-mail, WhatsApp, reminders) rea
 | Payment | Paiement, règlement | أداء | دفع (الدفعة is a stock batch) |
 | Partly paid | Partiellement payée | مؤداة جزئياً | Partiellement réglée |
 | Collected | Encaissé | محصّل | |
-| Cheque or LCN the bank sends back | Impayé | غير مؤدى | Rejeté / مرفوض for a payment (a bank's « motif de rejet » stays) |
+| Cheque or LCN the bank sends back | Impayé, un impayé | غير مؤدى، عدم الأداء | Rejet, rejeté / الرفض، مرفوض for a cheque, an LCN or a payment (a bank's « motif de rejet » stays; a proposed payment or a document can be rejected) |
 | Cancel | Annuler | إلغاء، ملغى | (تجاهل is ignore, discard) |
 | Lock, close a period | Clôturer, verrouiller | إقفال، مقفل | |
 | Save | Enregistrer | حفظ | |
@@ -88,7 +88,7 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 | Price | Prix | ثمن، أثمان | سعر، أسعار (only سعر الصرف and سعر الفائدة) |
 | Price list | Tarif, liste de prix | لائحة الأثمان | لوائح الأسعار |
 | Amount before VAT | Total HT | المجموع دون ضريبة | Montant HT, Sous-total, المجموع الفرعي، دون رسوم |
-| Amount with VAT | Total TTC | المجموع مع الضريبة | شامل الضريبة; « Montant TTC » as the total of a list or a line |
+| Amount with VAT | Total TTC | المجموع مع الضريبة | شامل الضريبة; « Montant TTC » / المبلغ مع الضريبة as the total of an order, a list or a line |
 | What remains to be paid | Montant dû | المبلغ المستحق | Reste à payer, Reste dû, Solde ouvert, الباقي المستحق |
 | VAT | TVA | TVA | ض.ق.م، القيمة المضافة |
 | VAT rate | Taux | النسبة | |
@@ -109,6 +109,7 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 | Months | janvier … décembre | يناير فبراير مارس أبريل ماي يونيو يوليوز غشت شتنبر أكتوبر نونبر دجنبر | يوليو، أغسطس، سبتمبر، نوفمبر، ديسمبر |
 | The assistant | Mosaid IA | Mosaid IA (Latin letters) | |
 | Electronic mail | E-mail | البريد الإلكتروني | Courriel, Email |
+| Technical standards and internals | everyday words (« numéro international ») | كلمات مفهومة | E.164, schéma XML, serveur MCP, an error code in brackets |
 
 ## Kept in their legal form
 
@@ -125,6 +126,7 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 | Where it is printed or sent | Printed / sent | Screen |
 |---|---|---|
 | Price request: PDF and e-mail subject | طلب عرض سعر | طلب أثمان |
+| Invoice that deducts a deposit: the gross row of the PDF | Montant TTC | Total TTC |
 | Purchase order in Arabic: PDF, e-mail subject and message | أمر شراء، أمر الشراء | سند الطلب، طلبية |
 | Price request message to the supplier | الأسعار; « les articles du document joint » | الأثمان; produits |
 | Quote e-mail subject (the PDF already says عرض أثمان) | عرض سعر | عرض أثمان |

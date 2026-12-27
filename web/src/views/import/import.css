@@ -163,6 +163,8 @@
   color: var(--o-color-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-import__select {

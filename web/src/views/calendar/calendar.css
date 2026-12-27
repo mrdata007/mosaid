@@ -204,10 +204,11 @@
   border-radius: var(--o-kanban-badge-radius);
   font-size: var(--o-cal-week-font);
   line-height: var(--o-cal-chip-h);
-  text-align: start;
+  text-align: -webkit-match-parent; text-align: match-parent;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+  unicode-bidi: plaintext;
 }
 
 :is(.o-cal__event, .o-cal__swatch) {

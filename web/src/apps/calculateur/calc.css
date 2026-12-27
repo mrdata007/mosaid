@@ -571,6 +571,7 @@
 .o-calc-line__label > :not(.o-calc-kind) { grid-column: 2; }
 .o-calc-line__label > .o-field__input { inline-size: 100%; }
 .o-calc-line .o-calc-inputs .o-calc-inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; }
+.o-calc-line .o-calc-inputs .o-calc-inline > .o-calc-suffix { grid-column: 1 / -1; }
 .o-calc-line .o-calc-inputs .o-calc-inline > .o-calc-help { grid-column: 1 / -1; white-space: nowrap; }
 .o-calc-line__qty .o-field__input,
 .o-calc-line__cost .o-field__input { text-align: end; }

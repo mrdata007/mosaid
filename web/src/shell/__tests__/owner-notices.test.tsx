@@ -106,8 +106,8 @@ describe('OwnerNotices', () => {
   it('names a rejected outgoing cheque or LCN in the owner’s language', async () => {
     const n = {kind:'issued_paper_rejected' as const,subjectName:'Essai',lockMinutes:null};
     i18n.addResourceBundle('ar','shell',(await import('../../i18n/ar/shell.json')).default,true,true);
-    expect(noticeText(i18n.getFixedT('fr','shell'),n)).toContain('LCN émis a été rejeté');
-    expect(noticeText(i18n.getFixedT('ar','shell'),n)).toContain('كمبيالة صادرة');
+    expect(noticeText(i18n.getFixedT('fr','shell'),n)).toContain('LCN émis est revenu impayé');
+    expect(noticeText(i18n.getFixedT('ar','shell'),n)).toContain('كمبيالة صادرة دون أداء');
   });
 
   it('email_cleared notice: the person is asked for another address', () => {
