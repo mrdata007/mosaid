@@ -130,7 +130,8 @@ describe('rights, switch, wall', () => {
     await expect(setSwitch(a('admin'), false)).rejects.toThrow('forbidden_role');
     await setSwitch(a('owner'), false);
     for (const [n, [sql, p]] of Object.entries(CALLS)) await expect(as(a('owner'), sql, p()), n).rejects.toThrow('team_chat_off');
-    expect(await state(a('achats'))).toEqual({ enabled: false, unread: '0', list_mark: '', chat_mark: null });
+    const off = await state(a('achats'));
+    expect({ ...off, unread: Number(off.unread) }).toEqual({ enabled: false, unread: 0, list_mark: '', chat_mark: null });
     await setSwitch(a('owner'), true);
     expect((await as(a('finance'), 'SELECT * FROM app.team_chat_get($1)', [group])).length).toBe(1);
   });
@@ -203,7 +204,7 @@ describe('writing', () => {
     expect([...p1, ...p2].map((l) => l.id)).toEqual(lines.map((l) => l.id));
     await as(a('rh'), 'SELECT app.team_chat_read($1, 80)', [g]);
     const list = await as<{ id: string; unread: string }>(a('rh'), 'SELECT * FROM app.team_chat_list()');
-    expect(list.find((c) => c.id === g)!.unread).toBe('0');
+    expect(Number(list.find((c) => c.id === g)!.unread)).toBe(0);
   });
 
   it('unread and marks: move for the reader, not for the writer; reading clears them and cannot go past the end', async () => {
@@ -250,7 +251,7 @@ describe('groups', () => {
     await as(a('finance'), 'SELECT app.team_chat_group_add($1, $2::uuid[])', [group, [A.userIds.production]]);
     await send(a('finance'), group, 'après');
     expect((await thread(a('production'), group)).map((l) => l.body)).toEqual(['après']);
-    expect((await state(a('production'))).unread).toBe('1');
+    expect(Number((await state(a('production'))).unread)).toBe(1);
     expect((await thread(a('achats'), group)).map((l) => l.body)).toEqual(['après', 'avant']);
   });
 
@@ -290,7 +291,7 @@ describe('monitoring', () => {
 
   it('nothing of a chat reaches the audit log', async () => {
     const r = await admin<{ n: string }>(`SELECT count(*)::text AS n FROM audit_log WHERE table_name LIKE 'team_chat%' OR new_row::text LIKE '%prix secret%'`);
-    expect(r[0]!.n).toBe('0');
+    expect(Number(r[0]!.n)).toBe(0);
   });
 });
 
