@@ -104,6 +104,8 @@ const offlineMark = () => readPref(`offline.start`, '', isText);
  *  disk at once). A page run by the worker is one opened without a connection, or one that could be: the copies are looked at. */
 const mayOpenOffline = (mark: string) => mark === 'on' || (mark === '' && typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller);
 const offlineStart = () => import('../offline/start');
+/** Alerts of Messages on this phone end with the person's session. */
+const dropAlerts = () => void import('./alerts-drop').then((m) => m.dropAlerts()).catch(() => undefined);
 /** With an offline copy at hand, how long the opening waits for the server. */
 const OPEN_MS = 6_000;
 const slow = (ms: number) => new Promise<never>((_, reject) => setTimeout(() => reject(new ApiFailure(0, 'network', undefined, 'timeout')), ms));
@@ -294,6 +296,8 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   const signedIn = useCallback(async () => {
     // the sign-out still owed to the server was the previous person's: it must not close this new session
     if (offlineMark() === 'leaving') writePref(`offline.start`, 'on');
+    // alerts of Messages said yes to by whoever was here before; one's own come back by themselves
+    dropAlerts();
     bootstrapProof.current = undefined;
     setConfirmed(null);
     queryClient.clear();
@@ -303,6 +307,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   // After logout: the login screen this browser needs (a shared device goes back to its faces).
   const logout = useCallback(async () => {
     loggingOut.current = true;
+    dropAlerts();
     refreshVersion.current++;
     setConfirmed((current) => current?.welcomeRole ? { ...current, welcomeRole: undefined } : current);
     try {

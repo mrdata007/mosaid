@@ -175,6 +175,10 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'calc.use', requires: [], shopSafe: false, connectorSafe: false },
   { code: 'calc.price', requires: ['calc.use', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view'], shopSafe: false, connectorSafe: false },
   { code: 'calc.templates', requires: ['calc.price'], shopSafe: false, connectorSafe: false },
+  // Messages (1628, Boss 2026-12-27): write to colleagues (office templates only: never a worker, a driver or a shop phone);
+  // read every chat of the company, each look logged. Monitoring is the owner's until the owner gives it to someone.
+  { code: 'team_chat.use', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'team_chat.monitor', requires: ['team_chat.use'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -222,7 +226,9 @@ export const ADMIN_EXCLUDED: ReadonlySet<string> = codesReaching(['costs.view', 
 /** Codes the owner must explicitly delegate (0098, 0950). */
 export const OWNER_ONLY_BY_DEFAULT: ReadonlySet<string> = new Set(['connectors.link', 'payroll.check', 'payroll.post',
   // 1400: the Calculateur de devis (Lead Q2: owner only until the owner ticks them for someone)
-  'calc.use', 'calc.price', 'calc.templates']);
+  'calc.use', 'calc.price', 'calc.templates',
+  // 1628: reading other people's messages
+  'team_chat.monitor']);
 
 /**
  * What each template role holds when a company is created (app.create_template_roles).
@@ -263,6 +269,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'inbox.submit',
     'inbox.view',
     'inbox.process',
+    // 1628
+    'team_chat.use',
   ],
   // Customers = partners.edit (the same code covers suppliers). No costs.view.
   ventes: [
@@ -292,6 +300,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // 0145: the pipeline, own cards only (crm.view_all is ticked by the CEO).
     'crm.view',
     'crm.manage',
+    // 1628
+    'team_chat.use',
   ],
   finance: [
     'cash.view',
@@ -336,10 +346,14 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'cash_forecast.manage',
     // W5-3 (1200)
     'collection.view', 'collection.send',
+    // 1628
+    'team_chat.use',
   ],
   rh: [
     'employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit',
     'payroll.view', 'payroll.prepare', 'payroll.declare', 'payroll.pay',
+    // 1628
+    'team_chat.use',
   ],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).
   magasin: ['production.draft', 'stock.view_movements', 'purchases.draft'],
@@ -358,9 +372,11 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'timesheets.approve',
     // 0115
     'inbox.submit',
+    // 1628
+    'team_chat.use',
   ],
   // 0068 tenders.view: the Checker reads the bid it approves (never a cost).
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view', 'inbox.submit', 'inbox.view', 'contracts.view'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view', 'inbox.submit', 'inbox.view', 'contracts.view', 'team_chat.use'],
   // 0115: staff with a personal login send papers to the inbox (inbox.submit); not the draft-only
   // worker / magasin templates (shared phones), where the CEO may tick it.
   worker: ['production.draft'],
@@ -408,6 +424,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // W5-3 (1200)
     'collection.view',
     'collection.send',
+    // 1628
+    'team_chat.use',
   ],
 };
 

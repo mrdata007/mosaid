@@ -69,6 +69,7 @@ LATER_CODES.push('cheques.prepare', 'cheques.issue'); // 0991
 LATER_CODES.push('cash_forecast.manage'); // 1190
 LATER_CODES.push('collection.view', 'collection.send'); // 1200
 LATER_CODES.push('payments.propose'); // 1300
+LATER_CODES.push('team_chat.use'); // 1628
 
 describe('templates of a company created after 0036', () => {
   let companyId: string;
@@ -112,11 +113,11 @@ describe('templates of a company created after 0036', () => {
     );
     expect(sorted(TEMPLATE_ROLES.rh)).toEqual([
       'chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'inbox.submit',
-      'payroll.declare', 'payroll.pay', 'payroll.prepare', 'payroll.view', 'wages.edit', 'wages.view',
+      'payroll.declare', 'payroll.pay', 'payroll.prepare', 'payroll.view', 'team_chat.use', 'wages.edit', 'wages.view',
     ]);
     expect(sorted(TEMPLATE_ROLES.production)).toEqual(
       sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload',
-             'tasks.manage', 'timesheets.log', 'timesheets.approve', 'inbox.submit']),
+             'tasks.manage', 'timesheets.log', 'timesheets.approve', 'inbox.submit', 'team_chat.use']),
     );
   });
 });

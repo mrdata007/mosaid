@@ -9,6 +9,7 @@ import { AppGlyph, ChatIcon, ChevronIcon, ClockIcon, LockIcon, MenuIcon, MosaidM
 import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons-nav';
 import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
+import { MessagesBadge } from '../apps/messages/MessagesBadge';
 import { INSTALL_PATH } from '../pwa/install';
 import { currentTheme, selectTheme } from '../styles/appearance';
 import { useMediaQuery } from '../styles/useMediaQuery';
@@ -333,6 +334,7 @@ export function Navbar({ assistantSlot }: { assistantSlot?: Ref<HTMLSpanElement>
       utilities={
         <>
           <span ref={assistantSlot} className="o-assistant-slot" />
+          <MessagesBadge />
           {!phone && <ActivityMenu />}
           <Suspense fallback={null}><NoticeMenu /></Suspense>
           <UserMenu

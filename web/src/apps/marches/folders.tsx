@@ -1,6 +1,6 @@
 // Marchés › Dossiers (1627): one folder per client contract or project, with everything that belongs to it.
 // The list: state, value, money received, expenses, result, items made, for all the folders found. A folder: Vue d'ensemble,
-// Dépenses, Produits fabriqués, Factures et encaissements. One set of figures: a folder is a project, so the same invoices,
+// Dépenses, Produits fabriqués, Factures et encaissements, Notes. One set of figures: a folder is a project, so the same invoices,
 // payments and expenses as everywhere else in Mosaid. A figure the person has no right to see is left out, never shown as 0.
 import {
   expensesGet,
@@ -16,7 +16,7 @@ import {
   marcheFoldersSetStatus,
   type OpOutput,
 } from '@erp/contract';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -44,6 +44,9 @@ import { Bars, Card, dirhams, ltr, money, Table, Tile, Tiles, type Col } from '.
 import { BillDialog, ExpenseDialog, fk, FolderDialog, FolderRefusal, ft, LinkDialog, PickInvoiceDialog, ProductDialog, StatusDialog } from './folders-dialogs';
 import { FILTER_KEYS, FOLDER_TABS, folderPath, FOLDERS_PATH, folderTab, listAsk, PAGE_SIZE, PAYMENTS, SORTS, STATUSES, type Folder, type FolderInvoice, type FolderProduct, type FolderRow, type FolderTab } from './folders-logic';
 import { useWrite } from './ui';
+
+// notes, activities, followers (1631)
+const Chatter = lazy(() => import('../../views/chatter/Chatter').then((m) => ({ default: m.Chatter })));
 
 type Tone = 'green' | 'orange' | 'red' | 'grey' | undefined;
 type ExpenseRow = OpOutput<typeof marcheFoldersExpenses>['rows'][number];
@@ -385,6 +388,11 @@ function FolderPage({ id }: { id: string }) {
         {tab === 'depenses' && <Expenses f={f} open={setOpen} />}
         {tab === 'produits' && <Products f={f} open={setOpen} />}
         {tab === 'factures' && <Invoices f={f} q={invoices} open={setOpen} />}
+        {tab === 'notes' && (
+          <Suspense fallback={<Loading rows={3} />}>
+            <Chatter record={{ recordType: 'marche_folder', recordId: id }} />
+          </Suspense>
+        )}
       </div>
       {open?.is === 'edit' && <FolderDialog folder={f} onClose={close} onSaved={close} />}
       {open?.is === 'status' && <StatusDialog folder={f} status={open.status} onClose={close} />}

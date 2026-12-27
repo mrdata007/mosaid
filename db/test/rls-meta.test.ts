@@ -223,6 +223,8 @@ describe('RLS meta', () => {
   // beneficiary RIBs and amounts), their prints and the payment-to-letter links: forced RLS, one policy TO app_owner,
   // no app_user privilege, definer functions only (the permission is checked there and again in the policy).
   for (const name of ['supplier_bank_details', 'bank_letters', 'bank_letter_prints', 'bank_letter_payments']) OWNER_POLICY.add(name);
+  // 1628 (Messages): private chats and the log of who monitored them; definer functions only.
+  for (const name of ['team_chats', 'team_chat_members', 'team_chat_messages', 'team_chat_files', 'team_chat_monitor_log', 'team_chat_push', 'record_note_tells']) OWNER_POLICY.add(name);
   // 1562. Only the scoped project and Drive functions may access these rows.
   const workspaceTables = ['drive_workspace_actions', 'project_collaborators'];
   for (const name of workspaceTables) OWNER_POLICY.add(name);

@@ -5,7 +5,7 @@
 // It gives a new password and nothing else: no device, no session, the PIN unchanged; then the usual login
 // (password + PIN). Values live in this component's state only.
 import { PASSWORD_MAX, PASSWORD_MIN } from '@erp/contract';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
@@ -148,31 +148,5 @@ export function PasswordResetPage() {
         {t('reset.back')}
       </button>
     </AuthCard>
-  );
-}
-
-/**
- * "Mot de passe oublié ?" under the password login. Hidden unless the server says it can send e-mail codes
- * (default hidden; an error, an odd answer or a slow network keep it hidden).
- */
-export function ForgotPasswordLink() {
-  const { t } = useTranslation('auth');
-  const s = useSession();
-  const [available, setAvailable] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void s.auth.mailAvailable().then((ok) => {
-      if (live) setAvailable(ok === true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [s.auth]);
-  if (!available) return null;
-  // only under the password sign-in (split screen): a quiet text link under the one main button
-  return (
-    <button className="mo-auth__textlink mo-auth__forgot" type="button" onClick={() => s.go('reset')}>
-      {t('reset.link')}
-    </button>
   );
 }

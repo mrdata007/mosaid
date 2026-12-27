@@ -3,6 +3,7 @@ import { registerUbl } from './einvoice/routes.js';
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
 import { createHmac, createPublicKey, type KeyObject } from 'node:crypto';
 import { issueRegisterHealth } from './issue-register-health.js';
+import { notesPost, teamChatSend } from '@erp/contract';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -83,6 +84,8 @@ import { registerTextChatRoutes, withTextChatStatus } from './text-chat/routes.j
 import type { VoiceLimits } from './voice-chat/tools.js';
 import { withFinanceAgent } from './registry/finance.js';
 import { withInstallApp } from './registry/install-app.js';
+import { withTeamChatAlerts } from './registry/team-chat.js';
+import { alertKeys, makeChatAlerts, type PushFetch } from './team-chat/alerts.js';
 import { httpMailer } from './mail/mailer.js';
 import { renderPortalInvite, type MailLang } from './mail/templates.js';
 import type { Mailer } from './mail/types.js';
@@ -96,6 +99,9 @@ import { registerWhatsAppWebhookRoutes } from './whatsapp/webhook.js';
 
 export interface ServerDeps {
   db: DbPool;
+  /** 1629: how an alert leaves for a phone, and the wait before it. Default: fetch, a few seconds. Tests pass a recorder. */
+  pushFetch?: PushFetch;
+  pushDelayMs?: number;
   /** Phone alert for a new lead. Default: ntfy at config.alertNtfyUrl (none when unset). Tests pass a fake. */
   leadAlert?: LeadAlert;
   /** 1455: the « demande reçue » e-mail to a prospect. Default: Brevo (template demo-received) when the e-mail provider is set. Tests pass a recorder. */
@@ -190,7 +196,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const whatsappStatusEnabled = (config.whatsappWebhook ?? 'off') === 'on' && Boolean(whatsappDisplayNumber);
   // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
   const textModel = textChat === 'off' ? null : deps.textChatClient?.modelFor?.([]);
-  const registry = withWhatsAppStatus(
+  const pushKeys = alertKeys(config.filesMasterKey ?? null);
+  const registry = withTeamChatAlerts(withWhatsAppStatus(
     withInboxPublic(
       withInstallApp(
         withFinanceAgent(
@@ -213,9 +220,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       { available: inboxPublicAvailable, ...(config.inboxLinkSecret !== undefined ? { secret: config.inboxLinkSecret } : {}) },
     ),
     { enabled: whatsappStatusEnabled, displayNumber: whatsappDisplayNumber },
-  );
+  ), pushKeys?.publicKey ?? null);
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
+  const chatAlerts = makeChatAlerts({ pool: deps.db, sessions, now, keys: pushKeys, contact: 'https://mosaid.ma', fetch: deps.pushFetch, delayMs: deps.pushDelayMs });
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
   const passwords = deps.passwords ?? makePasswordHasher(config.pinPepper);
   const files = deps.files ?? diskStore(config.filesDir);
@@ -404,6 +412,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       if (entry.op.name === 'calc.to_quote' || entry.op.name === 'calc.update_quote') {
         await fileCalcAnnexes(calcPdfDeps, token, (input.data as { id: string }).id, req.log);
       }
+      // 1629: the phones of the people who have not read it a few seconds later; never waited for, never fails the message.
+      if (entry.op === teamChatSend || entry.op === notesPost) chatAlerts(token, entry.op === notesPost ? 'note' : 'message', (data as { id: string }).id, req.log);
       let result: unknown = data;
       if (entry.op.name === 'portal.contacts_invite' && data && typeof data === 'object') {
         const inv = data as {

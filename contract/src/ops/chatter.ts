@@ -11,6 +11,8 @@ export const RecordType = z.enum([
   'quote', 'sales_order', 'delivery_note', 'invoice', 'customer', 'supplier', 'purchase_order', 'receipt',
   'supplier_invoice', 'payment', 'expense', 'product', 'item', 'production_run', 'project', 'employee',
   'project_task', 'tender', 'guarantee', 'opportunity',
+  // 1630: a folder of Marchés > Dossiers (its project's id); construction pack
+  'marche_folder',
 ]);
 /**
  * The record types an activity of the caller's systray can sit on: RecordType plus the two the server plans by itself (no
@@ -66,7 +68,8 @@ export const chatterThread = defineOp({
 
 export const notesPost = defineOp({
   name: 'notes.post',
-  input: z.strictObject({ ...Ref, body: Body, clientEventId: Id }),
+  /** mentions: the colleagues named with @ (team_chat.work_people); with Messages on they are told, and follow the record from then on. */
+  input: z.strictObject({ ...Ref, body: Body, clientEventId: Id, mentions: z.array(Id).max(20).default([]) }),
   output: IdAnswer,
 });
 

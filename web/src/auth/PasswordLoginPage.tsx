@@ -12,7 +12,7 @@ import { ApiFailure } from '../api/errors';
 import { BoxIcon, ColumnsIcon, EyeIcon, EyeOffIcon, GearIcon, HelmetIcon, LedgerIcon, LockIcon, MosaidMark, TableIcon } from '../views/icons-shell';
 import { AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
-import { ForgotPasswordLink } from './PasswordResetPage';
+import { ForgotPasswordLink } from './ForgotPasswordLink';
 import { useSession } from './session';
 
 /** The sentence of a refused password login (the server's code; anything else: the shared auth messages). */

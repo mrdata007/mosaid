@@ -103,6 +103,8 @@ export const PERMISSION_CODES = [
   'payments.propose',
   // 1400: Calculateur de devis (quantities; costs, margins, prices; formulas and templates)
   'calc.use', 'calc.price', 'calc.templates',
+  // 1628 Messages (team_chat.monitor: read every chat, each look logged)
+  'team_chat.use', 'team_chat.monitor',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
