@@ -228,7 +228,7 @@ test('#122: the Drive workspace panel mirrors its padding in Arabic', async ({ p
 
 for (const [lang, title, prompt, expand, collapse] of [
   ['fr', 'Espace de travail', 'Choisir un espace', 'Plus d’espaces et de filtres', 'Réduire les espaces et les filtres'],
-  ['ar', 'مساحة العمل', 'اختيار مساحة', 'المزيد من المساحات والفلاتر', 'طيّ المساحات والفلاتر'],
+  ['ar', 'مساحة العمل', 'اختيار مساحة', 'المزيد من المساحات وخيارات التصفية', 'طيّ المساحات وخيارات التصفية'],
 ] as const) {
   test(`Documents: one chooser prompt and reachable workspaces in ${lang}`, async ({ page, isMobile }) => {
     await mockApi(page, { permissions: OWNER });

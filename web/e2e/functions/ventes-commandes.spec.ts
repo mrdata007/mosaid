@@ -66,7 +66,7 @@ test('ventes: commandes record', async ({ browser }) => {
     await btn('Aperçu').click();
     await ready(page!);
     await expect(page!.getByRole('article', { name: 'Document' })).toBeVisible();
-    await expect(page!.getByRole('article', { name: 'Document' }).getByRole('heading', { level: 1 })).toContainText(/Bon de commande/);
+    await expect(page!.getByRole('article', { name: 'Document' }).getByRole('heading', { level: 1 })).toContainText(/Commande client/);
   });
 
   await m.row(S, 'Annuler', async () => {

@@ -160,12 +160,13 @@ export const ROLE_FORM: FormDef<RoleRec, RoleDraft> = {
   useRecord: useRole,
   recordId: (r) => r.id,
   title: (r) => (r ? roleLabel(r.name) : null),
-  toDraft: (r) => ({ name: r?.name ?? '', draftOnly: r?.draftOnly ?? false, copyFrom: null }),
+  // A default role reads in the interface language in its field too; saved as read, the stored name is kept.
+  toDraft: (r) => ({ name: r ? roleLabel(r.name) : '', draftOnly: r?.draftOnly ?? false, copyFrom: null }),
   validate: (d): Record<string, 'required'> => (d.name.trim() ? {} : { name: 'required' }),
   async save(client, d, rec) {
     const name = d.name.trim();
     if (!rec) return (await client.callOp(rolesCreate, { name, copyFrom: d.copyFrom, draftOnly: d.draftOnly })).id;
-    if (name !== rec.name) await client.callOp(rolesRename, { roleId: rec.id, name });
+    if (name !== rec.name && name !== roleLabel(rec.name)) await client.callOp(rolesRename, { roleId: rec.id, name });
     return rec.id;
   },
   saveErrorKeys: { forbidden_role: k('errors.ownerOnly'), role_name_taken: k('errors.nameTaken'), owner_role_locked: k('errors.ownerRole') },

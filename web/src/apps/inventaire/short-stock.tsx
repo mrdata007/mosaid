@@ -6,6 +6,8 @@ import { locationsList, stockByLocation, unitsList } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { qtyInput } from '../../views/form/parse';
+import { unitLabel } from '../../i18n/seed-label';
+import { locationLabel } from './location-label';
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -52,8 +54,8 @@ export function ShortStockDetail({ rec }: { rec: { locationId: string; lines: re
   const units = useOp(unitsList, {});
   if (stock.isPending) return <p className="o-dialog__text" role="status">{t('shortStock.loading')}</p>;
   if (stock.isError) return <p className="o-dialog__text">{t('shortStock.failed')}</p>;
-  const store = stores.data?.find((l) => l.id === rec.locationId)?.name ?? t('shortStock.thisStore');
-  const unit = (id: string) => units.data?.find((u) => u.id === id)?.code ?? '';
+  const store = locationLabel(stores.data?.find((l) => l.id === rec.locationId)?.name) ?? t('shortStock.thisStore');
+  const unit = (id: string) => unitLabel(units.data?.find((u) => u.id === id)?.code ?? '');
   const short = shortLines(rec.lines, stock.data ?? [], rec.locationId);
   if (short.length === 0) return <p className="o-dialog__text">{t('shortStock.none', { store })}</p>;
   return (

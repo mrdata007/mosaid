@@ -58,9 +58,9 @@ export const DECOMPTES_LIST = defineList({
   ] as ColumnDef<DRow>[],
   search: {
     filters: [
-      ...DECOMPTE_STEPS.map((s) => ({ id: s, labelKey: decStatusKey(s), group: 1 })),
-      { id: 'public', labelKey: mk('clientKind.public'), group: 2 },
-      { id: 'private', labelKey: mk('clientKind.private'), group: 2 },
+      ...DECOMPTE_STEPS.map((s) => ({ id: s, labelKey: mk(`filterSets.decompte.${s}`), group: 1 })),
+      { id: 'public', labelKey: mk('filterSets.client.public'), group: 2 },
+      { id: 'private', labelKey: mk('filterSets.client.private'), group: 2 },
     ],
     groupBys: [
       { id: 'status', labelKey: mk('dec.status') },

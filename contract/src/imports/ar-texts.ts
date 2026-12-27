@@ -14,7 +14,7 @@ export const TARGET_LABEL_AR: Readonly<Record<string, string>> = {
   site_opening_stock: 'المخزون الافتتاحي للورش',
   customer_open_items: 'فواتير الزبناء غير المؤداة عند الافتتاح',
   supplier_open_items: 'فواتير الموردين غير المؤداة عند الافتتاح',
-  price_rules: 'أسعار الجملة (قواعد لائحة الأسعار)',
+  price_rules: 'أثمان الجملة (قواعد لائحة الأثمان)',
   tender_lines: 'جدول الأثمان',
 };
 
@@ -42,7 +42,7 @@ export const HELP_AR: Readonly<Record<string, string>> = {
     'عنوان واحد فقط، يُحفظ في تبويب البريد الإلكتروني ببطاقة الزبون. الاستيراد لا يفعّل أي إرسال تلقائي. وإذا كانت الرسائل الإلكترونية التلقائية مفعّلة من قبل، فستصل إلى هؤلاء الزبناء.',
   '0 à 3650 jours.': 'من 0 إلى 3650 يوماً.',
   'Facultatif. Permet d’importer deux personnes du même nom.': 'اختياري. يسمح باستيراد شخصين يحملان الاسم نفسه.',
-  'permanent, journalier ou tâcheron. Vide : le type de la liste.': 'دائم أو يومي أو مقاول بالقطعة (permanent، journalier، tâcheron). إذا تُرك فارغاً: نوع القائمة.',
+  'permanent, journalier ou tâcheron. Vide : le type de la liste.': 'دائم أو يومي أو مقاول بالقطعة (permanent، journalier، tâcheron). إذا تُرك فارغاً: نوع اللائحة.',
   '4 à 20 lettres ou chiffres. Ouvre le contrôle d’identité du Checker.': 'من 4 إلى 20 حرفاً أو رقماً. يفتح مراجعة الهوية لدى المراقبة.',
   'JJ/MM/AAAA ou AAAA-MM-JJ.': DATE_FORMATS,
   'mois, jour, heure ou tâche.': 'شهر أو يوم أو ساعة أو مهمة (mois، jour، heure، tâche).',
@@ -79,7 +79,7 @@ export const HELP_AR: Readonly<Record<string, string>> = {
   "Le code de l'article dans Mosaid.": 'رمز السلعة في موساعد.',
   "Vide : l'unité de base. Sinon l'unité de base ou un conditionnement de l'article.": 'إذا تُرك فارغاً: الوحدة الأساسية. وإلا فالوحدة الأساسية أو إحدى تعبئات السلعة.',
   "Vide : 0. Dans l'unité de la ligne, 3 décimales au plus.": 'إذا تُرك فارغاً: 0. بوحدة السطر، وبثلاث خانات عشرية على الأكثر.',
-  'En dirhams, dans le mode de prix de la liste (HT ou TTC). Prix fixe OU remise, pas les deux.': 'بالدرهم، حسب نمط أسعار اللائحة (دون الضريبة أو مع الضريبة). ثمن ثابت أو خصم، وليس كلاهما.',
+  'En dirhams, dans le mode de prix de la liste (HT ou TTC). Prix fixe OU remise, pas les deux.': 'بالدرهم، حسب طريقة أثمان اللائحة (دون الضريبة أو مع الضريبة). ثمن ثابت أو تخفيض، وليس كلاهما.',
   "Sur le prix de vente de l'article, de 0 à 100 (12,5 = 12,5 %).": 'على ثمن بيع السلعة، من 0 إلى 100 (12,5 = 12,5 %).',
   'Vide : sans date de début.': 'إذا تُرك فارغاً: بلا تاريخ بداية.',
   'Vide : sans date de fin.': 'إذا تُرك فارغاً: بلا تاريخ نهاية.',

@@ -1,7 +1,7 @@
-/* Ventes and Comptabilité only. The title and actions stay outside the single scrolling pane. */
+/* The customer settings pages. The title and actions stay outside the single scrolling pane. */
 html[data-customer] .o-settings[data-bureau="settings"] {
   --settings-width: calc(16 * var(--mo-s-11));
-  --settings-gutter: max(var(--bureau-pad), (100% - var(--settings-width)) / 2);
+  --settings-gutter: var(--bureau-pad);
 
   > .o-cp {
     display: flex;
@@ -15,6 +15,9 @@ html[data-customer] .o-settings[data-bureau="settings"] {
     background: var(--bureau-page);
     border: none;
   }
+
+  /* narrow, from the title's line: Save and Cancel end where the cards end */
+  > .o-cp { max-inline-size: calc(var(--settings-width) + 2 * var(--settings-gutter)); }
 
   .o-cp__start,
   .o-cp__end {
@@ -35,6 +38,7 @@ html[data-customer] .o-settings[data-bureau="settings"] {
   }
 
   .o-settings__section {
+    max-inline-size: var(--settings-width);
     background: var(--bureau-card);
     border-radius: var(--bureau-radius);
     box-shadow: var(--bureau-shadow);
@@ -47,7 +51,8 @@ html[data-customer] .o-settings[data-bureau="settings"] {
     block-size: auto;
     padding: var(--mo-s-5) var(--bureau-pad);
     border-radius: var(--bureau-radius) var(--bureau-radius) 0 0;
-    background: var(--bureau-wash);
+    background: var(--bureau-card);
+    border-block-end: var(--bureau-border);
     font-size: var(--bureau-section);
     color: var(--mo-text);
   }

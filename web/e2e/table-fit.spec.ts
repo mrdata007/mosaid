@@ -39,6 +39,11 @@ async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('.o-state--loading')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
+  // the scroll cue fades in: a table that starts to overflow at this width is judged once the fade has ended
+  await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => undefined)));
+  });
 }
 
 interface Screen {
@@ -104,7 +109,7 @@ const SCREENS: Screen[] = [
     async open(page, lang) {
       await mockApi(page, { permissions: INVOICES });
       await page.goto(withLang('/a/ventes/factures', lang));
-      await page.locator('.o-cp__start .o-btn--primary').first().click();
+      await page.locator(':is(.o-cp__start, .o-cp__actions) .o-btn--primary').first().click();
       const dialog = page.getByRole('dialog').first();
       await slow(dialog.locator('.o-new-invoice__line').nth(1)).toBeVisible();
       return dialog;
@@ -191,7 +196,7 @@ const SCREENS: Screen[] = [
       await mockApi(page, { ops: [fixture(mePermissions, OFFICE), ...demoFixtures().filter((f) => f.op !== mePermissions), ...inbox.entries] });
       await page.goto(withLang('/a/inbox/boite', lang));
       await slow(page.locator('table.o-inbox__list tbody tr').first()).toBeVisible();
-      return page.locator('main.o-inbox__main');
+      return page.locator('.o-inbox__main');
     },
   },
 ];

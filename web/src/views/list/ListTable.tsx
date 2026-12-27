@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../i18n/format';
+import { unitLabel } from '../../i18n/seed-label';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -10,7 +11,7 @@ import { Dropdown } from '../Dropdown';
 import { CaretDownIcon, ChevronIcon, SlidersIcon, SortAscIcon, SortDescIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { LabelKey } from '../../apps/registry';
-import { columnNeeds, columnPriority, fitColumns, keepsWhole, type FitColumn, type Measure } from './fit';
+import { columnNeeds, columnPriority, fitColumns, isFigure, isReference, keepsWhole, type FitColumn, type Measure } from './fit';
 import type { ColumnDef, GroupSum } from './types';
 import { Cell, cellText, isReferenceColumn } from './widgets';
 import { isLead, keepsPhoneLabel, phoneLine, speaksForItself } from './phone-label';
@@ -39,6 +40,8 @@ export interface ListTableProps<Row> {
   optional: ColumnDef<Row>[];
   shownOptional: ReadonlySet<string>;
   onToggleOptional: (id: string) => void;
+  /** Optional columns the person ticked: they take their room before the others. */
+  ticked?: ReadonlySet<string> | undefined;
   rows: Row[];
   rowId: (r: Row) => string;
   groups: ListGroupData[] | null;
@@ -120,8 +123,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   // name (priority 2 or less; dates, other words, people and icons simply go, so a row stays a few lines high: UI
   // audit MOS-UI-001); on a phone, where the row is the card, every column that went (dates, words, people, the
   // activity clock), only a star or a drag handle is not said
+  const priorityOf = (c: ColumnDef<Row>, i: number) => (i > 0 && p.ticked?.has(c.id) ? 1 : columnPriority(c, i));
   const said = (c: ColumnDef<Row>, i: number) =>
-    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (p.documentPanel && ['activity', 'date', 'avatar'].includes(c.widget)) || (columnPriority(c, i) <= 2 && c.widget !== 'activity'));
+    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (c.sayUnder && !compact) || (p.documentPanel && ['activity', 'date', 'avatar'].includes(c.widget)) || (priorityOf(c, i) <= 2 && c.widget !== 'activity'));
   const drawable = ordered.filter((c) => !c.hideEmpty || showStubs() || p.rows.length === 0 || p.rows.some((r) => c.value(r) !== null));
   const candidates = narrow ? drawable.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : drawable;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
@@ -131,7 +135,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const [room, setRoom] = useState(0);
   const [measured, setMeasured] = useState(!fitting);
   // the list's own font, to measure texts as the browser draws them (known once laid out and the fonts loaded)
-  const [font, setFont] = useState<{ family: string; strong: string } | null>(null);
+  const [font, setFont] = useState<{ family: string; strong: string; pad: number } | null>(null);
   const measure = useMemo(() => (font ? canvasMeasure(font.family, font.strong) : undefined), [font]);
   const groupsAndTotals = [...(p.groups ?? []), ...(p.totals ? [p.totals] : [])];
   const samples = useMemo(
@@ -157,8 +161,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const fit = fitting
     ? fitColumns(
         candidates.map((c, i): FitColumn => {
-          const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, grow: c.grow === true, measured: fixes.measured[c.id], measure, identity: i === 0 });
-          return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c, i) ? needs.piece : 0 };
+          const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, headPad: font?.pad, grow: c.grow === true, measured: fixes.measured[c.id], measure, identity: i === 0 });
+          return { id: c.id, priority: priorityOf(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c, i) ? needs.piece : 0 };
         }),
         room,
         { restId: candidates.find((c) => c.grow)?.id ?? (partner ? candidates[0]?.id : undefined), extraHidden: fixes.extra, pinned: new Set(fixes.pinned) },
@@ -195,7 +199,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     measureRoom();
     const readFont = () => {
       const head = table.querySelector<HTMLElement>(':scope > thead > tr > th');
-      if (box.clientWidth > 0 && head) setFont({ family: getComputedStyle(table).fontFamily, strong: getComputedStyle(head).fontWeight });
+      // the cell padding as this look draws it: a column is never narrower than its header's words and this
+      const cell = table.querySelector<HTMLElement>(':scope > thead > tr > th[data-col]:not([data-num])');
+      const cs = cell && getComputedStyle(cell);
+      const pad = (cs && parseFloat(cs.paddingInlineStart) + parseFloat(cs.paddingInlineEnd)) || PAD_PX;
+      if (box.clientWidth > 0 && head) setFont({ family: getComputedStyle(table).fontFamily, strong: getComputedStyle(head).fontWeight, pad });
     };
     readFont();
     let live = true;
@@ -220,10 +228,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     const pinned = new Set(fixes.pinned);
     let changed = false;
     for (const c of columns) {
-      if (!keepsWhole(c.widget)) continue;
       let widest = 0;
       let drawn = Infinity;
-      for (const td of table.querySelectorAll<HTMLElement>(`:scope > :is(tbody, tfoot) > tr > td[data-col="${CSS.escape(c.id)}"]`)) {
+      for (const td of table.querySelectorAll<HTMLElement>(`:scope > :is(tbody, tfoot) > tr > td[data-col="${CSS.escape(c.id)}"][data-whole]`)) {
         const value = td.firstElementChild as HTMLElement | null;
         if (!value) continue;
         // the widest piece that never breaks: the whole amount, or each part of a date with its time (the same
@@ -243,7 +250,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         changed = true;
       }
     }
-    const tooWide = table.offsetWidth > box.clientWidth + 1 && columns.some((c, i) => columnPriority(c, i) > 0);
+    const tooWide = table.offsetWidth > box.clientWidth + 1 && columns.some((c, i) => priorityOf(c, i) > 0);
     if (changed || tooWide || seen.basis !== basis) {
       setSeen({ basis, measured, pinned: [...pinned], extra: fixes.extra + (tooWide && !changed ? 1 : 0), steps: fixes.steps + 1 });
     }
@@ -251,6 +258,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   }, [drawn, seen]);
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
+  const OptHead = p.optional.length > 0 || showStubs() ? 'th' : 'td';
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
   const tabular = (c: ColumnDef<Row>) => c.tabular || c.widget === 'date' || isReferenceColumn(c) || (c.widget === 'text' && c.id === 'rate') || undefined;
   // group rows: the label spans up to the first column that carries a server sum
@@ -263,6 +271,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
 
   // G1: names, words and status labels wrap (two lines at most) instead of an ellipsis; the whole text is the title
   const wraps = (c: ColumnDef<Row>) => c.widget === 'text' || c.widget === 'badge' || c.widget === 'avatar' || c.links !== undefined;
+
+  // a date, a number or an amount is never broken, whatever widget says it
+  const whole = (c: ColumnDef<Row>, r: Row) => keepsWhole(c.widget) || (c.widget === 'text' && [isFigure, isReference].some((one) => one(cellText(c, r, label))));
 
   const rowKey = (e: KeyboardEvent, id: string, r: Row) => {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);
@@ -302,14 +313,14 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               {ci > 0 && <span className="o-list__term" data-quiet={(p.phoneCompact && speaksForItself(c, ci)) || undefined}>{label(c.labelKey)}</span>}
               <span className="o-list__value" dir={c.id === 'code' || (withUnit && !words) ? 'ltr' : undefined}>
                 {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : words ? <bdi>{words}</bdi> : <Cell col={c} row={r} />}
-                {withUnit && !words && <> <Cell col={unit} row={r} /></>}
+                {withUnit && !words && `\u00a0${unitLabel(String(unit.value(r) ?? ''), value as string)}`}
               </span>
               {!ci && openButton}
               {c.phoneDetail && <c.phoneDetail row={r} />}
             </td>
           );
         }) : columns.map((c, ci) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-tabular={tabular(c)} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.phoneLabelKey ?? c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-tabular={tabular(c)} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.phoneLabelKey ?? c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={whole(c, r) || undefined} data-wrap={(wraps(c) && !whole(c, r)) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             {expand && c === columns[0] ? (
               <span className="o-list__expand-wrap">
                 <button
@@ -337,7 +348,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               <span className="o-list__under">
                 {under.map((h) =>
                   (h.widget === 'activity' ? p.documentPanel && h.value(r) === 'none' : cellText(h, r, label) === '') ? null : (
-                    <span key={h.id} className="o-list__under-item" data-col={h.id} data-tabular={tabular(h)} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
+                    <span key={h.id} className="o-list__under-item" data-col={h.id} data-tabular={tabular(h)} data-whole={whole(h, r) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
                       {h.widget !== 'badge' && h.widget !== 'activity' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
                       <Cell col={h} row={r} />
                     </span>
@@ -432,7 +443,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               </th>
             );
           })}
-          <th className="o-list__opt">
+          {/* a column with nothing to choose has no header: a cell, not a header with nothing to read */}
+          <OptHead className="o-list__opt">
             {(p.optional.length > 0 || showStubs()) && (
               <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
                 {() => (
@@ -448,7 +460,10 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                       >
                         {/* V-01-optcols: a checkbox per column, as the reference (not a tick mark) */}
                         <input type="checkbox" className="o-check o-list__opt-check" checked={p.shownOptional.has(c.id)} readOnly tabIndex={-1} aria-hidden="true" />
-                        {label(c.labelKey)}
+                        {/* ticked, but neither a column nor under the record: say so */}
+                        {p.shownOptional.has(c.id) && drawable.includes(c) && c !== partner && !columns.includes(c) && !under.includes(c)
+                          ? <span>{label(c.labelKey)}<small className="o-list__opt-note">{t('list.columnTooNarrow')}</small></span>
+                          : label(c.labelKey)}
                       </button>
                     ))}
                     {showStubs() && (
@@ -460,7 +475,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 )}
               </Dropdown>
             )}
-          </th>
+          </OptHead>
         </tr>
       </thead>
       <tbody>

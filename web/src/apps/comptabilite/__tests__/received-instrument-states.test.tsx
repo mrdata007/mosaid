@@ -164,7 +164,7 @@ function renderPayment(id: string, entries: FixtureEntry[]) {
 describe('on the payment screen', () => {
   it('offers Endosser next to the bounce button of a recorded cheque and opens its dialog', async () => {
     const { user } = renderPayment(paymentId(10), []);
-    expect(await screen.findByRole('button', { name: 'Marquer comme rejeté' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Marquer comme impayé' })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Endosser' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Endosser à un fournisseur' }));
     expect(dialog.getByRole('button', { name: 'Endosser' })).toBeDisabled();   // no supplier chosen yet

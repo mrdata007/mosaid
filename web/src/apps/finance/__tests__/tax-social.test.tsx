@@ -39,7 +39,7 @@ it('opens exact source lines separately from the declaration and the CNSS transf
   expect(screen.getByText(/TVA collectée/, { selector: 'li' })).toBeVisible();
   await user.click(screen.getByText('Déclaration enregistrée'));
   expect(screen.getByText(/Montant déclaré/)).toHaveTextContent('10,99 DH');
-  expect(screen.getByText(/Reste à payer inconnu/)).toBeVisible();
+  expect(screen.getByText(/Montant dû inconnu/)).toBeVisible();
   await user.click(screen.getByText(/Reste estimé/));
   expect(screen.getByText(/Virement enregistré/)).toHaveTextContent('22,01 DH');
   expect(screen.getByText(/Aucune date officielle/)).toBeVisible();

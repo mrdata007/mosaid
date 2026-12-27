@@ -1,6 +1,8 @@
 // Status chips of Devis (A5) and Factures clients (C2). No count op exists for either list: chips without counts.
 // Not drawn in the replica build (it must match the reference).
 import { useTranslation } from 'react-i18next';
+import { usePermissions } from '../../shell/context';
+import { JournalFilters } from '../comptabilite/JournalFilters';
 import { StatusTabs, type StatusTab } from '../../views/StatusTabs';
 import { showStubs } from '../../views/replica';
 import { DEVIS_LIST } from './devis.list';
@@ -39,6 +41,9 @@ export function DevisTabs() {
 export function FacturesTabs() {
   const { t } = useTranslation('ventes');
   const tabs = useTabs(FACTURES_TABS, 'factures');
+  const payments = usePermissions().has('payments.view');
   if (showStubs()) return null;
+  // without the right to see payments, the tabs are the invoice's own states
+  if (!payments) return <JournalFilters />;
   return <StatusTabs def={FACTURES_LIST.search} tabs={tabs} label={t('factures.tabs.label' as never)} />;
 }

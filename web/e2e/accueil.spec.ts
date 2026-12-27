@@ -111,7 +111,7 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
     await expect(tiles(page)).toHaveCount(10);
     expect(await ids(page)).toEqual(['cash', 'owed', 'owe', 'next', 'check', 'purchases', 'stock', 'tenders', 'sites', 'reco']);
-    await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures impayées');
+    await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures non payées');
     // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in the tile
     await expect(page.locator('[data-tile="owed"] [data-line="late"]')).toHaveCount(0);
     await expect(page.locator('.design-strip[data-urgent]')).toContainText('2 factures en retard');
@@ -126,10 +126,10 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveScreenshot('accueil-owner.png');
   });
 
-  test('ventes: Les clients me doivent and the jobs only; purchases, checks, tenders, stock never asked', async ({ page }) => {
+  test('ventes: Les clients me doivent only, no jobs without sites.view; purchases, checks, tenders, stock never asked', async ({ page }) => {
     const seen = await open(page, '/a/accueil/accueil', VENTES_ONLY);
-    await expect(tiles(page)).toHaveCount(3);
-    expect(await ids(page)).toEqual(['owed', 'next', 'sites']);
+    await expect(tiles(page)).toHaveCount(2);
+    expect(await ids(page)).toEqual(['owed', 'next']);
     await expect(page.getByText('Je dois payer')).toHaveCount(0);
     await expect(page.getByText('Trésorerie')).toHaveCount(0);
     expect(asked(seen, 'purchase_orders.kpis') || asked(seen, 'checks.waiting') || asked(seen, 'tenders.list') || asked(seen, 'stock.reorder')).toBe(false);
@@ -137,10 +137,10 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveScreenshot('accueil-ventes.png');
   });
 
-  test('checker: À vérifier and the jobs; the money figures are not even asked', async ({ page }) => {
+  test('checker: À vérifier; the money figures are not even asked', async ({ page }) => {
     const seen = await open(page, '/a/accueil/accueil', CHECKER_ONLY);
-    await expect(tiles(page)).toHaveCount(2);
-    expect(await ids(page)).toEqual(['check', 'sites']);
+    await expect(tiles(page)).toHaveCount(1);
+    expect(await ids(page)).toEqual(['check']);
     expect(asked(seen, 'accounting.dashboard')).toBe(false);
     await page.locator('[data-tile="check"] a').click();
     await expect(page).toHaveURL(/\/a\/verification\/attente$/);
@@ -148,8 +148,8 @@ test.describe('M-AC-01 Accueil by right', () => {
 
   test('null never shows 0: bills without supplier_payments.view, no cash.view', async ({ page }) => {
     await open(page, '/a/accueil/accueil', ['purchases.view', 'sales.view', 'payments.view']);
-    await expect(tiles(page)).toHaveCount(4);
-    expect(await ids(page)).toEqual(['owed', 'next', 'purchases', 'sites']);
+    await expect(tiles(page)).toHaveCount(3);
+    expect(await ids(page)).toEqual(['owed', 'next', 'purchases']);
     const amounts = await page.locator('.o-accueil .mo-money').allTextContents();
     expect(amounts.length).toBeGreaterThan(0);
     expect(amounts.filter((a) => /^0,00\s/.test(a.trim()))).toEqual([]);
@@ -193,13 +193,13 @@ test('the Mosaid IA shortcut has a single mic and asks before starting', async (
     permissions: OWNER,
   });
   await page.goto('/a/accueil/accueil?lang=ar');
-  const mic = page.locator('.o-home__shortcuts').getByRole('button', { name: 'تحدّث مع مساعدك الذكي' });
+  const mic = page.locator('.o-home__shortcuts').getByRole('button', { name: 'تحدّث مع Mosaid IA' });
   await expect(mic).toHaveCount(1);
   await expect(mic).toBeVisible();
   await expect(page.locator('.design-profile')).toHaveCount(0);
   await mic.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('مساعدك الذكي');
+  await expect(dialog).toContainText('Mosaid IA');
   await expect(dialog).toContainText('Google');
   await dialog.getByRole('button', { name: 'إلغاء' }).click();
   await expect(dialog).toHaveCount(0);
@@ -306,7 +306,7 @@ test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () =
 
 // Ali's 1280 x 631 desktop (Windows 150 %) and a 390 x 844 phone (projects desktop / phone): no bank balance entered and an
 // 8-digit overdue total. Nothing in a card sits on the card's label, and the red strip says its amount
-// with the app's money format (narrow no-break space between thousands), also in Arabic.
+// with the app's money format (no-break space between thousands), also in Arabic.
 test.describe('Accueil: card parts never touch the label, the strip amount is grouped', () => {
   for (const lang of ['fr', 'ar'] as const) {
     test(`no bank balance + 23 662 312,45 DH overdue (${lang})`, async ({ page }) => {
@@ -348,12 +348,12 @@ test.describe('Accueil: card parts never touch the label, the strip amount is gr
       const apart = note.y >= cashLabel.y + cashLabel.height - 1 || note.x >= cashLabel.x + cashLabel.width - 1 || note.x + note.width <= cashLabel.x + 1;
       expect(apart, `${lang} bank note ${JSON.stringify(note)} vs label ${JSON.stringify(cashLabel)}`).toBe(true);
 
-      // the red strip: 23 662 312,45 DH, grouped by narrow no-break spaces, Western digits
+      // the red strip: 23 662 312,45 DH, grouped by no-break spaces, Western digits
       const strip = page.locator('.design-strip[data-urgent]');
       await expect(strip).toBeVisible();
       const text = (await strip.locator('.mo-money').innerText()).trim();
-      expect(text).toMatch(/\d{1,3}( \d{3})+,\d{2}[   ]DH/);
-      expect(text.replace(/[  ]/g, ' ')).toBe('23 662 312,45 DH');
+      expect(text).toMatch(/\d{1,3}( \d{3})+,\d{2}[  ]DH/);
+      expect(text.replace(/[\u2066-\u2069]/g, '').replace(/[ ]/g, ' ')).toBe('23 662 312,45 DH');
 
       const wide = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
       expect(wide.s).toBeLessThanOrEqual(wide.c);

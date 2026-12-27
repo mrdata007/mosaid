@@ -55,9 +55,9 @@ export const REMISES_LIST = defineLocalList<typeof bankDepositsList, SlipRow>({
   ],
   search: {
     filters: [
-      { id: 'draft', labelKey: k('status.draft'), group: 1 },
-      { id: 'done', labelKey: k('status.done'), group: 1 },
-      { id: 'cancelled', labelKey: k('status.cancelled'), group: 1 },
+      { id: 'draft', labelKey: 'compta:filterSets.slipDraft', group: 1 },
+      { id: 'done', labelKey: 'compta:filterSets.slipDone', group: 1 },
+      { id: 'cancelled', labelKey: 'compta:filterSets.slipCancelled', group: 1 },
     ],
     groupBys: [],
     searchFields: [
@@ -354,7 +354,7 @@ export const REMISE_FORM: FormDef<Slip, SlipDraft, SlipLine> = {
         id: 'dueDate',
         labelKey: k('line.dueDate'),
         widget: 'char',
-        width: 190,
+        width: 240,
         get: (l) => l.dueDate,
         useDisplay: (l) => {
           const day = usePicked(l)?.agreedDueDate ?? l.dueDate;

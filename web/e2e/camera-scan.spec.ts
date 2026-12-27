@@ -59,7 +59,7 @@ test('a receipt scanned on a phone: +1, a carton = +12, an unknown code (French)
   await page.screenshot({ path: info.outputPath('scanner-375-fr.png') });
   await scan(page, SCAN_UNKNOWN_CODE);
   await expect(sheet.getByText(`Code inconnu : ${SCAN_UNKNOWN_CODE}`)).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Associer à un article' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Associer à un produit' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('scanner-375-fr-unknown.png') });
   // nothing wider than the phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

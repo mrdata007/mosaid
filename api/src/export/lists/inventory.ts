@@ -29,7 +29,7 @@ export const inventory: Record<string, Column[]> = {
     column('chip', 'État', 'الحالة', 'text', (r) => (Number(r.usableQtyBase) <= 0 ? 'Rupture' : r.belowMin === true ? 'Bas' : null)),
     column('unit', 'Unité', 'الوحدة', 'code', 'unitCode'),
     column('min', 'Quantité minimale', 'الكمية الدنيا', 'qty', 'minQtyBase'),
-    column('price', 'Prix de vente', 'سعر البيع', 'money', 'salePriceCentimes', ['sale_prices.view']),
+    column('price', 'Prix de vente', 'ثمن البيع', 'money', 'salePriceCentimes', ['sale_prices.view']),
     column('id', 'Identifiant', 'المعرف', 'code', 'id'),
   ],
   'stock.moves': [

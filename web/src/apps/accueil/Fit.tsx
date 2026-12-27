@@ -4,14 +4,13 @@
 // that minimum does "DH" go under the number, and as a very last resort the number breaks between thousand groups
 // (never inside a group). The full value is always in the text and in the title.
 import { Fragment, type CSSProperties } from 'react';
-import { formatMoney, formatNumber2, CURRENCY_LABEL } from '../../i18n/format';
+import { formatMoney, formatNumber2, CURRENCY_LABEL, GROUP } from '../../i18n/format';
 
 const SP = ' ';
-/** The thousands separator of formatNumber2 (narrow no-break space): a break may follow it, nowhere else. */
-const GROUP = ' ';
 
 /** The fit hint: how many characters the box must hold on one line. */
-export const fitStyle = (text: string): CSSProperties => ({ ['--o-fit-chars' as string]: Math.max(1, text.length) }) as CSSProperties;
+// the invisible direction marks of an Arabic amount (i18n/format.ts) take no room
+export const fitStyle = (text: string): CSSProperties => ({ ['--o-fit-chars' as string]: Math.max(1, text.replace(/[\u2066\u2069]/g, '').length) }) as CSSProperties;
 
 /** A big amount: number, then DH (they may wrap apart only at the minimum size), isolated left-to-right. */
 export function FitMoney({ centimes }: { centimes: number }) {

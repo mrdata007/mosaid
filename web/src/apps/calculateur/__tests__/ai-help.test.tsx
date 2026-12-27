@@ -280,7 +280,7 @@ describe('a supplier price list', () => {
       id: prices.id, supplier: 'Quincaillerie Test', listDate: '2026-12-05', basis: 'ht',
       rows: [{ idx: 0, ref: 'CIM-35', designation: 'Ciment CPJ 35', unit: 'sac', unitCostCentimes: 6900, vatRateBp: 2000 }],
     });
-    expect((await screen.findByRole('status')).textContent).toMatch(/1 nouvelles/);
+    expect((await screen.findByRole('status')).textContent).toMatch(/1 nouvelle,/);
   });
 
   it('C: prices printed TTC: the choice is sent; a kept row with no VAT read blocks the save with a worded error', async () => {

@@ -220,13 +220,19 @@ function label(field: string | number | null | undefined): string {
 const arabicFields = new Map(Object.values(IMPORT_TARGET_METAS).flatMap(
   (target) => target.fields.map((field) => [field.labelFr, field.labelAr] as const),
 ));
+// a column named only by a sentence of the API, not by a target's field
+arabicFields.set('Coût unitaire ou Valeur totale', 'تكلفة الوحدة أو القيمة الإجمالية');
 const arField = (p: ImportMessageParams) => arabicFields.get(String(p.field)) ?? String(p.field ?? 'القيمة');
+/** A figure or a formula inside Arabic text, read left to right (« 1 234,00 MAD », not « MAD 1 234,00 »). */
+const ltr = (v: string | number | null | undefined): string => `\u2066${v ?? '?'}\u2069`;
+// what open-items.ts expects the file to hold, in its own French words
+const AR_EXPECTED: Record<string, string> = { 'factures clients': 'فواتير الزبناء', 'factures fournisseurs': 'فواتير المورّدين' };
 const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   forbidden_role: () => 'ليست لديك صلاحية إنشاء هذا السجل.',
   not_found: () => 'لم يتم العثور على السجل.',
   invalid_ice: () => 'المعرّف الموحد للمقاولة غير صالح. يجب أن يتكون من 15 رقماً.',
   duplicate_partner: () => 'يوجد زبون أو مورد يحمل المعرّف الموحد نفسه.',
-  duplicate_document: () => 'رقم المستند مستخدم مسبقاً.',
+  duplicate_document: () => 'رقم الوثيقة مستخدم مسبقاً.',
   duplicate_unit: () => 'هذه الوحدة موجودة مسبقاً.',
   duplicate_rule: () => 'قاعدة التسعير هذه موجودة مسبقاً.',
   duplicate_id_number: () => 'رقم البطاقة الوطنية مستخدم مسبقاً.',
@@ -239,7 +245,7 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   project_closed: () => 'المشروع مغلق.',
   batch_required: () => 'يُتتبّع هذا المنتج حسب الدفعة. يتعذّر استيراده في هذا الإصدار.',
   phone_taken: () => 'رقم الهاتف مستخدم مسبقاً.',
-  price_required: () => 'السعر مطلوب.',
+  price_required: () => 'الثمن مطلوب.',
   partner_mismatch: () => 'لا تتطابق القيمة مع الزبون أو المورد.',
   insufficient_stock: () => 'المخزون غير كافٍ.',
   no_stock_item: () => 'هذا المنتج غير خاضع لتتبّع المخزون.',
@@ -251,14 +257,14 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   will_update: () => 'سيُحدّث السجل لأن القيمة تختلف عن القيمة المحفوظة.',
   updated: () => 'تم التحديث.',
   invalid_quantity: (p) => `${p.field ? `${arField(p)}: ` : ''}كمية غير صالحة${val(p)}.`,
-  unit_missing: () => 'لا توجد وحدة: لن يصلح هذا السعر إلا لسطر بلا وحدة.',
+  unit_missing: () => 'لا توجد وحدة: لن يصلح هذا الثمن إلا لسطر بلا وحدة.',
   ice_padded: (p) => `${arField(p)}: أُعيدت الأصفار في البداية${val(p)}. تحقّق من الرقم.`,
   phone_padded: (p) => `${arField(p)}: أُعيد الصفر في بداية الرقم${val(p)}.`,
   rc_city_split: (p) => `نُقلت المدينة «${p.city ?? ''}» إلى خانة مدينة السجل التجاري.`,
   legal_id_unusual: (p) => `${arField(p)} غير معتاد. تم استيراده، فتحقّق منه.`,
   rc_city_missing: (p) => `${arField(p)}: مدينة السجل التجاري مفقودة.`,
   add_matricule: (p) => `يحمل شخصان الاسم نفسه. أضف رقم تسجيل في السطر ${p.firstLine ?? '?'}.`,
-  stock_value: (p) => `قيمة المخزون: ${p.total ?? '?'}${p.formula ? ` (${p.formula})` : ''}.`,
+  stock_value: (p) => `قيمة المخزون: ${ltr(p.total)}${p.formula ? ` (${ltr(p.formula)})` : ''}.`,
   opening_qty_differs: (p) => `يوجد مخزون افتتاحي لهذا المنتج في هذا المستودع${p.qty == null ? '' : ` (الكمية ${p.qty})`}. صحّح الكمية بإجراء جرد.`,
   masked_value: (p) => `القيمة في ${arField(p)} مخفية. أدخل القيمة الأصلية.`,
   blocked_by_other_line: () => 'تعذّر استيراد الملف بسبب خطأ في سطر آخر.',
@@ -278,13 +284,13 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   serial_tracking_as_lot: (p) => `${arField(p)}${val(p)}: يتتبّع موساعد الدفعات وليس كل رقم تسلسلي. سيُتتبَّع المنتج حسب الدفعة (رقم تسلسلي = دفعة)، فتحقّق منه.`,
   ice_from_other_column: (p) => `${arField(p)}: رقم من 15 رقماً اعتُمد كمعرّف موحد للمقاولة (ICE)${val(p)}. تحقّق منه.`,
   open_file_unchecked: () => 'لا يحدّد هذا الملف عملة الفواتير ولا حالتها. تحقّق من أنها كلها بالدرهم ومصادَق عليها وغير مؤداة.',
-  open_file_needs_type: () => 'لا يحتوي هذا الملف على عمود نوع المستند ولا على عمود المتبقي بإشارته. من دون أحدهما قد يُعتبر الإشعار الدائن فاتورة. أضف أحد العمودين إلى التصدير وأعد تحميل الملف.',
-  amount_mismatch: (p) => `المتبقي${p.expected ? ` (${p.expected})` : ''} يختلف عن العمود «${arField(p)}»${val(p)}: غالباً فاتورة بعملة أجنبية. حوّلها إلى الدرهم قبل الاستيراد.`,
+  open_file_needs_type: () => 'لا يحتوي هذا الملف على عمود نوع الوثيقة ولا على عمود المتبقي بإشارته. من دون أحدهما قد يُعتبر الإشعار الدائن فاتورة. أضف أحد العمودين إلى التصدير وأعد تحميل الملف.',
+  amount_mismatch: (p) => `المتبقي${p.expected ? ` (${ltr(p.expected)})` : ''} يختلف عن العمود «${arField(p)}»${val(p)}: غالباً فاتورة بعملة أجنبية. حوّلها إلى الدرهم قبل الاستيراد.`,
   currency_not_mad: (p) => `العملة${val(p)}: يستورد موساعد المبالغ بالدرهم فقط. حوّل الفاتورة إلى الدرهم قبل الاستيراد.`,
   open_item_not_posted: (p) => `الحالة${val(p)}: تُستورد الفواتير المرحَّلة فقط (دون المسودات والملغاة).`,
   open_item_not_open: (p) => `حالة الأداء${val(p)}: لم تعد هذه الفاتورة مستحقة الأداء، فلن تُستورد.`,
   open_item_in_payment: () => 'الفاتورة «قيد الأداء» (دُفعة مسجلة لم تُطابَق بعد مع البنك): يُظهر الملف أن المتبقي 0، فالمبلغ المطلوب استيراده مجهول. ضع في العمود المبلغ مع الضريبة الذي لا يزال مستحقاً، أو احذف السطر إذا تم تحصيل الدفعة.',
-  open_item_wrong_type: (p) => `نوع المستند${val(p)}: لا يستورد هذا الملف إلا ${p.expected ?? 'الفواتير'}.`,
+  open_item_wrong_type: (p) => `نوع الوثيقة${val(p)}: لا يستورد هذا الملف إلا ${AR_EXPECTED[String(p.expected)] ?? 'الفواتير'}.`,
   credit_note_refused: (p) => `إشعار دائن${val(p)}: لا يُستورد. يستورد موساعد الفواتير غير المؤداة فقط، ولا يقبل إشعاراً دائناً بقيمة موجبة. سجّل هذا الإشعار في موساعد، أو اخصمه من الفاتورة المعنية قبل الاستيراد.`,
   invalid_input: (p) => p.max == null ? `قيمة غير مقبولة في ${arField(p)}` : `${arField(p)}: ${p.length} حرفاً، والحد الأقصى ${p.max}.`,
   invalid_value: (p) => `قيمة غير صالحة في ${arField(p)}${p.value == null ? '' : ` («${p.value}»)`}.`,
@@ -294,7 +300,7 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   not_found_ref: (p) => `${arField(p)} غير موجود${p.value == null ? '' : ` («${p.value}»)`}.${p.hint ? ' فعّل خيار إنشاء الوحدات الناقصة أو أنشئ الوحدة في موساعد.' : ''}`,
   required_missing: (p) => `${arField(p)} مطلوب.`,
   totals_mismatch: (p) => p.fileTotal == null ? 'تعذّر التحقق من المجموع. أعد الاختبار قبل الاستيراد.'
-    : `مجموع الأسطر التي ستُستورد (${p.fileTotal}) يختلف عن المجموع المتوقع (${p.expected}).`,
+    : `مجموع الأسطر التي ستُستورد (${ltr(p.fileTotal)}) يختلف عن المجموع المتوقع (${ltr(p.expected)}).`,
 };
 
 export function importMessage(code: string, params: ImportMessageParams = {}, language = 'fr'): string {

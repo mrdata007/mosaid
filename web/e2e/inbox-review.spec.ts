@@ -40,7 +40,7 @@ for (const lang of ['fr', 'ar'] as const) {
       const remove = buttons.getByRole('button', { name: lang === 'ar' ? 'حذف' : 'Supprimer', exact: true });
       await expect(remove.locator('svg')).toBeVisible();
       for (const button of await buttons.locator('button').all()) {
-        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(page.viewportSize()!.width < 768 ? 44 : 36);
       }
       await remove.click();
       await expect(page.getByRole('dialog')).toBeVisible();

@@ -65,7 +65,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await page.goto(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`);
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByText('Réception validée : les produits sont en stock')).toBeVisible();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validée');
     const posts = seen.filter((r) => r.path === `/v1/op/${receiptsPost.name}`);
     expect(posts).toHaveLength(1);
     expect((posts[0]!.body as { clientEventId: string }).clientEventId).toMatch(/^[0-9a-f-]{36}$/);
@@ -77,7 +77,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect.poll(() => seen.filter((r) => r.path === `/v1/op/${receiptsPost.name}`).length).toBe(1);
     await page.getByRole('button', { name: 'Valider' }).click();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validée');
     const ids = seen.filter((r) => r.path === `/v1/op/${receiptsPost.name}`).map((r) => (r.body as { clientEventId: string }).clientEventId);
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(ids[0]);
@@ -86,8 +86,8 @@ test.describe('I-10 / I-11 Réceptions', () => {
   test('a posted receipt (Validé): its order, Annuler with a reason; refused when the goods already left', async ({ page }) => {
     await inventaire(page);
     await page.goto(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
-    await expect(page.getByRole('link', { name: /Bon de commande/ })).toBeVisible();
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validée');
+    await expect(page.getByRole('link', { name: /Commande fournisseur/ })).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('reception-faite.png');
     await page.getByRole('button', { name: 'Actions', exact: true }).click();
@@ -105,7 +105,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await page.getByRole('menuitem', { name: 'Annuler' }).click();
     await dialog.getByRole('textbox', { name: 'Motif' }).fill('Erreur de saisie');
     await dialog.getByRole('button', { name: 'Annuler le transfert' }).click();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulée');
   });
 
   test('Nouveau: a receipt without an order (receipts.draft), a line, saved as Brouillon', async ({ page }) => {
@@ -246,7 +246,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await page.evaluate(() => document.fonts.ready);
       await expect(start).toBeInViewport({ ratio: 1 });
-      expect(await start.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      expect(await start.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(page.viewportSize()!.width < 768 ? 44 : 36);
       await expect(page.locator('.o-stock-first__value')).toContainText(/126\s*003\s*124,50/);
       expect(await page.locator('.o-stock-first, .o-stock-first__values, .o-opcard, .o-opcard__sub').evaluateAll(nodes =>
         nodes.every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1))).toBe(true);

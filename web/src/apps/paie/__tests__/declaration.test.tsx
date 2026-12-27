@@ -166,7 +166,7 @@ describe('helpers', () => {
 describe('Déclaration annuelle', { timeout: 60_000 }, () => {
   it('names what is missing, keeps the file locked, says "à vérifier sur SIMPL-IR", shows the posted totals', async () => {
     const { opNames, user } = renderAt('/a/paie/declaration?y=2026');
-    expect(await screen.findByText('Il manque 2 information(s) pour faire le fichier :', {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('Il manque 2 informations pour faire le fichier :', {}, T)).toBeInTheDocument();
     expect(screen.getByText('Commune du siège (liste officielle DGI) : à choisir ci-dessous.')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'État de la déclaration' })).getByText('Karim Démo')).toBeInTheDocument();
     expect(screen.getByText('Aucun versement IR saisi pour ces mois (voir « Versements IR » ci-dessous).')).toBeInTheDocument();
@@ -177,7 +177,7 @@ describe('Déclaration annuelle', { timeout: 60_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Information : Format du fichier' }));
     expect(screen.getByText('Le format reprend un fichier déjà accepté par Simpl-IR.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Télécharger le fichier (.xml)' })).toBeDisabled();
-    expect(screen.getByText('14 bulletin(s) validé(s). Le fichier reprend ces montants.')).toBeInTheDocument();
+    expect(screen.getByText('14 bulletins validés. Le fichier reprend ces montants.')).toBeInTheDocument();
     expect(screen.getAllByText(/10\s?123,45/).length).toBeGreaterThan(0);
     // The people: one complete, one to complete.
     const people = await screen.findByRole('list', { name: 'Salariés' }, T);

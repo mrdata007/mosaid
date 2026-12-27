@@ -2,10 +2,12 @@
 // the live preview of quantities with the contract's evaluator (the same code the API runs on save), chunked saves
 // under the 64 KB request limit. Never an amount: money is read from the server only.
 import { applyPatch, parseDec, quantitiesOf, roundDiv, SCALE, type CalcEstimate, type CalcLinePatch, type CalcPatch, type FormulaDoc } from '@erp/contract';
+import { pluralUnit } from '../../i18n/seed-label';
 import { dateText, normalizeNumberText } from '../../views/form/parse';
 
 export type CalcLine = CalcEstimate['lines'][number];
 export type CalcSection = CalcEstimate['sections'][number];
+type CalcVariable = CalcEstimate['variables'][number];
 
 /** What a person typed -> the save text ("12,5" / "١٢٫٥" -> "12.5"); null when empty; 'bad' when not a quantity. */
 export function qtyText(typed: string): string | null | 'bad' {
@@ -204,7 +206,7 @@ const UNITS_AR: Record<string, string> = {
   j: 'يوم', jour: 'يوم', jours: 'يوم', h: 'ساعة', heure: 'ساعة', heures: 'ساعة', sem: 'أسبوع', semaine: 'أسبوع', mois: 'شهر',
   u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', 'pièces': 'قطعة', pieces: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
   kg: 'كلغ', g: 'غ', t: 'طن', tonne: 'طن', m: 'م', ml: 'م.ط', 'm²': 'م²', m2: 'م²', 'm³': 'م³', m3: 'م³', l: 'لتر', litre: 'لتر',
-  km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'مجموعة', ens: 'مجموعة',
+  km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'دفعة', ens: 'مجموعة',
 };
 
 /** French unit words that take an « s » (or « x ») from 2 on; abbreviations (kg, m², h, j, pers.) never change. */
@@ -222,10 +224,7 @@ export function unitText(unit: string | null | undefined, lang: 'fr' | 'ar', qty
   const u = (unit ?? '').trim();
   if (u === '') return u;
   if (lang === 'ar') return UNITS_AR[u.toLowerCase().replace(/\.$/, '').replace(/\s+/g, '')] ?? u;
-  const n = qty === undefined || qty === null ? NaN : Number(qty);
-  if (!(Math.abs(n) >= 2)) return u;
-  const plural = UNITS_FR_PLURAL[u.toLowerCase()];
-  return plural === undefined ? u : u[0] === u[0]!.toUpperCase() && u[0] !== u[0]!.toLowerCase() ? plural[0]!.toUpperCase() + plural.slice(1) : plural;
+  return pluralUnit(u, qty, UNITS_FR_PLURAL);
 }
 
 /** An ISO day or timestamp from the server -> "16/12/2026" (never the raw ISO on screen); anything else unchanged. */
@@ -256,14 +255,52 @@ export function isEmptyCalc(costCentimes: number, priceCentimes: number): boolea
   return costCentimes <= 0 && priceCentimes <= 0;
 }
 
-/**
- * The words after « Valeur à saisir : » (and the other line errors that name an input): the input's own label in the
- * screen's language, never its internal key (par_piece). An unknown key is spoken (underscores -> spaces), so a raw
- * snake_case word never reaches the screen.
- */
-export function errorDetailText(detail: string | null, labels: CalcLine['inputLabels'] | undefined, lang: 'fr' | 'ar'): string {
+/** The engine's detail of a « syntax » error is French text (contract calc/formula.ts, and stored on lines already
+ * saved): each becomes one whole sentence of the reader's language. Anything else there is the quantity typed. */
+const SYNTAX_DETAILS: Record<string, 'empty' | 'end' | 'bracket' | 'waste'> = {
+  vide: 'empty', 'fin inattendue': 'end', 'parenthèse non fermée': 'bracket', perte: 'waste',
+};
+
+/** The sentence a line in error shows: its key under « lineErrors » and what it names. */
+export function lineErrorParts(
+  code: string | null,
+  detail: string | null,
+  labels: CalcLine['inputLabels'] | undefined,
+  lang: 'fr' | 'ar',
+  calc?: { variables: CalcVariable[]; lines: CalcLine[] },
+): { key: string; detail: string } {
+  if (code === null || code === 'syntax') {
+    if (!detail) return { key: 'syntax', detail: '' };
+    const known = SYNTAX_DETAILS[detail];
+    if (known) return { key: `syntax_${known}`, detail: '' };
+    const char = /^caractère « (.*) »$/s.exec(detail);
+    if (char) return { key: 'syntax_char', detail: char[1]! };
+    const word = /^« (.*) » inattendu$/s.exec(detail);
+    if (word) return { key: 'syntax_word', detail: word[1]! };
+    return { key: 'syntax_qty', detail };
+  }
+  // a name the person wrote in the formula is said as written
+  if (code === 'unknown_name' || code === 'unknown_function' || code === 'bad_arity') return { key: code, detail: detail ?? '' };
+  // « ref.kg_m » is a column of the reference table: no program name on screen
+  if (code === 'missing_input' && detail?.startsWith('ref.')) return { key: 'missing_ref', detail: '' };
+  return { key: code, detail: errorDetailText(detail, labels, lang, calc) };
+}
+
+/** What a line error names, in the reader's words. The engine stores a program key (« quantite », « par_piece »): the
+ * line's own input, else a question of the calculation, else the line that publishes the total, carries the label. A
+ * question is quoted, so that its « ? » stays inside the sentence. Never a key with underscores on screen. */
+export function errorDetailText(
+  detail: string | null,
+  labels: CalcLine['inputLabels'] | undefined,
+  lang: 'fr' | 'ar',
+  calc?: { variables: CalcVariable[]; lines: CalcLine[] },
+): string {
   if (!detail) return '';
-  const own = labels?.[detail]?.[lang];
-  if (own) return own;
+  const variable = calc?.variables.find((v) => v.key === detail);
+  const own =
+    labels?.[detail]?.[lang] ??
+    (variable && (lang === 'ar' ? variable.labelAr : variable.labelFr)) ??
+    calc?.lines.find((l) => l.publishes === detail)?.label;
+  if (own) return /[?؟]\s*$/.test(own) ? `« ${own} »` : own;
   return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(detail) ? detail.replace(/_/g, ' ') : detail;
 }

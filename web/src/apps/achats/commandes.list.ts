@@ -15,6 +15,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { SearchDef } from '../../views/search/model';
 import type { LabelKey } from '../registry';
 import { PoKpis } from './kpis';
+import { showStubs } from '../../views/replica';
 
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 export type PoRow = OpOutput<typeof purchaseOrdersList>['rows'][number];
@@ -94,7 +95,7 @@ const statusCol: ColumnDef<PoRow> = {
   badge: (r) => poBadge(r) ?? null,
   sort: 'status',
   optional: 'show',
-  width: 131,
+  width: 152,
 };
 const billingCol = (optional: 'show' | 'hide'): ColumnDef<PoRow> => ({
   id: 'billingStatus',
@@ -103,6 +104,7 @@ const billingCol = (optional: 'show' | 'hide'): ColumnDef<PoRow> => ({
   value: (r) => r.billingStatus,
   badge: (r) => BILLING_STATUS[r.billingStatus] ?? null,
   optional,
+  singleLineBadge: !showStubs(),
   width: 152,
 });
 

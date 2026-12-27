@@ -118,7 +118,7 @@ describe('list', () => {
     const items = await within(list).findAllByRole('listitem');
     expect(items[0]).toHaveTextContent('Contact Exemple');
     expect(items[0]).toHaveTextContent('Menuiserie Exemple');
-    expect(items[0]).toHaveTextContent('2 non lus');
+    expect(items[0]).toHaveTextContent('Non lus : 2');
     expect(items[1]).toHaveTextContent(PHONE);
     expect(items[1]).toHaveTextContent('Vous : Oui, bien sûr');
     expect(items[2]).toHaveTextContent('Contact WhatsApp');

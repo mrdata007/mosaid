@@ -1,0 +1,226 @@
+/* One page header on every customer screen (UI audit 2026-12-25): the same title font, size and place, and the
+   create button at the end of the title row. Phones keep their own headers (phone-header.css, the apps' files). */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: var(--mo-s-4) var(--mo-s-7) var(--mo-s-3);
+    column-gap: var(--mo-s-4);
+    row-gap: var(--mo-s-3);
+    align-items: center;
+  }
+  html[data-customer] .o-cp .o-breadcrumbs .o-breadcrumbs__item h1.o-breadcrumbs__title {
+    font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+    letter-spacing: -.02em;
+    color: var(--mo-text);
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: break-word;
+  }
+  html[data-customer][dir="rtl"] .o-cp .o-breadcrumbs .o-breadcrumbs__item h1.o-breadcrumbs__title { letter-spacing: normal; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs { margin: 0; white-space: normal; overflow: visible; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item { white-space: normal; }
+
+  /* Audit M7: every page title starts on one line, at one height; a parent's link stands beside it, after it */
+  /* round 3, item 7: and every "Nouveau" ends on one line, the same distance from the other side */
+  html[data-customer] .o-cp.o-cp:has(h1.o-breadcrumbs__title):has(.o-breadcrumbs) { padding-inline: var(--mo-s-7); }
+  /* a list with a filter panel pads its whole view: the header adds only the rest */
+  html[data-customer] .o-list-view[data-bureau][data-panel] > .o-cp.o-cp:has(h1.o-breadcrumbs__title):has(.o-breadcrumbs) { padding-inline-end: calc(var(--mo-s-7) - var(--bureau-pad)); }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs:has(> li + li) { flex-wrap: wrap; align-items: baseline; column-gap: var(--mo-s-3); }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item:last-child { order: -1; margin-inline-end: var(--mo-s-3); }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item:last-child > .o-breadcrumbs__sep { display: none; }
+
+  /* a page's own header: the title first, whatever the page put beside it at the end of the row */
+  html[data-customer] .o-cp:not([data-row]):has(h1.o-breadcrumbs__title) > .o-cp__start {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--mo-s-3);
+    min-inline-size: 0;
+    > .o-breadcrumbs { order: -1; margin-inline-end: auto; min-inline-size: 0; }
+  }
+  html[data-customer] .o-cp:not([data-row]) > :is(.o-cp__middle, .o-cp__end):empty { display: none; }
+  /* the title stays on its line when filter tags make the search box beside it two lines high */
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) > .o-cp__start { align-self: start; min-block-size: var(--design-hit); }
+
+  /* a list and the record views: title, search, pager and views, then the gear and Nouveau */
+  html[data-customer] .o-cp[data-row] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title actions" "search tools";
+  }
+  html[data-customer] .o-cp[data-row] > .o-cp__start { grid-area: title; display: flex; min-inline-size: 0; inline-size: auto; }
+  html[data-customer] .o-cp[data-row] > .o-cp__middle { grid-area: search; min-inline-size: 0; justify-content: end; margin: 0; }
+  html[data-customer] .o-cp[data-row] > .o-cp__end { grid-area: tools; display: flex; justify-content: end; align-items: center; gap: var(--mo-s-3); }
+  html[data-customer] .o-cp[data-row] > .o-cp__actions { grid-area: actions; display: flex; justify-content: end; align-items: center; gap: var(--mo-s-3); }
+  html[data-customer] .o-cp[data-row] .o-searchview { flex: 1 1 auto; min-inline-size: 0; max-inline-size: calc(10 * var(--mo-s-11)); }
+  html[data-customer] .o-cp[data-row] .o-searchview__box { flex: 1 1 auto; inline-size: auto; min-inline-size: 0; }
+  html[data-customer] .o-cp[data-row] > .o-cp__middle > .o-selection { flex-wrap: wrap; justify-content: end; }
+
+  /* the whole filter is read: the tags wrap under one another, never cut */
+  html[data-customer] .o-cp .o-searchview__box { flex-wrap: wrap; block-size: auto; }
+  /* the tags flow in the box itself: the magnifier stays with the first one */
+  html[data-customer] .o-cp .o-searchview__facets { display: contents; }
+  html[data-customer] .o-cp .o-facet { flex: 0 1 auto; align-self: center; block-size: auto; max-inline-size: 100%; }
+  html[data-customer] .o-cp .o-facet__values { white-space: normal; overflow-wrap: anywhere; }
+  /* a long tag shares its first line with the magnifier: it never leaves it alone above (audit 4) */
+  html[data-customer] .o-cp .o-facet { max-inline-size: calc(100% - var(--mo-s-9)); }
+  /* the arrow is as high as the box, however many lines the tags take */
+  html[data-customer] .o-cp .o-searchview > .o-dropdown { display: flex; align-self: stretch; }
+  html[data-customer] .o-cp .o-searchview .o-searchview__toggle { block-size: auto; }
+
+  /* one ring around the whole search, arrow included; none on the field inside (audit 12) */
+  html[data-customer] .o-searchview:has(.o-searchview__input:focus) { border-radius: var(--mo-r-md); box-shadow: var(--mo-focus); }
+  html[data-customer] .o-searchview .o-searchview__box .o-searchview__input:focus-visible,
+  html[data-customer] [data-bureau] .o-bureau-filters .o-searchview .o-searchview__input:focus-visible { outline: none; box-shadow: none; }
+
+  /* one solid button per page top: the empty box or the error that offers the next step keeps it */
+  html[data-customer] :is(.o-view, .o-list-view, .o-kanban-view, .o-directory-settings, .o-pf-view):has(.o-content .o-state .o-btn--primary) > .o-cp .o-btn--primary {
+    background: var(--mo-surface);
+    color: var(--mo-text);
+    border-color: var(--design-edge);
+    box-shadow: none;
+  }
+}
+/* Audit M6: one "Nouveau" on every page, list or not: the same height, the same "+" */
+.o-list-create-icon {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
+  flex: none;
+  gap: var(--mo-s-2);
+  min-block-size: var(--design-hit);
+}
+
+/* One row only where the pager and view buttons fit whole beside the title and the search: a squeezed column
+   would let them lie over the search, the title or the selection bar. Four view buttons or more need 96em: at 1440 the
+   title wrapped and the filter tags were squeezed into a narrow column. */
+@media (width >= 80em) {
+  html[data-customer] .o-cp[data-row]:not(:has(.o-switcher__btn:nth-child(4))) {
+    /* the search box keeps room for its placeholder: with a long title, the title wraps instead */
+    grid-template-columns: fit-content(60%) minmax(14rem, 1fr) max-content max-content;
+    grid-template-areas: "title search tools actions";
+  }
+}
+@media (width >= 96em) {
+  html[data-customer] .o-cp[data-row] {
+    grid-template-columns: fit-content(60%) minmax(14rem, 1fr) max-content max-content;
+    grid-template-areas: "title search tools actions";
+  }
+}
+/* A search with tags to read takes its own row where the title would leave it too little (audit 4, analysis pages) */
+@media (80em <= width < 96em) {
+  html[data-customer] .o-cp.o-cp[data-row]:has(.o-searchview[data-wrap-facets] .o-facet, .o-searchview .o-facet ~ .o-facet) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title actions" "search tools";
+    &:has(> .o-cp__end:empty) { grid-template-areas: "title actions" "search search"; }
+    .o-searchview { max-inline-size: none; }
+  }
+}
+
+/* the same controls in every page header, whatever view is under it */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) {
+    .o-btn--primary {
+      background: var(--mo-indigo);
+      color: var(--design-on-ink);
+      border-color: transparent;
+      border-radius: var(--mo-r-md);
+      box-shadow: none;
+    }
+    .o-btn--primary:enabled:hover, a.o-btn--primary:hover { background: var(--mo-indigo-hover); }
+    .o-cp__gear, .o-searchview__box, .o-searchview__toggle {
+      background: var(--mo-surface);
+      border-color: color-mix(in srgb, var(--mo-text) 11%, transparent);
+    }
+    .o-cp__gear { border: var(--o-hairline) solid color-mix(in srgb, var(--mo-text) 11%, transparent); border-radius: var(--mo-r-md); }
+  }
+}
+
+/* a header without a search of its own keeps to one line: title, then what the page puts at the end */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:not([data-row]):not(:has(.o-searchview)):has(h1.o-breadcrumbs__title) {
+    display: flex;
+    flex-wrap: wrap;
+    > .o-cp__middle { flex: 0 1 auto; }
+    > .o-cp__end { margin-inline-start: auto; }
+  }
+}
+
+/* a page with no search keeps Nouveau at the end of the title's line */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:not([data-row]) > .o-cp__actions { margin-inline-start: auto; }
+}
+
+/* One empty state, everywhere: two quiet lines on the page. An empty list never looks more important than a full one;
+   an error keeps its card (bureau.css). */
+@media (width >= 48em) {
+  html[data-customer] :is(.o-content, .o-docs) :is(.o-list-empty, .o-state--empty:not(.o-list-empty > *, .o-calc-panel *, .mo-ws-panel *)) {
+    box-sizing: border-box;
+    inline-size: min(100%, calc(10 * var(--mo-s-11)));
+    margin: var(--mo-s-5) auto;
+    padding: var(--mo-s-8) var(--mo-s-5);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html[data-customer] :is(.o-content, .o-docs) .o-list-empty > .o-state--empty { padding: 0; }
+  html[data-customer] :is(.o-content, .o-docs) .o-state--empty .o-state__title.o-state__title { font: 600 var(--mo-text-lg)/1.3 var(--mo-font-ui); letter-spacing: normal; }
+}
+
+/* Rule 21: a link is never told by its colour alone, and it is at least 24 px to click. Here, not in base.css: the
+   first load has no room left, and every screen that draws one of these loads this header's styles. */
+html[data-customer] :is(a.o-pj-link, a.o-cw-link, a.o-mp-card__title, a.o-jcard__link:not([data-warning]), h2 > a.o-link,
+  .o-docs-workflow a:not(.o-btn), .o-field a:not([class]), .o-state a:not(.o-btn)) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+html[data-customer] :is(a.o-pj-link, a.o-cw-link, .o-pj-journal__what a, .o-state a:not(.o-btn)) {
+  display: inline-block;
+  min-block-size: var(--mo-s-7);
+  min-inline-size: var(--mo-s-7);
+}
+
+html[data-customer] [data-no-access] p.o-state {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mo-s-5);
+}
+
+/* The row's unfold arrow and a form's small box keep their drawing; the click area is 24 px. */
+html[data-customer] .o-list__expand {
+  min-inline-size: var(--mo-s-7);
+  min-block-size: var(--mo-s-7);
+}
+
+/* With a mouse the search box is as high as the buttons beside it: its own edge is inside the 36 px. */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .o-cp .o-searchview .o-searchview__box { box-sizing: border-box; min-block-size: var(--design-target); }
+  html[data-customer] .o-cp .o-searchview__box :is(.o-searchview__input, .o-facet) { margin-block: calc(-1 * var(--o-hairline)); }
+  html[data-customer] .o-cp .o-searchview .o-searchview__toggle { block-size: auto; min-block-size: var(--design-target); }
+}
+
+/* a page reached from another one (round 4, item 16): its title starts where every title does, the way back beside it */
+@media (width >= 48em) {
+  html[data-customer] [data-back-beside] > .o-cp.o-cp .o-breadcrumbs:has(> li + li) { flex-wrap: nowrap; align-items: baseline; }
+  html[data-customer] [data-back-beside] > .o-cp.o-cp .o-breadcrumbs .o-breadcrumbs__item:not(:last-child) { flex: 0 1 auto; order: 1; }
+}
+
+/* The first block under the title starts where the title starts (design 3). One list for the screens that set their own,
+   narrower side padding (computers only: on a tablet or a phone on its side the wider
+   sides add lines); the id matches nothing and only puts this above those rules. */
+@media (width >= 64em) {
+  html[data-customer] :is(.o-kanban, .o-summary-controls, .o-dragboard, .o-analysis__toolbar, .o-crm-tools, .o-stock-scan, .o-mp-notices__banner,
+    .o-ps.o-list-view > .o-content, .o-pt.o-list-view > .o-content):not(#_) { padding-inline: var(--mo-s-7); }
+  html[data-customer] .o-graph-bars:not(#_) { margin-inline: var(--mo-s-7); }
+  html[data-customer] .o-inbox__panel:not(#_) { padding-inline-start: var(--mo-s-7); }
+  html[data-customer] .o-list-view[data-bureau][data-panel] > .o-content:not(#_) { padding-inline-start: var(--mo-s-3); }
+  html[data-customer] .o-list-view > .o-content:has(> .o-list):not(#_) { padding-inline: var(--mo-s-7); }
+}

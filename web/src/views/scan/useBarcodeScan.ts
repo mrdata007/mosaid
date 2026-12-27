@@ -35,27 +35,35 @@ export function cameraOffered(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
 }
 
+/** What each device list answered last: a later screen lays out at once, then asks again (a webcam plugged in). */
+const listed = new WeakMap<MediaDevices, boolean>();
+
 /**
  * The button is shown only where a camera is there: a camera API and, when the browser lists its devices, at least
  * one video input (a desktop without a webcam shows nothing; the list is readable before any permission). undefined
- * while the list is read (nothing drawn yet: no button flashing in and out).
+ * while the list is read for the first time (no button flashing in and out; its place is kept, see BarcodeScanButton).
  */
 export function useCameraOffered(): boolean | undefined {
   const [offered, setOffered] = useState<boolean | undefined>(() => {
     if (!cameraOffered()) return false;
-    return typeof navigator.mediaDevices?.enumerateDevices === 'function' ? undefined : true;
+    return typeof navigator.mediaDevices?.enumerateDevices === 'function' ? listed.get(navigator.mediaDevices) : true;
   });
   useEffect(() => {
-    if (offered !== undefined) return;
+    const devices = cameraOffered() ? navigator.mediaDevices : undefined;
+    if (typeof devices?.enumerateDevices !== 'function') return;
     let gone = false;
-    navigator.mediaDevices
+    devices
       .enumerateDevices()
-      .then((all) => !gone && setOffered(all.some((d) => d.kind === 'videoinput')))
+      .then((all) => {
+        const found = all.some((d) => d.kind === 'videoinput');
+        listed.set(devices, found);
+        if (!gone) setOffered(found);
+      })
       .catch(() => !gone && setOffered(true));
     return () => {
       gone = true;
     };
-  }, [offered]);
+  }, []);
   return offered;
 }
 

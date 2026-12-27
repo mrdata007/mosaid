@@ -26,6 +26,7 @@ import { useTagOptions } from './projects';
 import { TaskLinesPanel } from './timesheets';
 import { TaskTimer } from './TaskTimer';
 import { pk, Refusal, StateDot, useEmployeeOptions } from './ui';
+import { taskStageLabel } from '../../i18n/seed-label';
 
 export type Task = NonNullable<OpOutput<typeof tasksGet>>;
 type TaskRow = RowOf<typeof tasksList>;
@@ -42,12 +43,12 @@ const STATE_BADGE: Record<TaskStateId, { tone: 'neutral' | 'warning' | 'success'
 export const TASK_SEARCH = {
   filters: [
     { id: 'mine', labelKey: pk('filters.myTasks'), group: 1 },
-    { id: 'unassigned', labelKey: pk('filters.unassigned'), group: 1 },
+    { id: 'unassigned', labelKey: pk('filterSets.unassignedTasks'), group: 1 },
     { id: 'high', labelKey: pk('filters.high'), group: 2 },
     { id: 'late', labelKey: pk('filters.late'), group: 3 },
     { id: 'open', labelKey: pk('filters.openTasks'), group: 4 },
     { id: 'closed', labelKey: pk('filters.closedTasks'), group: 4 },
-    { id: 'archived', labelKey: pk('filters.archived'), group: 5 },
+    { id: 'archived', labelKey: pk('filterSets.archivedTasks'), group: 5 },
   ],
   groupBys: [
     { id: 'assignees', labelKey: pk('groupBy.assignees'), stub: true as const },
@@ -83,7 +84,7 @@ const taskList = (key: string, defaultFilters: string[]) =>
     columns: taskColumns,
     phoneOrder: ['title', 'deadline', 'project', 'assignees', 'spent', 'planned', 'stage'],
     search: { ...TASK_SEARCH, defaultFilters },
-    groupLabel: codeGroups({ priority: pk('priority') }),
+    groupLabel: (by, key, label) => (by === 'stage' && label !== null ? taskStageLabel(label) : codeGroups({ priority: pk('priority') })(by, key, label)),
     sortFields: ['position', 'deadline', 'priority', 'created', 'title'],
     defaultSort: { field: 'position', dir: 'asc' },
     pageSize: 80,
@@ -186,7 +187,7 @@ const projectSource: Many2OneSource = {
 function useStageOptions(d: TaskDraft): Option[] {
   const projectId = d.project?.value ?? '';
   const q = useOp(taskStagesList, { projectId: projectId || NO_ID }, { enabled: projectId !== '' });
-  return (q.data ?? []).map((s) => ({ value: s.id, label: s.name }));
+  return (q.data ?? []).map((s) => ({ value: s.id, label: taskStageLabel(s.name) }));
 }
 
 // A reader already has the task's assignees. Only an editor needs the employee directory.
@@ -363,7 +364,7 @@ export function SubtasksPanel({ rec }: { rec: Task }) {
             <li key={s.id}>
               {s.state === 'cancelled' && <StateDot state={s.state} />}
               <Link to={`/a/projet/taches/${s.id}`}>{s.title}</Link>
-              <span className="o-pj-muted">{s.stageName}</span>
+              <span className="o-pj-muted">{taskStageLabel(s.stageName)}</span>
             </li>
           ))}
         </ul>

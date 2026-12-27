@@ -65,7 +65,7 @@ const LABEL_ANYWHERE_OK = new Map<string, string>([
   ['apps/parametres/parametres.css .mo-admin__grid .mo-admin__code-label', 'permission codes'],
   ['apps/paie/paie.css .o-pa-step__label', 'payroll: out of scope (not touched)'],
   ['apps/paie/paie.css .o-pa-row__label', 'payroll: out of scope (not touched)'],
-  ["views/bureau/bureau.css html[data-customer] [data-bureau=\"list\"] .o-list :is(.o-list__label,td[data-wrap] > :first-child,.o-list__expand-cell)", 'list cells: record data'],
+  ["views/bureau/bureau.css html[data-customer] [data-bureau=\"list\"] .o-list :is(.o-list__label,td[data-wrap] > :first-child:not(.o-badge),.o-list__expand-cell)", 'list cells: record data'],
 ]);
 
 /** A class with « label » or « caption » in its name, a <label> element, the Bureau tiles, the Accueil pills, the app tiles

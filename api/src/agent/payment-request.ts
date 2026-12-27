@@ -28,7 +28,7 @@ function forms(prefix: string, sum: string, invoice: string, balance: string, me
 
 const formsAllowed = [
   ...forms(fr, frAmount, frInvoice, 'du solde de cette facture', frMethod, "aujourd['’]hui"),
-  ...forms(ar, arAmount, arInvoice, '(?:رصيد|باقي|المتبقي من|الباقي ديال) (?:هذه|هاد) الفاتورة', arMethod, 'اليوم'),
+  ...forms(ar, arAmount, arInvoice, '(?:رصيد|باقي|المتبقي من|الباقي ديال|المبلغ المستحق (?:من|على|في)) (?:هذه|هاد) الفاتورة', arMethod, 'اليوم'),
 ];
 
 function centimes(raw: string): number {

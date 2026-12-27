@@ -3,7 +3,7 @@
    States never by colour alone: every state has its word or icon. */
 .o-calc {
   --o-calc-gap: 12px;
-  --o-calc-radius: 8px;
+  --o-calc-radius: var(--mo-s-5);
   --o-calc-touch: 44px;
 
   display: flex;
@@ -20,10 +20,12 @@
 }
 
 .o-calc-h2 { margin: 0 0 8px; font-size: 1.125rem; }
-.o-calc-help { color: var(--o-color-muted); font-size: 0.8125rem; }
+.o-calc-help { color: var(--o-color-muted); font-size: var(--mo-text-xs); }
 .o-calc-muted { color: var(--o-color-muted); font-style: italic; }
 .o-calc-unit { color: var(--o-color-muted); padding-inline-start: 4px; }
-.o-calc-formula { font-family: monospace; font-size: 0.8125rem; }
+.o-calc-formula { font-family: monospace; font-size: var(--mo-text-xs); }
+/* a formula is a text, not a figure: it starts at the left in both languages */
+.o-calc .o-field__input.o-calc-formula { text-align: start; } /* the box is dir="ltr": start is its left */
 
 .o-calc-note {
   margin: 0;
@@ -31,13 +33,12 @@
   border-radius: var(--o-calc-radius);
   background: var(--o-color-surface-2);
 }
-.o-calc-note[data-tone='info'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-calc-note[data-tone='success'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-note[data-tone='info'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-calc-note[data-tone='success'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-note[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 .o-calc-note[data-tone='danger'] {
   background: color-mix(in srgb, var(--o-color-danger, #b42318) 10%, var(--o-color-surface));
   color: var(--o-color-text);
-  border-inline-start: 4px solid var(--o-color-danger, #b42318);
   font-weight: 600;
 }
 
@@ -52,14 +53,14 @@
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   white-space: nowrap;
 }
-.o-calc-chip[data-status='won'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-chip[data-status='won'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-chip[data-status='lost'],
-.o-calc-chip[data-status='cancelled'] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
+.o-calc-chip[data-status='cancelled'] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
 .o-calc-chip[data-status='sent'],
-.o-calc-chip[data-status='quoted'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-calc-chip[data-status='quoted'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
 .o-calc-chip[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 
 .o-calc-badge {
@@ -69,21 +70,21 @@
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   white-space: nowrap;
 }
 .o-calc-badge[data-badge='formula'],
-.o-calc-badge[data-badge='ai'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-calc-badge[data-badge='ai'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
 .o-calc-badge[data-badge='rate'],
 .o-calc-badge[data-badge='market'],
-.o-calc-badge[data-badge='library'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-calc-badge[data-badge='library'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
 .o-calc-badge[data-badge='manufactured'],
 .o-calc-badge[data-badge='factory'],
 .o-calc-badge[data-badge='cmup'],
 .o-calc-badge[data-badge='last_purchase'],
 .o-calc-badge[data-badge='purchase_line'],
-.o-calc-badge[data-badge='best_price'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-badge[data-badge='best_price'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 /* missing price: a real red dot (thumb-sized) with its word */
 .o-calc-missing { display: inline-flex; align-items: center; gap: 6px; color: var(--o-color-danger, #b42318); font-weight: 700; }
@@ -126,7 +127,7 @@
 .o-calc-card__title { font-weight: 600; }
 .o-calc-card__price { font-size: 1.25rem; font-weight: 700; white-space: nowrap; }
 .o-calc-tile__name { font-weight: 600; }
-.o-calc-tile__help { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-tile__help { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-tile__pic {
   inline-size: 40px;
   block-size: 40px;
@@ -190,7 +191,7 @@
   background: var(--o-color-surface);
   font-weight: 700;
 }
-.o-calc-steps__label { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+.o-calc-steps__label { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mo-text-xs); }
 .o-calc-steps button[data-done] .o-calc-steps__n { border-color: var(--o-color-primary); color: var(--o-color-primary); }
 .o-calc-steps button[aria-current='step'] { color: var(--o-color-text, inherit); font-weight: 700; }
 .o-calc-steps button[aria-current='step'] .o-calc-steps__n { border-color: var(--o-color-primary); background: var(--o-color-primary); color: var(--o-color-on-primary, #fff); }
@@ -206,7 +207,6 @@
 .o-calc-version-action.o-btn { min-block-size: var(--mo-s-10); }
 .o-calc-group { margin: 12px 0 4px; font-size: 1rem; }
 .o-calc-section { margin-block: 8px; padding-block: 8px; border-block-start: 1px solid var(--o-color-border); }
-.o-calc-section[data-mode='per_unit'] { padding-inline-start: 8px; border-inline-start: 3px solid var(--o-color-primary); }
 .o-calc-section__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .o-calc-section__money { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.875rem; }
 .o-calc-priceno { font-weight: 700; }
@@ -222,12 +222,12 @@
   padding-block: 6px;
   border-block-end: 1px solid var(--o-color-border);
 }
-.o-calc-line--head { font-size: 0.75rem; color: var(--o-color-muted); text-transform: uppercase; }
-.o-calc-line[data-state='inactive'] { opacity: 0.6; }
+.o-calc-line--head { font-size: var(--mo-text-xs); color: var(--o-color-muted); text-transform: uppercase; }
+/* an unused line is quieter by colour, never by opacity: its « … » menu must stay solid and its texts 4.5 to 1 */
+.o-calc-line[data-state='inactive'] :is(.o-calc-kind__pic, .o-field__input, .o-calc-unit, .o-calc-help, .o-calc-source, .o-calc-line__money) { color: var(--o-color-muted); }
 /* a line that needs a value: a light tint and a red bar on the start side, text colours untouched (AA on both themes) */
 .o-calc-line[data-state='error'] {
   background: color-mix(in srgb, var(--o-color-danger, #b42318) 9%, var(--o-color-surface));
-  box-shadow: inset 4px 0 0 var(--o-color-danger, #b42318);
   padding-inline-start: 8px;
 }
 .o-calc-line[data-state='error'] .o-calc-kind,
@@ -243,8 +243,8 @@
 .o-calc-line__actions { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
 .o-calc-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
 .o-calc-inline { display: inline-flex; align-items: center; gap: 4px; }
-.o-calc-kind { font-size: 0.75rem; color: var(--o-color-muted); }
-.o-calc-advanced summary { cursor: pointer; font-size: 0.8125rem; }
+.o-calc-kind { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
+.o-calc-advanced summary { cursor: pointer; font-size: var(--mo-text-xs); }
 .o-calc-picker {
   grid-column: 1 / -1;
   display: flex;
@@ -281,11 +281,13 @@
 .o-calc-sections th,
 .o-calc-sections td { padding: 4px 6px; border-block-end: 1px solid var(--o-color-border); text-align: start; }
 .o-calc-rates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.o-calc-hint { margin: 4px 0 0; font-size: 0.8125rem; }
+.o-calc-hint { margin: 4px 0 0; font-size: var(--mo-text-xs); }
 .o-calc-hint[data-stale] { opacity: 0.6; }
 .o-calc-quote-lines { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.o-calc-quote-lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; font-size: 0.875rem; }
+.o-calc-quote-lines li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 0.875rem; }
+.o-calc-quote-lines li > :first-child { grid-column: 1 / -1; } /* the name keeps a whole row: beside the figures it broke mid-word */
 .o-calc-checks ul { margin: 0; padding-inline-start: 16px; }
+.o-calc-checks a { display: inline-flex; align-items: center; min-block-size: 24px; text-decoration: underline; }
 .o-calc-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* versions, compare, « Et si… », aléas (1423) */
@@ -293,17 +295,33 @@
 .o-calc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .o-calc-scroll { overflow-x: auto; }
 .o-calc-diff th[scope='row'] { font-weight: 600; }
-.o-calc-diff td[data-tone='good'] { color: var(--o-color-success, #067647); font-weight: 600; }
-.o-calc-diff td[data-tone='bad'] { color: var(--o-color-danger, #b42318); font-weight: 600; }
+/* amounts and their headings share the end edge (DESIGN.md §12.2); the stacked rows below set their own */
+.o-calc-diff :is(td, thead th:not(:first-child)) { text-align: end; }
+.o-calc-diff td[data-tone='good'] { color: var(--o-color-text-success); font-weight: 600; }
+.o-calc-diff td[data-tone='bad'] { color: var(--o-color-danger); font-weight: 600; }
 .o-calc-diff tr[data-status='added'] th,
 .o-calc-diff tr[data-status='removed'] th { font-style: italic; }
-.o-calc-diff tr[data-status='same'] { opacity: 0.65; }
-.o-calc-diffview { display: flex; flex-direction: column; gap: 8px; }
+.o-calc-diff tr[data-status='same'] { color: var(--o-color-muted); }
+.o-calc-diffview { display: flex; flex-direction: column; gap: 8px; container: calc-diff / inline-size; }
+.o-calc-diff td bdi { white-space: nowrap; }
+.o-calc-diff td[data-label] { overflow-wrap: normal; word-break: keep-all; }
+.o-calc-actions .o-btn { white-space: normal; max-inline-size: 100%; }
+/* beside the lines the panel is narrow: each row stacks, so a figure is never cut in two */
+@container calc-diff (width < 40rem) {
+  .o-calc-diff, .o-calc-diff tbody, .o-calc-diff tr, .o-calc-diff th[scope='row'] { display: block; inline-size: 100%; }
+  .o-calc-diff thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .o-calc-diff tr { padding-block: var(--mo-s-3); border-block-end: 1px solid var(--o-color-border); }
+  .o-calc-sections.o-calc-diff :is(th, td) { padding: 1px 0; border: 0; }
+  .o-calc-diff td { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--mo-s-3); }
+  .o-calc-diff td::before { content: attr(data-label); color: var(--o-color-muted); font-weight: var(--mo-weight-regular); }
+  .o-calc-diff td:has(> bdi:empty) { display: none; }
+}
 .o-calc-diffview[data-stale] { opacity: 0.6; }
 .o-calc-reason { display: flex; flex-direction: column; gap: 6px; margin-block-start: 8px; max-inline-size: 480px; }
 .o-calc-versions { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.o-calc-versions li { padding: 8px 10px; border: 1px solid var(--o-color-border); border-radius: var(--o-calc-radius); }
-.o-calc-versions li[data-current] { border-width: 2px; }
+/* rows told apart by a hairline, never cards inside the panel; the one that is open is shaded */
+.o-calc-versions li { padding: 8px 10px; border-block-end: 1px solid var(--o-color-border); }
+.o-calc-versions li[data-current] { background: var(--mo-surface-2); }
 .o-calc-versions__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .o-calc-versions__reason { margin: 4px 0 0; }
 .o-calc-compare-pick { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin-block-end: 8px; }
@@ -380,10 +398,10 @@
 .o-calc-line__actions { align-items: flex-end; }
 .o-calc-line__menu svg { inline-size: 20px; block-size: 20px; }
 .o-calc-line__menu { inline-size: var(--o-calc-touch); min-block-size: var(--o-calc-touch); padding: 0; display: grid; place-items: center; }
-.o-calc-line--head { font-size: 0.8125rem; text-transform: none; font-weight: 600; }
+.o-calc-line--head { font-size: var(--mo-text-xs); text-transform: none; font-weight: 600; }
 
 /* line kind: picture in a tinted circle + word */
-.o-calc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-kind__pic {
   display: inline-grid;
   place-items: center;
@@ -397,8 +415,8 @@
 .o-calc-kind__icon { inline-size: 20px; block-size: 20px; }
 .o-calc-kind__pic[data-kind='labour'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 .o-calc-kind__pic[data-kind='machine'],
-.o-calc-kind__pic[data-kind='transport'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-calc-kind__pic[data-kind='subcontract'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-kind__pic[data-kind='transport'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-calc-kind__pic[data-kind='subcontract'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-add__item { display: flex; align-items: center; gap: 10px; min-block-size: var(--o-calc-touch); }
 .o-calc-add__btn { min-block-size: var(--o-calc-touch); }
 
@@ -413,8 +431,8 @@
   border-radius: var(--o-calc-radius);
   background: var(--o-color-surface);
 }
-.o-calc-lc[data-missing] { border-color: var(--o-color-danger, #b42318); border-inline-start-width: 4px; }
-.o-calc-lc[data-state='inactive'] { opacity: 0.6; }
+.o-calc-lc[data-missing] { border-color: var(--o-color-danger, #b42318); }
+.o-calc-lc[data-state='inactive'] :is(.o-calc-kind__pic, .o-calc-lc__label, .o-calc-fig, .o-calc-source) { color: var(--o-color-muted); }
 .o-calc-lc[data-state='error'] { border-color: var(--o-color-danger, #b42318); }
 .o-calc-lc__top { display: flex; align-items: center; gap: 10px; }
 .o-calc-lc__name { display: flex; flex-direction: column; flex: 1; min-inline-size: 0; }
@@ -425,7 +443,7 @@
 .o-calc-lc__boxes { display: flex; flex-direction: column; gap: 10px; padding-block-start: 8px; border-block-start: 1px solid var(--o-color-border); }
 .o-calc-lc__box { display: flex; flex-direction: column; gap: 4px; }
 .o-calc-fig { display: inline-flex; flex-direction: column; }
-.o-calc-fig__label { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-fig__label { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-fig--big { font-size: 1.125rem; font-weight: 700; }
 .o-calc-section__money .o-calc-fig { flex-direction: row; gap: 4px; align-items: baseline; }
 .o-calc-qty { font-weight: 600; }
@@ -448,10 +466,10 @@
 .o-calc-figures > div[data-tone='warning'] dd { color: var(--o-color-badge-warning-text); }
 .o-calc-figures > div[data-tone='success'] dd { color: var(--o-color-success, #067647); }
 .o-calc-light { margin: 8px 0; padding: 8px 12px; border-radius: var(--o-calc-radius); font-weight: 700; }
-.o-calc-light[data-tone='success'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-light[data-tone='success'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-light[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
-.o-calc-light[data-tone='neutral'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); font-weight: 500; }
-.o-calc-light[data-tone='danger'] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
+.o-calc-light[data-tone='neutral'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); font-weight: 500; }
+.o-calc-light[data-tone='danger'] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
 .o-calc-slider { display: flex; flex-direction: column; gap: 8px; margin-block: 8px; }
 .o-calc-slider__label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 600; }
 .o-calc-slider__value { font-size: 1.5rem; font-weight: 800; }
@@ -499,7 +517,7 @@
 .o-calc-others .mo-mirror { display: inline-block; }
 
 /* QA #413 round 2 */
-.o-calc-source { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-source { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-secopts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .o-calc-secopts li { display: flex; flex-direction: column; gap: 6px; padding-block-end: 10px; border-block-end: 1px solid var(--o-color-border); }
 .o-calc-secopts__title { font-weight: 700; }
@@ -507,7 +525,7 @@
 .o-calc-suffix { display: flex; align-items: center; gap: 6px; }
 .o-calc-suffix .o-field__input { flex: 1; min-inline-size: 0; }
 .o-calc-change { min-block-size: var(--o-calc-touch); margin-inline-start: 8px; }
-.o-calc-base-head { margin: 0 0 8px; font-size: 0.8125rem; font-weight: 600; color: var(--o-color-muted); }
+.o-calc-base-head { margin: 0 0 8px; font-size: var(--mo-text-xs); font-weight: 600; color: var(--o-color-muted); }
 .o-calc-more__tools { display: flex; flex-direction: column; gap: var(--o-calc-gap); margin-block-start: 12px; }
 
 /* Fit the complete sale price in the result column, including long DH amounts. */
@@ -544,7 +562,7 @@
 .o-calc-section__head > .o-calc-section__money { margin-inline-start: auto; }
 /* Lines: name beside its icon; quantity (with the computed result and source under it) gets the room; unit cost, then
    cost over price, right-aligned; the « value to type » note on its own row under the line */
-.o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 6.5rem 7.5rem var(--o-calc-touch); }
+.o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 8rem 7.5rem var(--o-calc-touch); }
 .o-calc-lines:not([data-price]) .o-calc-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) var(--o-calc-touch); }
 /* 2026-12-18 (Ali, live): with the side panel (1100 px and up) the name column is ~145 px and the wrapping row put the name
    box under its icon, one row lower than quantity / unit / price. A two-column grid instead: the icon keeps its own column,
@@ -561,14 +579,28 @@
 .o-calc-line__money-head { display: flex; flex-direction: column; }
 .o-calc-line__error { grid-column: 1 / -1; }
 .o-calc-line__error > .o-calc-note { display: block; }
-/* A narrow lines panel (the 1100-1279 px desk, side panel open: ~490 px for five columns left ~60 px for the name): the cost /
-   price figures move under the unit cost box, so name, quantity, unit and unit cost keep one row and the name box gets the
-   room. Cells by position (same order in the header and the lines): 1 name, 2 quantity, 3 unit cost, 4 figures, 5 menu. */
-.o-calc-desk .o-calc-lines[data-price] { container: calc-lines / inline-size; }
-@container calc-lines (width < 41rem) {
-  .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 6.5rem var(--o-calc-touch); }
-  .o-calc-lines[data-price] .o-calc-line > :is(:nth-child(1), :nth-child(2), :nth-child(5)) { grid-row: span 2; }
-  .o-calc-lines[data-price] .o-calc-line > :nth-child(4) { grid-column: 3; grid-row: 2; }
+/* A lines panel under 64rem (the desk with its side panel, up to about 1700 px): beside the quantity and money columns the
+   name box was left 70 to 110 px and names were cut. The name takes its own row, the menu at its end; quantity, unit cost
+   and figures sit under it, the quantity on the name box's edge. Cells by position: 1 name, 2 quantity, then unit cost,
+   figures and menu (menu third when there is no price). */
+.o-calc-desk .o-calc-lines { container: calc-lines / inline-size; }
+@container calc-lines (width < 64rem) {
+  .o-calc-lines .o-calc-line { grid-template-columns: minmax(0, 1fr) var(--o-calc-touch); }
+  .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1fr) 8rem 7.5rem var(--o-calc-touch); }
+  .o-calc-line > :nth-child(1) { grid-column: 1 / -2; grid-row: 1; }
+  .o-calc-line > .o-calc-line__label > .o-field__input { max-inline-size: 30rem; }
+  .o-calc-line > .o-calc-line__actions { grid-column: -2; grid-row: 1; }
+  .o-calc-line > :nth-child(2) { grid-column: 1; grid-row: 2; padding-inline-start: calc(28px + var(--mo-s-3)); }
+  .o-calc-line__qty .o-calc-advanced { flex-basis: 100%; }
+  .o-calc-line > .o-calc-line__cost { grid-column: 2; grid-row: 2; }
+  .o-calc-line > .o-calc-line__money { grid-column: 3; grid-row: 2; }
+  /* what follows the figures (« Produit fabriqué », a price hint, a picker) takes its own row, never the menu's narrow column */
+  .o-calc-line:not(.o-calc-line--head) > :not(.o-calc-line__label, .o-calc-line__qty, .o-calc-line__cost, .o-calc-line__money, .o-calc-line__actions) { grid-column: 1 / -1; justify-self: start; padding-inline-start: calc(28px + var(--mo-s-3)); }
+  .o-calc-line--head > :nth-child(1) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .o-calc-line--head > :is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { grid-row: 1; }
+  .o-calc-line--head > :nth-child(3) { grid-column: 2; }
+  .o-calc-line--head > :nth-child(4) { grid-column: 3; }
+  .o-calc-line--head > :nth-child(5) { grid-column: 4; }
 }
 /* a disabled « Faire le devis » stays readable */
 /* (beats the customer theme's flat primary colour, which left dark text on blue) */
@@ -580,3 +612,19 @@ html[data-customer] .o-calc-make .o-btn--primary:disabled {
   border: 1px solid var(--o-color-border);
   box-shadow: none;
 }
+
+/* The margin choice is a label with its radios, not a browser frame. */
+.o-calc .o-calc-pricing fieldset { display: flex; flex-wrap: wrap; gap: var(--mo-s-3) var(--mo-s-5); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.o-calc .o-calc-pricing legend { padding: 0; margin-block-end: var(--mo-s-2); font-weight: var(--mo-weight-bold); }
+.o-calc .o-calc-pricing > .o-btn { align-self: flex-start; }
+@media (width >= 48em) {
+  .o-calc .o-content { padding: var(--bureau-pad, var(--mo-s-7)); padding-block-start: var(--mo-s-5); }
+  /* Tariffs: two fields on a row. */
+  .o-calc form.o-calc-form:not(.o-calc-panel) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-3) var(--mo-s-5); }
+  .o-calc form.o-calc-form:not(.o-calc-panel) > :is(h3, p, .o-btn) { grid-column: 1 / -1; justify-self: start; }
+}
+
+/* a choice inside the quote card: a hairline, not a second box */
+.o-calc-replace { margin: 0; padding: var(--mo-s-3) 0 0; border: 0; border-block-start: 1px solid var(--o-color-border); }
+.o-calc-replace legend { float: inline-start; inline-size: 100%; padding: 0; }
+.o-calc-replace legend + * { clear: both; }

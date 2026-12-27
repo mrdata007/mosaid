@@ -8,6 +8,7 @@
 // Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
 // MP1b: those three send expectedRev = the check's subjectRev; a 409 stale locks the buttons (reload).
 // Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
+import { isolated } from '../../i18n/format';
 import { billsGet, checksDecide, checksDecideCompanyLegal, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
@@ -143,11 +144,14 @@ function ApproveDialog({ busy, kind, name, amount, onConfirm, onClose }: { busy:
   );
 }
 
+/** A phone, address or reference typed by a person keeps its own order inside an Arabic page. */
+const own = (v: ReactNode) => (typeof v === 'string' || typeof v === 'number' ? <bdi>{v}</bdi> : v);
+
 function Field({ label, children, changed }: { label: string; children: ReactNode; changed?: boolean }) {
   return (
     <div className="o-field" data-readonly="" data-changed={changed || undefined}>
       <span className="o-field__label">{label}</span>
-      <div className="o-field__value">{children}</div>
+      <div className="o-field__value">{own(children)}</div>
     </div>
   );
 }
@@ -160,12 +164,12 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
   const askedLabel = `${t('review.askedLabel')} `;
   return (
     <Field label={label} changed={changed}>
-      <span>{show(now)}</span>
+      <bdi>{show(now)}</bdi>
       {changed && (
         <div className="o-field__hint o-verif__asked">
           <Shape s="warn" />
           {askedLabel}
-          <span>{show(asked)}</span>
+          <bdi>{show(asked)}</bdi>
         </div>
       )}
     </Field>
@@ -225,7 +229,7 @@ function BillLines({ lines, caption, priceBasis }: { lines: readonly ShownLine[]
               {l.unitPriceCentimes === null ? '' : <Money centimes={l.unitPriceCentimes} />}
             </td>
             <td className="o-list__cell" data-num="" data-label={t('bill.vatRate')}>
-              {l.vatRateBp === null ? '' : `${formatQty(l.vatRateBp / 100).replace(/,00$/, '')} %`}
+              {l.vatRateBp === null ? '' : isolated(`${formatQty(l.vatRateBp / 100).replace(/,00$/, '')} %`)}
             </td>
             <td className="o-list__cell" data-num="" data-label={t('bill.lineHt')}>
               {lineHt(l) === null ? '' : <Money centimes={lineHt(l)!} />}
@@ -640,7 +644,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         <div className="o-statusbar__buttons">
           {canDecide && (
             <>
-              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed || selfRefused || (s === 'invoice' && !inv.data)} onClick={() => setApproving(true)}>
+              <button type="button" className={decide.refusal === 'network' ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} disabled={decide.busy || changed || selfRefused || (s === 'invoice' && !inv.data)} onClick={() => setApproving(true)}>
                 {t('review.approve')}
               </button>
               <button type="button" className="o-btn o-btn--secondary" disabled={decide.busy || selfRefused} onClick={() => setRejecting(true)}>

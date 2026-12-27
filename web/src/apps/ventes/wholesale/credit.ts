@@ -27,7 +27,7 @@ export function alertLines(customerName: string, c: CreditCheck): string[] {
     out.push(t('alert.total', { total: formatMoney(c.totalAfterCentimes) }));
   }
   if (c.overDays && c.oldestOverdueDays !== null && c.maxOverdueDays !== null) {
-    out.push(t('alert.days', { name: customerName, days: c.oldestOverdueDays, max: c.maxOverdueDays }));
+    out.push(t('alert.days', { name: customerName, late: t('alert.dayCount.n', { count: c.oldestOverdueDays }), max: t('alert.dayCount.n', { count: c.maxOverdueDays }) }));
   }
   if (c.bouncedUnsettled && out.length > 0) out.push(t('alert.bounced'));
   return out;

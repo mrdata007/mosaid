@@ -129,3 +129,65 @@ describe('Dropdown stays inside the window', () => {
     expect(panel.style.getPropertyValue('--menu-shift')).toBe('');
   });
 });
+
+describe('Dropdown in a table row (M1)', () => {
+  it('opens in the top layer, under its button, so the table cannot cut it', async () => {
+    const show = vi.fn();
+    HTMLElement.prototype.showPopover = show;
+    try {
+      render(
+        <table><tbody><tr><td>
+          <Dropdown label="Options" button="...">{() => <button role="menuitem">Modifier</button>}</Dropdown>
+        </td></tr></tbody></table>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+      const menu = screen.getByRole('menu', { hidden: true });
+      expect(show).toHaveBeenCalled();
+      expect((menu as { popover?: string }).popover).toBe('manual');
+      expect(menu.style.position).toBe('fixed');
+      expect(menu).not.toHaveAttribute('data-flip');
+    } finally {
+      delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+    }
+  });
+});
+
+describe('Dropdown at the foot of the window', () => {
+  const rect = (top: number, bottom: number) => ({ left: 20, right: 180, top, bottom, width: 160, height: bottom - top, x: 20, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  async function openAt(buttonTop: number, height = 520, menuHeight = 200) {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1280 });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'menu') return rect(buttonTop + 24, buttonTop + 24 + menuHeight);
+      return this.tagName === 'BUTTON' ? rect(buttonTop, buttonTop + 20) : new DOMRect();
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(menuHeight);
+    const show = vi.fn();
+    HTMLElement.prototype.showPopover = show;
+    render(<Dropdown label="Abonnés" button="0">{() => <button role="menuitem">Suivre</button>}</Dropdown>);
+    await userEvent.click(screen.getByRole('button', { name: 'Abonnés' }));
+    return { show, menu: screen.getByRole('menu', { hidden: true }) };
+  }
+
+  afterEach(() => {
+    delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+  });
+
+  it('opens upward, in the top layer, when it would end below the window and there is more room above', async () => {
+    const { show, menu } = await openAt(470);
+    expect(show).toHaveBeenCalled();
+    expect(menu.style.position).toBe('fixed');
+    expect(Number.parseFloat(menu.style.insetBlockStart)).toBeLessThan(470);
+  });
+
+  it('a low button keeps a short menu under it', async () => {
+    const { menu } = await openAt(600, 800, 40);
+    expect(menu.style.insetBlockStart).toBe('624px');
+  });
+
+  it('opens downward, as before, when the room is below', async () => {
+    const { show } = await openAt(100);
+    expect(show).not.toHaveBeenCalled();
+  });
+});

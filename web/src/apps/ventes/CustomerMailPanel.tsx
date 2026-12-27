@@ -11,6 +11,7 @@ import { opKey, useOp, useOpMutation } from '../../api/query';
 import { usePermissions } from '../../shell/context';
 import { InfoLabel } from '../../views/info/InfoHint';
 import { ErrorState, Loading } from '../../views/states/states';
+import './customer-needs.css';
 
 interface Draft {
   email: string;

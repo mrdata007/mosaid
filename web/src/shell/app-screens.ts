@@ -1,5 +1,6 @@
 import { ApiFailure } from '../api/errors';
 import type { AppDef, AppScreens } from '../apps/registry';
+import { preloadArabic, withArabic } from '../i18n';
 
 // One load per app for the whole session (the chunk is fetched once; a failed load is retried next time).
 const screensCache = new WeakMap<() => Promise<AppScreens>, Promise<AppScreens>>();
@@ -17,7 +18,8 @@ export function screensOf(app: AppDef, actionId: string): Promise<AppScreens> {
   if (!load) return emptyScreens;
   let p = screensCache.get(load);
   if (!p) {
-    p = load().then((screens) => {
+    preloadArabic(app.screenLoaders?.[actionId] ? `${app.id}/${actionId}` : app.id);
+    p = withArabic(load()).then((screens) => {
       resolvedScreens.set(load, screens);
       return screens;
     }).catch(() => {

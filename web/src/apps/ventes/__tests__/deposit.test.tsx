@@ -26,7 +26,7 @@ import { CreateInvoicesDialog } from '../factures.dialog';
 import { DeductionLines, depositLeftOver, grossOf, OrderDeposits } from '../factures.deposit';
 import { typedLinesOf } from '../factures.draft';
 import { demoInvoice, invoicingServer } from '../factures.fixtures';
-import { invoiceTotals } from '../factures.form';
+import { FACTURE_FORM, invoiceTotals } from '../factures.form';
 import {
   depositAvailability,
   depositBasisOf,
@@ -239,14 +239,14 @@ describe('Créer une facture: the Acompte choices', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
     expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
     expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeDisabled();
-    expect(within(dialog).getByText("Facture d'acompte disponible pour un seul bon de commande.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Facture d'acompte disponible pour une seule commande.")).toBeInTheDocument();
   });
 
   it('delivery notes: disabled, the reason said', async () => {
     renderDialog('deliveries', ['00000000-0000-4000-8000-0000000000aa']);
     const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
     expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
-    expect(within(dialog).getByText("Facture d'acompte disponible depuis un bon de commande uniquement.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Facture d'acompte disponible depuis une commande uniquement.")).toBeInTheDocument();
   });
 
   it('a locked order takes a deposit (it is still invoiced): the choices are live', async () => {
@@ -278,10 +278,10 @@ describe('Créer une facture: the Acompte choices', () => {
     expect(percent).toBeChecked();
     const field = within(dialog).getByRole('textbox', { name: 'Pourcentage' });
     // the database's figures: order TTC and the room (17 039,99, inclusive)
-    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('17 040,00');
+    expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('17 040,00');
     // 1571 (tryout): a short label for the largest deposit accepted, never "… disponible"
-    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('Acompte maximum : 17 039,99');
-    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).not.toHaveTextContent(/disponible/);
+    expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('Acompte maximum : 17 039,99');
+    expect(within(dialog).getByText(/Montant TTC de la commande/)).not.toHaveTextContent(/disponible/);
     const create = within(dialog).getByRole('button', { name: "Créer la facture d'acompte" });
     // empty, then out of bounds: said, nothing sent
     await user.click(create);
@@ -355,8 +355,12 @@ describe('Créer une facture: the Acompte choices', () => {
       expect(text).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
     }
     expect(Object.keys(d.refusal).sort()).toEqual(Object.keys(fr.invoiceDialog.deposit.refusal).sort());
-    expect(ar.factureForm.depositSubtitle).toBe('فاتورة دفعة مسبقة');
-    expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
+    expect(ar.factureForm.depositSubtitle).toBe('فاتورة تسبيق');
+    // the on-screen preview is titled with the words the PDF prints
+    const docKey = FACTURE_FORM.preview!.docKey as (r: Invoice) => string;
+    expect(docKey({ kind: 'invoice', isDeposit: true } as Invoice)).toBe('ventes:factureForm.depositPrintTitle');
+    expect(ar.factureForm.depositPrintTitle).toBe('فاتورة دفعة مسبقة');
+    expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
   });
 
   it('correctsOf, depositOfOrder, and depositOfPercent lead with RLM and isolate LTR tokens with LRI/PDI (Western digits)', () => {
@@ -398,7 +402,7 @@ describe('1571: a deposit invoice on the Arabic screen', () => {
           </ShellConfigProvider>
         </SessionGate>,
       );
-      expect(await screen.findByText('فاتورة دفعة مسبقة')).toBeInTheDocument();
+      expect(await screen.findByText('فاتورة تسبيق')).toBeInTheDocument();
       const all = document.body.textContent ?? '';
       // the document's own line text, as issued
       expect(all).toContain(text);
@@ -520,7 +524,7 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     expect(avoir).toHaveTextContent('Remboursé par cet avoir : 3 000,00 DH TTC');
     expect(avoir).toHaveTextContent("Montant de l'avoir : 3 000,00 DH TTC");
     expect(avoir).not.toHaveTextContent(/Baissez|quantité/);
-    await user.click(within(avoir).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(avoir).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number }[] };
     expect(sent.lines).toEqual([expect.objectContaining({ qty: 1 })]);
@@ -528,14 +532,14 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
   }, 60_000);
 
   it('Arabic terms as the PDF: Net à payer = الصافي للأداء, Montant TTC = المبلغ شامل الضريبة (TTC)', () => {
-    expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
-    expect(ar.factureForm.totals.gross).toBe('المبلغ شامل الضريبة (TTC):');
-    expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ شامل الضريبة (TTC)');
-    expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
+    expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
+    expect(ar.factureForm.totals.gross).toBe('المبلغ مع الضريبة');
+    expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ مع الضريبة');
+    expect(ar.factureForm.restoredTitle).toBe('التسبيقات المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
     // 1571: a short label for the largest deposit
     expect(fr.invoiceDialog.deposit.room).toBe('Acompte maximum :');
-    expect(ar.invoiceDialog.deposit.room).toBe('الحد الأقصى للدفعة المسبقة:');
+    expect(ar.invoiceDialog.deposit.room).toBe('الحد الأقصى للتسبيق:');
     expect('locked' in fr.invoiceDialog.deposit.why).toBe(false);
   });
 });
@@ -588,10 +592,10 @@ describe('polish: gross rows, Net à rembourser', () => {
     const ordinary = { ...onDeposit, corrects: { ...onDeposit.corrects, isDeposit: false } };
     expect(invoiceTotals(ordinary).map((x) => x.labelKey)).not.toContain('ventes:factureForm.totals.netRefund');
     expect(invoiceTotals(r).map((x) => x.labelKey)).toContain('ventes:factureForm.totals.net');
-    expect(ar.factureForm.totals.netRefund).toBe('الصافي للاسترداد:');
+    expect(ar.factureForm.totals.netRefund).toBe('الصافي للاسترداد');
   });
 
   it('Arabic deduction headers are words, not bare HT / TVA / TTC', () => {
-    expect([ar.factureForm.deductionsHt, ar.factureForm.deductionsVat, ar.factureForm.deductionsTtc]).toEqual(['المبلغ (HT)', 'الضريبة', 'المبلغ شامل الضريبة (TTC)']);
+    expect([ar.factureForm.deductionsHt, ar.factureForm.deductionsVat, ar.factureForm.deductionsTtc]).toEqual(['المبلغ (HT)', 'الضريبة', 'المبلغ مع الضريبة']);
   });
 });

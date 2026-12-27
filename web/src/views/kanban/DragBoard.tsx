@@ -99,6 +99,10 @@ function DraggableCard({ id, column, disabled, children }: { id: string; column:
       data-dragging={drag.isDragging || undefined}
       {...drag.attributes}
       {...drag.listeners}
+      // the card holds its own links and buttons: a group that can be focused and dragged, never a button around them
+      role="group"
+      aria-pressed={undefined}
+      aria-disabled={undefined}
     >
       {children}
     </div>

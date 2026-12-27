@@ -26,7 +26,7 @@ test('Réception: Nouveau, Enregistrer, Valider -> Fait, stock in; Retourner au 
   await owner.getByRole('button', { name: 'Ajouter un produit' }).click();
   await pickMany2One(owner, 'Produit 1', 'Planche bois', /^Planche bois/);
   await owner.getByLabel('Quantité 1').fill('25');
-  await owner.getByLabel('Montant TTC 1').fill('3600,00');
+  await owner.getByLabel('Total TTC 1').fill('3600,00');
   await owner.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(owner).toHaveURL(/receptions\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await expect(status(owner)).toContainText('Brouillon');

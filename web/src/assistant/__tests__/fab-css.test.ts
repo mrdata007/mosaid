@@ -45,6 +45,11 @@ describe('assistant button CSS', () => {
     expect(css).toMatch(/@media \(width < 48em\) \{\s*\.o-webclient:has\(\.o-assistant-shortcut\) \{\s*--asst-phone-clearance: env\(safe-area-inset-bottom, 0rem\);[^@]*\.mo-asst-fab \{ display: none; \}/);
   });
 
+  it('desktop with a top bar: the floating button is not shown, and hides with dialogs like the rest', () => {
+    expect(css).toMatch(/\.mo-asst-docked > \.mo-asst-fab \{\s*display: none;/);
+    expect(css).toContain('body:has(.o-dialog) .mo-asst-docked:not(:has(.o-dialog))');
+  });
+
   it('dark mode: a soft accent ring, not the light lavender one', () => {
     expect(css).toMatch(/html\[data-theme="dark"\] \.mo-asst-fab \{\s*border-color: rgb\(164 157 251 \/ 28%\);/);
   });

@@ -2,7 +2,7 @@
 // Zero AI calls, zero side effects, zero bid price auto-fill.
 import type { OpInput, OpOutput, tenderHistoryAddPublic, tendersBidPriceHelp } from '@erp/contract';
 import { dateText, parseDateText, parseMoney, normalizeNumberText } from '../../views/form/parse';
-import { formatMoney } from '../../i18n/format';
+import { formatNumber2 } from '../../i18n/format';
 
 export type BidPriceHelp = OpOutput<typeof tendersBidPriceHelp>;
 export type BidPriceBand = NonNullable<BidPriceHelp['band']>;
@@ -110,7 +110,7 @@ export interface PublicResultPrefill {
 export function publicResultDraft(p?: PublicResultPrefill): PublicResultDraft {
   const est =
     p?.estimateCentimes != null && p.estimateCentimes > 0
-      ? formatMoney(p.estimateCentimes).replace(/\s*DH$/i, '').trim()
+      ? formatNumber2(p.estimateCentimes / 100)
       : '';
   return {
     decidedOn: dateText(null),

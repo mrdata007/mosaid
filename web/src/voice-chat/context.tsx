@@ -2,6 +2,7 @@
 // ensures there is NEVER more than one VoiceChatSession active at once, and emits completed
 // voice-turn events so the assistant thread can show short text lines once a turn finishes.
 // Voice engine modules (audio.ts / session.ts) load lazily on first tap to protect the first-load bundle budget.
+import { withArabic } from '../i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOp } from '../api/query';
@@ -93,7 +94,7 @@ export function VoiceChatProvider({ children, audio, enabled = true }: { childre
       starting.current = true;
       const chosenAudio = audioOverride ?? pendingAudio.current ?? audioRef.current;
       pendingAudio.current = undefined;
-      void Promise.all([import('./audio'), import('./session')])
+      void Promise.all([withArabic(import('./audio')), withArabic(import('./session'))])
         .then(([{ browserDeps }, { VoiceChatSession }]) => {
           if (!starting.current) return;
           const s = new VoiceChatSession(

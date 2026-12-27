@@ -4,23 +4,38 @@
 import type { chatterThread, OpOutput } from '@erp/contract';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '../../i18n/format';
+import { formatMoney, formatNumber } from '../../i18n/format';
 import { formatDateValue } from '../list/widgets';
 import { dayKey, dayLabel, initial, relativeTime } from './time';
 
 export type ThreadItem = OpOutput<typeof chatterThread>['items'][number];
 
+/** Status code -> label key, where a record's words differ from its type's (FormDef.chatterWords). */
+export type ChatterWords = Partial<Record<string, string>>;
+
+/** Tracked text columns a person types: their value is shown as it is, whatever it reads. */
+const TYPED = new Set(['name', 'legal_name', 'ice', 'number', 'reference', 'title']);
+
 /** Old / new value of a tracking line as text: status codes and field names go through the catalogue. */
-function useValueText(recordType: string) {
+function useValueText(recordType: string, words?: ChatterWords) {
   const { t, i18n } = useTranslation('views');
-  return (kind: ThreadItem['valueKind'], v: string | null): string => {
+  return (kind: ThreadItem['valueKind'], v: string | null, field: string | null): string => {
     if (v === null || v === '') return '—';
+    // a column that is not typed text is handed over as the database writes it (« true », « 12.000 »): never shown so
+    if (kind === 'text' && !TYPED.has(field ?? '')) {
+      if (field === 'active') return t(v === 'false' ? 'chatter.archived' : 'chatter.active');
+      if (v === 'true' || v === 'false') return t(v === 'true' ? 'chatter.yes' : 'chatter.no');
+      if (field === 'quantity' && /^-?\d+(\.\d+)?$/.test(v)) return formatNumber(Number(v));
+    }
     switch (kind) {
       case 'status':
-        // a quote's states read as on its badge (a draft quote is "Devis", as the reference's tracking line)
-        if (recordType === 'quote' && i18n.exists(`ventes:devis.status.${v}`)) return i18n.t(`ventes:devis.status.${v}` as 'ventes:devis.status.draft');
-        // STK-08.3: a purchase order's states read as on its badge (confirmed = "Bon de commande", not the quote's "Devis envoyé")
-        if (recordType === 'purchase_order' && i18n.exists(`achats:status.${v}`)) return i18n.t(`achats:status.${v}` as 'achats:status.draft');
+        if (words?.[v] && i18n.exists(words[v])) return i18n.t(words[v] as 'views:chatter.statuses.paidOut');
+        // the history says each state with its badge's own word, which agrees with the record (« Annulée » for a
+        // facture or a tâche, « Commande » for a confirmed purchase order, « Comptabilisée » and not « Validé »)
+        {
+          const own = `views:chatter.${recordType === 'supplier_invoice' ? 'billStatuses' : `recordStatus.${recordType}`}.${v}`;
+          if (i18n.exists(own)) return i18n.t(own as 'views:chatter.statuses.draft');
+        }
         return i18n.exists(`views:chatter.statuses.${v}`) ? t(`chatter.statuses.${v}` as 'chatter.statuses.draft') : v;
       case 'money':
         return /^-?\d+$/.test(v) ? formatMoney(Number(v)) : v;
@@ -41,9 +56,9 @@ function Avatar({ name }: { name: string | null }) {
 }
 
 /** onDelete: drawn on the notes the caller may delete (author within 24 hours, or an owner: the database decides). */
-function Message({ item, now, recordType, onDelete }: { item: ThreadItem; now: Date; recordType: string; onDelete?: (item: ThreadItem) => void }) {
+function Message({ item, now, recordType, words, onDelete }: { item: ThreadItem; now: Date; recordType: string; words?: ChatterWords; onDelete?: (item: ThreadItem) => void }) {
   const { t, i18n } = useTranslation('views');
-  const value = useValueText(recordType);
+  const value = useValueText(recordType, words);
   const field = item.labelKey && i18n.exists(`views:chatter.fields.${item.labelKey}`) ? t(`chatter.fields.${item.labelKey}` as 'chatter.fields.status') : (item.labelKey ?? '');
   return (
     <article className="o-chatter__msg" data-kind={item.kind}>
@@ -64,9 +79,9 @@ function Message({ item, now, recordType, onDelete }: { item: ThreadItem; now: D
           <ul className="o-chatter__tracking">
             <li>
               <span className="o-chatter__tracking-row">
-                <span>{value(item.valueKind, item.oldValue)}</span>
+                <bdi>{value(item.valueKind, item.oldValue, item.labelKey)}</bdi>
                 <span className="o-chatter__arrow" aria-hidden="true" />
-                <span className="o-chatter__new">{value(item.valueKind, item.newValue)}</span>
+                <bdi className="o-chatter__new">{value(item.valueKind, item.newValue, item.labelKey)}</bdi>
                 <span className="o-chatter__field">{t('chatter.trackingField', { field })}</span>
               </span>
             </li>
@@ -85,7 +100,7 @@ function Message({ item, now, recordType, onDelete }: { item: ThreadItem; now: D
 }
 
 /** Items newest first (as the op gives them), cut into days. */
-export function Thread({ items, now, recordType, canDelete, onDelete }: { items: ThreadItem[]; now: Date; recordType: string; canDelete?: (item: ThreadItem) => boolean; onDelete?: (item: ThreadItem) => void }) {
+export function Thread({ items, now, recordType, words, canDelete, onDelete }: { items: ThreadItem[]; now: Date; recordType: string; words?: ChatterWords; canDelete?: (item: ThreadItem) => boolean; onDelete?: (item: ThreadItem) => void }) {
   return (
     <div className="o-chatter__thread">
       {items.map((item, i) => {
@@ -98,7 +113,7 @@ export function Thread({ items, now, recordType, canDelete, onDelete }: { items:
                 <span>{dayLabel(item.at)}</span>
               </div>
             )}
-            <Message item={item} now={now} recordType={recordType} onDelete={onDelete && item.kind === 'note' && (canDelete?.(item) ?? false) ? onDelete : undefined} />
+            <Message item={item} now={now} recordType={recordType} words={words} onDelete={onDelete && item.kind === 'note' && (canDelete?.(item) ?? false) ? onDelete : undefined} />
           </Fragment>
         );
       })}

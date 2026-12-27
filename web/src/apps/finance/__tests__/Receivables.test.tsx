@@ -60,7 +60,7 @@ describe('Receivables', () => {
     expect(await screen.findByText('799,95 DH')).toBeVisible();
     await click('Voir le détail');
     const list = screen.getByRole('list');
-    for (const text of ['599,96 DH', '199,99 DH', 'FA-1', 'Solde antérieur AN-2', 'Jours de retard 14', 'Appel 13/12/2026',
+    for (const text of ['599,96 DH', '199,99 DH', 'FA-1', "Solde d'ouverture AN-2", 'Jours de retard 14', 'Appel 13/12/2026',
       'Paiement promis le 20/12/2026', 'ce client jusqu’au 31/12/2026 · Litige', 'Consultation uniquement']) expect(list).toHaveTextContent(text);
     expect(screen.queryByRole('button', { name: /Préparer/ })).toBeNull();
   });
@@ -172,7 +172,7 @@ describe('Receivables', () => {
   it('keeps RTL totals and drafts exact with Western digits', async () => {
     await setLanguage('ar');
     const { click } = show(page({ ...row, openCentimes: '9007199254740993', phone: '٠٦٦١١٢٣٤٥٦' }));
-    expect(await screen.findByText('90 071 992 547 409,93 DH')).toHaveAttribute('dir', 'ltr');
+    expect(await screen.findByText('\u206690 071 992 547 409,93 DH\u2069')).toHaveAttribute('dir', 'ltr');
     expect(document.documentElement.dir).toBe('rtl');
     await click('عرض التفاصيل');
     await click('تحضير تذكير');

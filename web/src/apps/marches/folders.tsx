@@ -20,7 +20,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
-import { i18n } from '../../i18n';
+import { i18n, withArabic } from '../../i18n';
 import { formatNumber } from '../../i18n/format';
 import { daysFromToday } from '../../lib/calendarDay';
 import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
@@ -43,10 +43,11 @@ import { NewInvoiceDialog, type InvoiceFolder } from '../ventes/factures.new';
 import { Bars, Card, dirhams, ltr, money, Table, Tile, Tiles, type Col } from './analyse-full';
 import { BillDialog, ExpenseDialog, fk, FolderDialog, FolderRefusal, ft, LinkDialog, PickInvoiceDialog, ProductDialog, StatusDialog } from './folders-dialogs';
 import { FILTER_KEYS, FOLDER_TABS, folderPath, FOLDERS_PATH, folderTab, listAsk, PAGE_SIZE, PAYMENTS, SORTS, STATUSES, type Folder, type FolderInvoice, type FolderProduct, type FolderRow, type FolderTab } from './folders-logic';
+import { RowActions } from './row-actions';
 import { useWrite } from './ui';
 
 // notes, activities, followers (1631)
-const Chatter = lazy(() => import('../../views/chatter/Chatter').then((m) => ({ default: m.Chatter })));
+const Chatter = lazy(() => withArabic(import('../../views/chatter/Chatter')).then((m) => ({ default: m.Chatter })));
 
 type Tone = 'green' | 'orange' | 'red' | 'grey' | undefined;
 type ExpenseRow = OpOutput<typeof marcheFoldersExpenses>['rows'][number];
@@ -77,12 +78,12 @@ const Result = ({ centimes, bp }: { centimes: number | null; bp: number | null }
   );
 
 /** The page's frame: the trail on top, then its content. */
-function Page({ crumbs, end, children, bar }: { crumbs: Crumb[]; end?: ReactNode; bar?: ReactNode; children: ReactNode }) {
+function Page({ crumbs, end, children, bar, list }: { crumbs: Crumb[]; end?: ReactNode; bar?: ReactNode; list?: boolean; children: ReactNode }) {
   return (
     <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} end={end} />
       {bar}
-      <div className="o-content o-mp-folder">{children}</div>
+      <div className="o-content o-mp-folder" data-list={list || undefined}>{children}</div>
     </div>
   );
 }
@@ -132,9 +133,10 @@ function FolderListPage() {
     setText('');
     setParams(new URLSearchParams(), { replace: true });
   };
+  const caption = (name: string) => <span className="o-mp-folder__label">{ft(name)}</span>;
   const pick = (key: string, name: string, all: readonly string[], texts: (v: string) => string, none: string | null) => (
-    <label>
-      {ft(name)}
+    <label className={none === null ? 'o-mp-folder__extra' : undefined}>
+      {none === null ? ft(name) : caption(name)}
       <select className="o-field__input" value={params.get(key) ?? (none === null ? all[0] : '')} onChange={(e) => set(key, none === null && e.target.value === all[0] ? null : e.target.value || null)}>
         {none !== null && <option value="">{none}</option>}
         {all.map((v) => (
@@ -150,6 +152,7 @@ function FolderListPage() {
   const cols: Col<FolderRow>[] = [
     {
       key: 'title',
+      strong: true,
       head: ft('list.folder'),
       cell: (r) => (
         <span className="o-mp-folder__name">
@@ -164,6 +167,12 @@ function FolderListPage() {
         </span>
       ),
     },
+    { key: 'end', head: ft('list.end'), cell: (r) => day(r.endOn) },
+    { key: 'value', head: ft('kpi.value'), num: true, strong: true, cell: (r) => whole(r.valueCentimes) },
+    ...(figures('receivedCentimes') ? [{ key: 'received', head: ft('kpi.received'), num: true, cell: (r: FolderRow) => whole(r.figures.receivedCentimes) }] : []),
+    ...(figures('costCentimes') ? [{ key: 'cost', head: ft('kpi.cost'), num: true, cell: (r: FolderRow) => whole(r.figures.costCentimes) }] : []),
+    ...(figures('resultCentimes') ? [{ key: 'result', head: ft('kpi.result'), num: true, cell: (r: FolderRow) => <Result centimes={r.figures.resultCentimes} bp={r.figures.resultBp} /> }] : []),
+    { key: 'made', head: ft('kpi.made'), num: true, cell: (r) => qtyText(r.figures.itemsMade) },
     {
       key: 'status',
       head: ft('list.status'),
@@ -175,15 +184,10 @@ function FolderListPage() {
         </span>
       ),
     },
-    { key: 'end', head: ft('list.end'), cell: (r) => day(r.endOn) },
-    { key: 'value', head: ft('kpi.value'), num: true, cell: (r) => whole(r.valueCentimes) },
-    ...(figures('receivedCentimes') ? [{ key: 'received', head: ft('kpi.received'), num: true, cell: (r: FolderRow) => whole(r.figures.receivedCentimes) }] : []),
-    ...(figures('costCentimes') ? [{ key: 'cost', head: ft('kpi.cost'), num: true, cell: (r: FolderRow) => whole(r.figures.costCentimes) }] : []),
-    ...(figures('resultCentimes') ? [{ key: 'result', head: ft('kpi.result'), num: true, cell: (r: FolderRow) => <Result centimes={r.figures.resultCentimes} bp={r.figures.resultBp} /> }] : []),
-    { key: 'made', head: ft('kpi.made'), num: true, cell: (r) => qtyText(r.figures.itemsMade) },
   ];
   return (
     <Page
+      list
       crumbs={[{ label: label(a.action.titleKey) }]}
       end={
         d?.canCreate ? (
@@ -195,7 +199,7 @@ function FolderListPage() {
     >
       <div className="o-mp-folder__filters" data-folded={!unfolded || undefined}>
         <label className="o-mp-folder__search">
-          {ft('search')}
+          {caption('search')}
           <input type="search" className="o-field__input" maxLength={100} placeholder={ft('list.searchHint')} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <button type="button" className="o-btn o-btn--secondary o-mp-folder__unfold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
@@ -204,7 +208,7 @@ function FolderListPage() {
         {pick('etat', 'list.status', STATUSES, (v) => ft(`status.${v}`), ft('list.allStatuses'))}
         {seesPayments && pick('paiement', 'list.payment', PAYMENTS, (v) => ft(`payment.${v}`), ft('list.allPayments'))}
         <label>
-          {ft('list.client')}
+          {caption('list.client')}
           <select className="o-field__input" value={ask.customerId ?? ''} onChange={(e) => set('client', e.target.value || null)}>
             <option value="">{ft('list.allClients')}</option>
             {(clients.data ?? []).map((c) => (
@@ -214,16 +218,16 @@ function FolderListPage() {
             ))}
           </select>
         </label>
-        <label>
+        <label className="o-mp-folder__extra">
           {ft('list.from')}
           <DateInput id="folders-from" value={ask.from ?? null} onChange={(v) => set('du', v)} />
         </label>
-        <label>
+        <label className="o-mp-folder__extra">
           {ft('list.to')}
           <DateInput id="folders-to" value={ask.to ?? null} onChange={(v) => set('au', v)} />
         </label>
         {pick('tri', 'list.sort', SORTS, (v) => ft(`sort.${v}`), null)}
-        <label className="o-mp-folder__check">
+        <label className="o-mp-folder__check o-mp-folder__extra">
           <input type="checkbox" checked={ask.archived} onChange={(e) => set('archives', e.target.checked ? '1' : null)} />
           {ft('list.archived')}
         </label>
@@ -478,24 +482,32 @@ function Overview({ f, go, tabs }: { f: Folder; go: (t: FolderTab) => void; tabs
   );
 }
 
+/** A tab's first button: solid, unless "Démarrer" in the page top is. */
+const tabButton = (f: Folder) => `o-btn o-btn--${f.can.start ? 'secondary' : 'primary'}`;
+
 /** The buttons above a tab's table. */
 const Actions = ({ children }: { children: ReactNode }) => <div className="o-mp-buttons o-mp-folder__actions">{children}</div>;
 
-function Unlink({ f, kind, id, name }: { f: Folder; kind: 'invoice' | 'expense' | 'supplier_invoice_line' | 'run'; id: string; name: string }) {
+/** "Retirer" in a row's menu: takes a record out of the folder. The refusal is shown once, above the table. */
+function useUnlink(f: Folder) {
   const client = useApiClient();
   const w = useWrite();
-  return (
-    <>
-      <button type="button" className="o-link" disabled={w.busy} aria-label={ft('link.offNamed', { name })} onClick={() => void w.run(() => client.callOp(marcheFoldersFile, { folderId: f.id, kind, id, on: false }), () => {}, fk('link.offDone'))}>
-        {ft('link.off')}
-      </button>
-      <FolderRefusal error={w.error} />
-    </>
-  );
+  return {
+    error: w.error,
+    action: (kind: 'invoice' | 'expense' | 'supplier_invoice_line' | 'run', id: string) => ({
+      label: ft('link.off'),
+      disabled: w.busy,
+      onSelect: () => void w.run(() => client.callOp(marcheFoldersFile, { folderId: f.id, kind, id, on: false }), () => {}, fk('link.offDone')),
+    }),
+  };
 }
+
+/** The row's actions behind "…"; nothing to do on a row, no button. */
+const Menu = ({ name, actions }: { name: string; actions: Parameters<typeof RowActions>[0]['actions'] }) => (actions.length > 0 ? <RowActions name={name} actions={actions} /> : null);
 
 function Expenses({ f, open }: { f: Folder; open: (o: Open) => void }) {
   const q = useOp(marcheFoldersExpenses, { folderId: f.id });
+  const unlink = useUnlink(f);
   const [kind, setKind] = useState('');
   const [text, setText] = useState('');
   const [waiting, setWaiting] = useState(false);
@@ -509,6 +521,7 @@ function Expenses({ f, open }: { f: Folder; open: (o: Open) => void }) {
   const cols: Col<ExpenseRow>[] = [
     {
       key: 'label',
+      strong: true,
       head: ft('expense.text'),
       cell: (r) => (
         <span className="o-mp-folder__name">
@@ -524,29 +537,20 @@ function Expenses({ f, open }: { f: Folder; open: (o: Open) => void }) {
     { key: 'on', head: ft('expense.date'), cell: (r) => day(r.on) },
     { key: 'kind', head: ft('expense.kind'), cell: (r) => ft(`kind.${r.kind}`) },
     { key: 'state', head: ft('list.status'), cell: (r) => (r.counted ? <Chip tone="green">{ft('expense.counted')}</Chip> : <Chip tone="orange">{ft('expense.waiting')}</Chip>) },
-    { key: 'amount', head: ft(d.basis === 'ht' ? 'expense.amountHt' : 'expense.amountTtc'), num: true, cell: (r) => amount(r.centimes) },
+    { key: 'amount', head: ft(d.basis === 'ht' ? 'expense.amountHt' : 'expense.amountTtc'), num: true, strong: true, cell: (r) => amount(r.centimes) },
     {
       key: 'do',
       head: ft('actions'),
       cell: (r) => (
-        <span className="o-mp-buttons">
-          {!r.counted && r.source === 'expense' && f.can.confirmExpense && (
-            <button type="button" className="o-link" aria-label={ft('expense.confirmNamed', { name: name(r) })} onClick={() => open({ is: 'confirm', id: r.docId })}>
-              {ft('expense.confirm')}
-            </button>
-          )}
-          {r.receipt && (
-            <a className="o-link" href={receiptUrl(`file:${r.receipt}`) ?? undefined} target="_blank" rel="noopener noreferrer" aria-label={ft('expense.receiptNamed', { name: name(r) })}>
-              {ft('expense.seeReceipt')}
-            </a>
-          )}
-          {r.source === 'supplier_invoice_line' && (
-            <Link className="o-link" to={`/a/achats/factures/${r.docId}`}>
-              {ft('expense.bill')}
-            </Link>
-          )}
-          {f.can.linkCost && r.source !== 'cost_basis_switch' && <Unlink f={f} kind={r.source} id={r.id} name={name(r)} />}
-        </span>
+        <Menu
+          name={name(r)}
+          actions={[
+            ...(!r.counted && r.source === 'expense' && f.can.confirmExpense ? [{ label: ft('expense.confirm'), destructive: false, onSelect: () => open({ is: 'confirm', id: r.docId }) }] : []),
+            ...(r.receipt ? [{ label: ft('expense.seeReceipt'), destructive: false, href: receiptUrl(`file:${r.receipt}`) ?? undefined }] : []),
+            ...(r.source === 'supplier_invoice_line' ? [{ label: ft('expense.bill'), destructive: false, to: `/a/achats/factures/${r.docId}` }] : []),
+            ...(f.can.linkCost && r.source !== 'cost_basis_switch' ? [unlink.action(r.source, r.id)] : []),
+          ]}
+        />
       ),
     },
   ];
@@ -559,7 +563,7 @@ function Expenses({ f, open }: { f: Folder; open: (o: Open) => void }) {
       </Tiles>
       <Actions>
         {f.can.addExpense && (
-          <button type="button" className="o-btn o-btn--primary" onClick={() => open({ is: 'expense' })}>
+          <button type="button" className={tabButton(f)} onClick={() => open({ is: 'expense' })}>
             {ft('expense.add')}
           </button>
         )}
@@ -575,11 +579,11 @@ function Expenses({ f, open }: { f: Folder; open: (o: Open) => void }) {
         <>
           <div className="o-mp-folder__filters">
             <label className="o-mp-folder__search">
-              {ft('search')}
-              <input type="search" className="o-field__input" value={text} onChange={(e) => setText(e.target.value)} />
+              <span className="o-mp-folder__label">{ft('search')}</span>
+              <input type="search" className="o-field__input" placeholder={ft('search')} value={text} onChange={(e) => setText(e.target.value)} />
             </label>
             <label>
-              {ft('expense.kind')}
+              <span className="o-mp-folder__label">{ft('expense.kind')}</span>
               <select className="o-field__input" value={kind} onChange={(e) => setKind(e.target.value)}>
                 <option value="">{ft('expense.allKinds')}</option>
                 {kinds.map((k) => (
@@ -594,6 +598,7 @@ function Expenses({ f, open }: { f: Folder; open: (o: Open) => void }) {
               {ft('expense.onlyWaiting')}
             </label>
           </div>
+          <FolderRefusal error={unlink.error} />
           {rows.length === 0 ? <Empty help={ft('list.noneFound')} /> : <Table title={ft('tabs.depenses')} cols={cols} rows={rows} id={(r) => `${r.source}:${r.id}`} first={50} />}
         </>
       )}
@@ -609,12 +614,14 @@ function Products({ f, open }: { f: Folder; open: (o: Open) => void }) {
   const w = useWrite();
   const costs = grants(usePermissions(), ['costs.view']);
   const [gone, setGone] = useState<FolderProduct | null>(null);
+  const unlink = useUnlink(f);
   const q = useOp(marcheFoldersProducts, { folderId: f.id });
   if (q.isPending) return <Loading rows={6} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const cols: Col<FolderProduct>[] = [
     {
       key: 'label',
+      strong: true,
       head: ft('product.one'),
       cell: (p) => (
         <span className="o-mp-folder__name">
@@ -645,19 +652,18 @@ function Products({ f, open }: { f: Folder; open: (o: Open) => void }) {
       key: 'do',
       head: ft('actions'),
       cell: (p) => (
-        <span className="o-mp-buttons">
-          {p.source === 'note' && f.can.addProduct && (
-            <>
-              <button type="button" className="o-link" aria-label={ft('product.editNamed', { name: p.label })} onClick={() => open({ is: 'product', product: p })}>
-                {ft('form.edit')}
-              </button>
-              <button type="button" className="o-link" aria-label={ft('product.removeNamed', { name: p.label })} onClick={() => setGone(p)}>
-                {ft('product.remove')}
-              </button>
-            </>
-          )}
-          {p.source === 'run' && f.can.linkRun && <Unlink f={f} kind="run" id={p.id} name={p.label} />}
-        </span>
+        <Menu
+          name={p.label}
+          actions={[
+            ...(p.source === 'note' && f.can.addProduct
+              ? [
+                  { label: ft('form.edit'), destructive: false, onSelect: () => open({ is: 'product', product: p }) },
+                  { label: ft('product.remove'), onSelect: () => setGone(p) },
+                ]
+              : []),
+            ...(p.source === 'run' && f.can.linkRun ? [unlink.action('run', p.id)] : []),
+          ]}
+        />
       ),
     },
   ];
@@ -669,7 +675,7 @@ function Products({ f, open }: { f: Folder; open: (o: Open) => void }) {
       </Tiles>
       <Actions>
         {f.can.addProduct && (
-          <button type="button" className="o-btn o-btn--primary" onClick={() => open({ is: 'product', product: null })}>
+          <button type="button" className={tabButton(f)} onClick={() => open({ is: 'product', product: null })}>
             {ft('product.add')}
           </button>
         )}
@@ -679,6 +685,7 @@ function Products({ f, open }: { f: Folder; open: (o: Open) => void }) {
           </button>
         )}
       </Actions>
+      <FolderRefusal error={unlink.error} />
       {q.data.length === 0 ? <Empty title={ft('product.none')} help={ft('product.noneHelp')} /> : <Table title={ft('tabs.produits')} cols={cols} rows={q.data} id={(p) => `${p.source}:${p.id}`} first={50} />}
       {gone && (
         <Dialog
@@ -703,6 +710,7 @@ const PAY_TONE: Partial<Record<string, Tone>> = { cleared: 'green', bounced: 're
 function Invoices({ f, q, open }: { f: Folder; q: ReturnType<typeof useOp<typeof marcheFoldersInvoices>>; open: (o: Open) => void }) {
   const { transport } = useSession();
   const toast = useToast();
+  const unlink = useUnlink(f);
   const [printing, setPrinting] = useState<string | null>(null);
   if (q.isPending) return <Loading rows={6} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -723,6 +731,7 @@ function Invoices({ f, q, open }: { f: Folder; q: ReturnType<typeof useOp<typeof
   const cols: Col<FolderInvoice>[] = [
     {
       key: 'number',
+      strong: true,
       head: ft('invoice.number'),
       cell: (i) => (
         <span className="o-mp-folder__name">
@@ -740,15 +749,16 @@ function Invoices({ f, q, open }: { f: Folder; q: ReturnType<typeof useOp<typeof
     { key: 'on', head: ft('invoice.on'), cell: (i) => day(i.on) },
     { key: 'due', head: ft('invoice.due'), cell: (i) => day(i.dueOn) },
     { key: 'state', head: ft('list.status'), cell: (i) => <Chip tone={INVOICE_TONE[i.state]}>{i.state === 'overdue' && i.overdueDays ? ft('invoice.overdueDays', { count: i.overdueDays }) : ft(`invoice.state.${i.state}`)}</Chip> },
-    { key: 'ht', head: ft('invoice.ht'), num: true, cell: (i) => money(i.htCentimes) },
-    { key: 'vat', head: ft('invoice.vat'), num: true, cell: (i) => money(i.vatCentimes) },
     {
       key: 'ttc',
+      strong: true,
       head: ft('invoice.ttc'),
       num: true,
       cell: (i) => (
         <span className="o-mp-folder__result">
           {money(i.ttcCentimes)}
+          <span className="o-mp-hint">{ft('invoice.htLine', { amount: money(i.htCentimes) })}</span>
+          <span className="o-mp-hint">{ft('invoice.vatLine', { amount: money(i.vatCentimes) })}</span>
           {i.creditedCentimes > 0 && <span className="o-mp-hint">{ft('invoice.credited', { amount: money(i.creditedCentimes) })}</span>}
         </span>
       ),
@@ -763,19 +773,14 @@ function Invoices({ f, q, open }: { f: Folder; q: ReturnType<typeof useOp<typeof
       key: 'do',
       head: ft('actions'),
       cell: (i) => (
-        <span className="o-mp-buttons">
-          {f.can.pay && i.state !== 'draft' && (i.owedCentimes ?? 0) > 0 && (
-            <button type="button" className="o-link" aria-label={ft('pay.named', { name: name(i) })} onClick={() => open({ is: 'pay', invoice: i })}>
-              {ft('pay.do')}
-            </button>
-          )}
-          {!i.opening && (
-            <button type="button" className="o-link" disabled={printing !== null} aria-label={ft('invoice.pdfNamed', { name: name(i) })} onClick={() => void pdf(i)}>
-              {ft(printing === i.id ? 'invoice.pdfBusy' : 'invoice.pdf')}
-            </button>
-          )}
-          {i.canUnlink && f.can.linkInvoice && <Unlink f={f} kind="invoice" id={i.id} name={name(i)} />}
-        </span>
+        <Menu
+          name={name(i)}
+          actions={[
+            ...(f.can.pay && i.state !== 'draft' && (i.owedCentimes ?? 0) > 0 ? [{ label: ft('pay.do'), destructive: false, onSelect: () => open({ is: 'pay', invoice: i }) }] : []),
+            ...(!i.opening ? [{ label: ft(printing === i.id ? 'invoice.pdfBusy' : 'invoice.pdf'), destructive: false, disabled: printing !== null, onSelect: () => void pdf(i) }] : []),
+            ...(i.canUnlink && f.can.linkInvoice ? [unlink.action('invoice', i.id)] : []),
+          ]}
+        />
       ),
     },
   ];
@@ -785,7 +790,7 @@ function Invoices({ f, q, open }: { f: Folder; q: ReturnType<typeof useOp<typeof
     { key: 'method', head: ft('pay.method'), cell: (p) => i18n.t(`money.method.${p.method}` as never, { ns: 'compta' }) as string },
     { key: 'ref', head: ft('pay.reference'), cell: (p) => (p.reference ? <bdi dir="ltr">{p.reference}</bdi> : NONE) },
     { key: 'status', head: ft('list.status'), cell: (p) => <Chip tone={PAY_TONE[p.status] ?? 'grey'}>{i18n.t(`paiements.status.${p.status}` as never, { ns: 'compta' }) as string}</Chip> },
-    { key: 'amount', head: ft('pay.amount'), num: true, cell: (p) => money(p.centimes) },
+    { key: 'amount', head: ft('pay.amount'), num: true, strong: true, cell: (p) => money(p.centimes) },
   ];
   return (
     <>
@@ -796,7 +801,7 @@ function Invoices({ f, q, open }: { f: Folder; q: ReturnType<typeof useOp<typeof
       </Tiles>
       <Actions>
         {f.can.invoice && (
-          <button type="button" className="o-btn o-btn--primary" onClick={() => open({ is: 'bill' })}>
+          <button type="button" className={tabButton(f)} onClick={() => open({ is: 'bill' })}>
             {ft('bill.title')}
           </button>
         )}
@@ -812,6 +817,7 @@ function Invoices({ f, q, open }: { f: Folder; q: ReturnType<typeof useOp<typeof
         )}
       </Actions>
       <h2 className="o-mp-folder__sub">{ft('invoice.title')}</h2>
+      <FolderRefusal error={unlink.error} />
       {invoices.length === 0 ? <Empty title={ft('invoice.none')} help={ft('invoice.noneHelp')} /> : <Table title={ft('invoice.title')} cols={cols} rows={invoices} id={(i) => i.id} first={50} />}
       {payments && (
         <>

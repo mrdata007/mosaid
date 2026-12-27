@@ -34,7 +34,8 @@ function Contact({ row, today, reload, email }: { row: ReceivableRow; today: str
   const owner = usePermissions().has('finance:owner');
   const [channel, setChannel] = useState<'call' | 'whatsapp' | 'email'>(email && owner ? 'email' : 'call');
   const [text, setText] = useState(() => t('moneyReceivables.script', {
-    reference: '\u2068' + (row.reference || t(`moneyReceivables.${row.kind}`)) + '\u2069',
+    // the message is sent: an opening balance keeps the words customers already receive (i18n/GLOSSARY.md, printed words)
+    reference: '\u2068' + (row.reference || t(`moneyReceivables.${row.kind === 'opening' ? 'sentOpening' : row.kind}`)) + '\u2069',
     amount: '\u2066' + formatBigIntMoney(row.openCentimes) + '\u2069',
   }));
   const date = useRef<HTMLInputElement>(null);
@@ -163,7 +164,6 @@ export function Receivables() {
   return (
     <section className="o-receivables" aria-label={t('moneyReceivables.title')}>
       <header className="o-receivables__bar">
-        <h2>{t('moneyReceivables.title')}</h2>
         <button className="o-btn o-btn--secondary" type="button" onClick={() => reload(null)}>{t('weekly.refresh')}</button>
       </header>
       {notice && <p role={notice === 'saved' || notice === 'sent' ? 'status' : 'alert'}>{t(`moneyReceivables.${notice}`)}</p>}

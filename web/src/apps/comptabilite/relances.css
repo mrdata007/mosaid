@@ -22,6 +22,13 @@
   font-size: 1.35rem;
 }
 
+/* on a computer, the one page title of every screen (views/controlpanel.css) */
+@media (width >= 48em) {
+  html[data-customer] .mo-rel-header h1 {
+    font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+  }
+}
+
 .mo-rel-sub {
   margin: 4px 0 0;
   font-size: 0.95rem;
@@ -42,10 +49,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.mo-rel-card[data-tone='red'] {
-  border-color: var(--o-color-badge-danger);
 }
 
 .mo-rel-card[data-paused='true'] {
@@ -89,7 +92,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   background: color-mix(in srgb, var(--o-color-badge-warning) 15%, var(--o-color-surface));
   color: var(--o-color-text-strong);
@@ -141,7 +144,7 @@
   overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
 }
 
@@ -293,7 +296,7 @@
 }
 
 .mo-col-tile__unit {
-  font-size: 0.82rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 
@@ -339,3 +342,8 @@
 .mo-rel-other { grid-column: 1 / -1; }
 .mo-rel-other summary { cursor: pointer; color: var(--o-color-primary); padding-block: var(--mo-s-3); }
 .mo-rel-other .mo-rel-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--mo-s-2); }
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .mo-rel-page.mo-rel-page { margin-inline: 0 auto; padding-inline-start: var(--mo-s-7); }
+}

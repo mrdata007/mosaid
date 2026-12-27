@@ -19,6 +19,6 @@ describe('Retour aux premiers pas', () => {
     await user.click(screen.getByRole('link', { name: 'Retour aux premiers pas' }));
     const again = within((await screen.findByRole('link', { name: 'Ajouter une personne' }, { timeout: 10_000 })).closest('li')!);
     expect(await again.findByText('Terminée')).toBeInTheDocument();
-    expect(await screen.findByText(/1 étapes terminées sur 6/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 étape terminée sur 6/)).toBeInTheDocument();
   });
 });

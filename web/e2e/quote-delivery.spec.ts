@@ -10,7 +10,7 @@ const lines = [{ ...quote.lines[0]!, ...amount, qty: '300000.000', unitPriceCent
 
 for (const lang of ['fr', 'ar'] as const) {
   for (const theme of ['light', 'dark'] as const) {
-    test('After confirmation the order opens without creating a delivery · ' + lang + ' · ' + theme, async ({ page }) => {
+    test('After confirmation the order opens without creating a delivery · ' + lang + ' · ' + theme, async ({ page, isMobile }) => {
       await page.emulateMedia({ colorScheme: theme });
       const sales = salesServer([{ ...quote, ...amount, customerName, lines }]);
       const order = { ...demoOrder('open'), id: '00000000-0000-4000-8000-000000000900', customerName };
@@ -30,7 +30,8 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(link).toBeInViewport();
       await link.click();
       await expect(page).toHaveURL(new RegExp('/commandes/' + order.id + '$'));
-      await expect(page.locator('.o-sheet')).toContainText(customerName);
+      // a confirmed order is no longer edited: a computer opens its reading page, the phone its form
+      await expect(page.locator(isMobile ? '.o-sheet' : '.o-desk-party')).toContainText(customerName);
       expect(seen.some(r => r.path.includes('deliveries.create'))).toBe(false);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });

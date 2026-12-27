@@ -164,7 +164,7 @@ test('Inventaire: count sheet, product stock settings, location, unit', async ()
     console.log('STEP emplacement');
     await o.getByLabel('Emplacement', { exact: true }).selectOption(STATE.warehouse);
     console.log('STEP articles');
-    await o.getByLabel('Articles').selectOption('area');
+    await o.getByLabel('Produits').selectOption('area');
     await o.getByLabel('Référence commence par').fill('WOOD');
     await o.waitForTimeout(800);
     await o.getByRole('button', { name: 'Commencer le comptage', exact: true }).click();

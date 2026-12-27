@@ -23,7 +23,7 @@ export function activeFilterNames(search: SearchDef, state: SearchState, label: 
   return [...names, ...state.search.map((s) => i18n.t('emptyState.searchText', { ns: 'projet', text: s.text }))];
 }
 
-function ProjetEmpty({ kind, nothing }: EmptyProps & { kind: 'tasks' | 'projects' }) {
+function ProjetEmpty({ kind, nothing, create }: EmptyProps & { kind: 'tasks' | 'projects' }) {
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
@@ -41,7 +41,7 @@ function ProjetEmpty({ kind, nothing }: EmptyProps & { kind: 'tasks' | 'projects
   const canCreate = grants(granted, kind === 'tasks' ? ['tasks.manage'] : ['projects.manage']);
   return (
     <div className="o-list-empty">
-      <Empty title={label(pk(`emptyState.${kind}Title`))} help={label(pk(`emptyState.${kind}${canCreate ? 'Create' : 'Ask'}`))} />
+      <Empty title={label(pk(`emptyState.${kind}Title`))} help={label(pk(`emptyState.${kind}${canCreate ? 'Create' : 'Ask'}`))} action={canCreate && create ? { label: label('views:new'), onClick: create } : undefined} />
       {kind === 'tasks' && (
         <Link className="o-btn o-btn--secondary" to="/a/projet/projets">
           {label(pk('emptyState.openProjects'))}
@@ -52,11 +52,11 @@ function ProjetEmpty({ kind, nothing }: EmptyProps & { kind: 'tasks' | 'projects
 }
 
 /** Mes tâches / Toutes les tâches (list and cards). */
-export function TasksEmpty({ nothing }: EmptyProps) {
-  return <ProjetEmpty kind="tasks" nothing={nothing} />;
+export function TasksEmpty({ nothing, create }: EmptyProps) {
+  return <ProjetEmpty kind="tasks" nothing={nothing} create={create} />;
 }
 
 /** Projets (list and cards). */
-export function ProjectsEmpty({ nothing }: EmptyProps) {
-  return <ProjetEmpty kind="projects" nothing={nothing} />;
+export function ProjectsEmpty({ nothing, create }: EmptyProps) {
+  return <ProjetEmpty kind="projects" nothing={nothing} create={create} />;
 }

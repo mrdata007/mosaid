@@ -46,7 +46,7 @@ export async function prepareInboxBill(read: ReadOp, lang: Lang, itemId: string)
     payload: { id: itemId, supplierId, expected: { fields: f, supplier: label, fileId: item.firstFileId, arithmetic } },
     preview: {
       title,
-      summary: [ar ? 'تحقق من المورد والسطور في المستند قبل الموافقة. لن يتم ترحيل الفاتورة.'
+      summary: [ar ? 'تحقق من المورد والسطور في الوثيقة قبل الموافقة. لن يتم ترحيل الفاتورة.'
         : 'Vérifiez le fournisseur et les lignes sur le document avant accord. Aucune comptabilisation.'],
       diff: [
         { field: 'supplier', label: ar ? 'المورد' : 'Fournisseur', before: null, after: label },
@@ -60,7 +60,7 @@ export async function prepareInboxBill(read: ReadOp, lang: Lang, itemId: string)
       ],
       records: [
         { type: 'supplier_invoice', id: null, label: title, route: '/a/comptabilite/factures-fournisseurs', change: 'create' },
-        { type: 'inbox_item', id: itemId, label: ar ? 'ربط المستند' : 'Lier le document',
+        { type: 'inbox_item', id: itemId, label: ar ? 'ربط الوثيقة' : 'Lier le document',
           route: '/a/inbox/boite?item=' + itemId, change: 'update' },
       ],
       needsPin: false, reversible: false,

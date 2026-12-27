@@ -1,10 +1,42 @@
 // One dropdown for the navbar menus, the user menu, the search panel and the optional-columns menu.
 // Keyboard: Enter / Space / ArrowDown opens and focuses the first item; arrows move; Home / End;
-// Esc closes and gives focus back to the button; a click outside or Tab closes.
+// Esc closes and gives focus back to the button (also while the button has the focus: a panel with nothing to focus
+// leaves it there); a click outside or Tab closes.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 // A disabled button takes no focus: the arrows go past it.
 const ITEM = '[role="menuitem"]:not([aria-disabled="true"], :disabled), [role="menuitemcheckbox"]:not([aria-disabled="true"], :disabled), [role="menuitemradio"]:not([aria-disabled="true"], :disabled), [data-menu-focus]';
+
+/** Draws the menu in the top layer, under its button (over it when there is more room there), and keeps it there. */
+function onTop(el: HTMLDivElement, button: HTMLElement, align: 'start' | 'end') {
+  el.popover = 'manual';
+  el.showPopover();
+  const place = () => {
+    const at = button.getBoundingClientRect();
+    const docW = document.documentElement.clientWidth;
+    const docH = window.visualViewport?.height ?? window.innerHeight;
+    Object.assign(el.style, { position: 'fixed', inset: 'auto', margin: '0', insetBlockStart: '0px', left: '0px' });
+    const below = docH - at.bottom - 12;
+    // scrollHeight: the whole content, also once --menu-max-h has capped the box.
+    const up = Math.max(el.offsetHeight, el.scrollHeight) > below && at.top > below;
+    el.style.setProperty('--menu-max-h', `${Math.max(140, Math.floor(up ? at.top - 12 : below))}px`);
+    const leftEdge = (align === 'start') !== (getComputedStyle(el).direction === 'rtl');
+    const left = leftEdge ? at.left : at.right - el.offsetWidth;
+    el.style.left = `${Math.round(Math.max(8, Math.min(left, docW - el.offsetWidth - 8)))}px`;
+    el.style.insetBlockStart = `${Math.round(up ? Math.max(8, at.top - el.offsetHeight - 4) : at.bottom + 4)}px`;
+  };
+  place();
+  // A list that arrives after the menu opened ("Abonnés") changes its height: placed again.
+  const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+  sized?.observe(el);
+  window.addEventListener('scroll', place, true);
+  window.addEventListener('resize', place);
+  return () => {
+    sized?.disconnect();
+    window.removeEventListener('scroll', place, true);
+    window.removeEventListener('resize', place);
+  };
+}
 
 export function Dropdown({
   label,
@@ -45,6 +77,13 @@ export function Dropdown({
     delete el.dataset.flip;
     el.style.removeProperty('--menu-max-h');
     el.style.removeProperty('--menu-shift');
+    // A table scrolls inside its own box and would cut a row's menu: it opens above the page instead (top layer).
+    // The same for a button low in the window ("Abonnés" at the foot of a record, the last card of a board) whose menu would
+    // end below it, or may once its list has arrived: it opens upward when it does not fit.
+    const at = btn.current!.getBoundingClientRect();
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    const low = at.top > vh - at.bottom && (vh - at.bottom < 320 || el.getBoundingClientRect().bottom > vh - 8);
+    if ((low || root.current?.closest('td, th')) && typeof el.showPopover === 'function') return onTop(el, btn.current!, align);
     const clip = el.parentElement?.closest('main, [role="dialog"]')?.getBoundingClientRect();
     const docW = document.documentElement.clientWidth;
     const minX = Math.max(0, clip?.left ?? 0);
@@ -89,6 +128,12 @@ export function Dropdown({
     if (e.key === 'ArrowDown' && !open) {
       e.preventDefault();
       setOpen(true);
+    } else if (open && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (open && e.key === 'Tab' && !menu.current?.querySelector('a[href], button, input, select, textarea, [tabindex]')) {
+      setOpen(false); // nothing inside to go to: the focus leaves, the panel goes
     }
   }
 
@@ -105,11 +150,11 @@ export function Dropdown({
       e.preventDefault();
       e.stopPropagation();
       close();
-    } else if (e.key === 'ArrowDown') move(i + 1);
+    } else if (e.key === 'Tab') setOpen(false);
+    else if (e.key === 'ArrowDown') move(i + 1);
     else if (e.key === 'ArrowUp') move(i - 1);
     else if (e.key === 'Home') move(0);
     else if (e.key === 'End') move(list.length - 1);
-    else if (e.key === 'Tab') setOpen(false);
   }
 
   return (

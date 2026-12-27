@@ -59,9 +59,9 @@ export const DOCS_SEARCH: SearchDef = {
     { id: 'requested', labelKey: k('filters.requested'), group: 3, stub: true },
     // Mosaid (M-DO-31): papers whose date runs out
     { id: 'expiring', labelKey: k('filters.expiring'), group: 4 },
-    { id: 'expired', labelKey: k('filters.expired'), group: 4 },
+    { id: 'expired', labelKey: k('filterSets.expired'), group: 4 },
     // Mosaid (M-DO-32): the company papers by type (one choice at a time: the group is exclusive)
-    ...VAULT_DOC_TYPES.map((t) => ({ id: `${DOCTYPE_PREFIX}${t}`, labelKey: k(`filters.docTypes.${t}`), group: 6, exclusive: true as const })),
+    ...VAULT_DOC_TYPES.map((t) => ({ id: `${DOCTYPE_PREFIX}${t}`, labelKey: k(`filterSets.docTypes.${t}`), group: 6, exclusive: true as const })),
     { id: VAULT_ANY, labelKey: k('filters.docTypes.vault'), group: 6, exclusive: true },
     { id: 'late_activities', labelKey: k('filters.lateActivities'), group: 5, stub: true },
     { id: 'today_activities', labelKey: k('filters.todayActivities'), group: 5, stub: true },
@@ -302,7 +302,7 @@ export function DrivePage() {
               {['mine', 'expiring', 'expired'].map(id => (
                 <button key={id} type="button" data-filter={id} aria-pressed={quick.includes(id)}
                   onClick={() => go({ state: { ...a.state, ...toggleFilter(DOCS_SEARCH, a.state, id), page: 1 }, doc: null })}>
-                  {label(k(`filters.${id}`))}
+                  {label(id === 'expired' ? 'documents:filterSets.expired' : k(`filters.${id}`))}
                 </button>
               ))}
             </nav>

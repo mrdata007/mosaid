@@ -9,7 +9,7 @@ import { ApiFailure } from '../api/errors';
 import { opKey, useApiClient, useLazyOp, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
 import { usePlan } from '../plan/context';
-import { i18n } from '../i18n';
+import { i18n, withArabic } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';
 import { showStubs } from '../views/replica';
 
@@ -100,7 +100,7 @@ function useWarmVerification(allowed: boolean) {
     if (!allowed || !screen) return;
     let live = true;
     // The op's definition loads with the screen's module (checks-op.ts): the checks ops stay out of the first load.
-    void Promise.all([import('../apps/verification/pages'), import('./checks-op')]).then(([{ pageInput }, { checksPage }]) => {
+    void Promise.all([withArabic(import('../apps/verification/pages')), import('./checks-op')]).then(([{ pageInput }, { checksPage }]) => {
       if (!live) return;
       const input = pageInput(new URLSearchParams(first.search), screen === 'historique');
       void queries.prefetchQuery({ queryKey: opKey(checksPage, input), queryFn: () => client.callOp(checksPage, input) });

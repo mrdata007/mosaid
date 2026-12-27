@@ -304,3 +304,28 @@
 303,Questions,qui doit de l'argent ?,شكون اللي كيتسال الفلوس ؟,chkoun lli kaytsal lflous?,,à vérifier
 304,Questions,c'est livré ?,واش توصل ؟,wach twassel?,,à vérifier
 305,Questions,c'est payé ?,واش تخلص ؟,wach tkhelles?,,à vérifier
+306,Termes de l’application (écran),Clients,الزبناء,,"customer (menu, list)",utilisé dans l’application
+307,Termes de l’application (écran),Client,الزبون,,jamais عميل,utilisé dans l’application
+308,Termes de l’application (écran),Fournisseur,المورّد,,supplier,utilisé dans l’application
+309,Termes de l’application (écran),Devis,عرض الأثمان,,jamais عرض السعر,utilisé dans l’application
+310,Termes de l’application (écran),Commandes clients,طلبيات الزبناء,,une commande client : Bon de commande / طلبية,utilisé dans l’application
+311,Termes de l’application (écran),Commandes fournisseurs,طلبيات الموردين,,purchase orders (list),utilisé dans l’application
+312,Termes de l’application (écran),Bon de commande,سند الطلب,,jamais أمر الشراء,utilisé dans l’application
+313,Termes de l’application (écran),Bon de livraison,وصل التسليم,,delivery note,utilisé dans l’application
+314,Termes de l’application (écran),Bon de réception,وصل الاستلام,,goods receipt,utilisé dans l’application
+315,Termes de l’application (écran),Facture,الفاتورة,,invoice,utilisé dans l’application
+316,Termes de l’application (écran),Facture fournisseur,فاتورة المورّد,,supplier invoice,utilisé dans l’application
+317,Termes de l’application (écran),Avoir,الإشعار الدائن,,credit note,utilisé dans l’application
+318,Termes de l’application (écran),Comptabilisée,مقيّدة محاسبياً,,"même mot en liste, fiche et historique",utilisé dans l’application
+319,Termes de l’application (écran),Validé,مصادق عليه,,"validated (delivery, receipt, count)",utilisé dans l’application
+320,Termes de l’application (écran),TVA,الضريبة على القيمة المضافة,,étiquette courte : ض.ق.م,utilisé dans l’application
+321,Termes de l’application (écran),DH,DH,,"après le montant, dans les deux langues",utilisé dans l’application
+322,Termes de l’application (écran),Mise au rebut,التالف,,emplacement : Rebut,utilisé dans l’application
+323,Termes de l’application (écran),Vue d'ensemble,نظرة عامة,,stock overview,utilisé dans l’application
+324,Termes de l’application (écran),Entrepôt,المستودع,,warehouse,utilisé dans l’application
+325,Termes de l’application (écran),Emplacement,الموقع,,location,utilisé dans l’application
+326,Termes de l’application (écran),Variantes de produit,تنويعات المنتج,,product variants,utilisé dans l’application
+327,Termes de l’application (écran),Paramètres,الإعدادات,,settings,utilisé dans l’application
+328,Termes de l’application (écran),Appel d’offres,طلب العروض,,tender,utilisé dans l’application
+329,Termes de l’application (écran),Marché,الصفقة,,public contract,utilisé dans l’application
+330,Termes de l’application (écran),Chantier,الورش,,pluriel الأوراش,utilisé dans l’application

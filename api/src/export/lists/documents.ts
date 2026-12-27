@@ -12,7 +12,7 @@ export const documents: Record<string, Column[]> = {
     column('id', 'Identifiant', 'المعرف', 'code', 'id'),
   ],
   'activities.mine': [
-    column('record', 'Document', 'المستند', 'text', 'recordLabel'),
+    column('record', 'Document', 'الوثيقة', 'text', 'recordLabel'),
     column('type', 'Type d’activité', 'نوع النشاط', 'text', 'typeName'),
     column('summary', 'Résumé', 'الملخص'),
     column('dueDate', 'Échéance', 'الأجل', 'date'),

@@ -7,6 +7,7 @@ import { readPref, writePref } from '../../lib/prefs';
 import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
 import { CaretDownIcon, CloseIcon, FilterIcon, LayersIcon, SearchIcon } from '../icons';
+import { showStubs } from '../replica';
 import type { ViewState } from '../url-state';
 import { facets, removeFacet, removeLastFacet, setSearch, type Facet, type SearchCaption, type SearchDef, type SearchState } from './model';
 import { SearchPanel, type Favorite } from './SearchPanel';
@@ -168,7 +169,7 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
           </ul>
         )}
       </div>
-      <Dropdown label={t('search.toggle')} button={<CaretDownIcon />} buttonClassName="o-searchview__toggle" menuClassName="o-search-menu" align="end">
+      <Dropdown label={t('search.toggle')} button={showStubs() ? <CaretDownIcon /> : <svg className="o-searchview__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>} buttonClassName="o-searchview__toggle" menuClassName="o-search-menu" align="end">
         {() => (
           <SearchPanel
             def={def}

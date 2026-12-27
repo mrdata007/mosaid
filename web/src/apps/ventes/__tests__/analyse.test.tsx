@@ -67,7 +67,7 @@ function sqlSum(o: { from: string; to: string; toInvoiceOnly?: boolean }) {
     byCustomer: [...new Set(rows.map((r) => r.customerName))].map((name) => ({ name, ht: rows.filter((r) => r.customerName === name).reduce((n, r) => n + r.htCentimes, 0) })),
   };
 }
-// as the views tests: the matcher's spaces are plain (the DOM's narrow no-break spaces are normalised)
+// as the views tests: the matcher's spaces are plain (the DOM's no-break spaces are normalised)
 const cell = (centimes: number) => formatNumber2(centimes / 100).replace(/\s/g, ' ');
 const moneyCell = (centimes: number) => `${cell(centimes)} DH`;
 
@@ -119,7 +119,7 @@ describe('Analyse des ventes (V-13)', () => {
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
     expect(calls()[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18', dateTo: '2026-11-18', search: null });
     // the facets are the reference's
-    expect(screen.getByText('Bons de commande')).toBeInTheDocument();
+    expect(screen.getByText('Commandes clients')).toBeInTheDocument();
     expect(screen.getByText('Date de la commande : 365 derniers jours')).toBeInTheDocument();
   });
 
@@ -128,7 +128,7 @@ describe('Analyse des ventes (V-13)', () => {
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: 'Mesures' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Total' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Montant hors taxes à facturer' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Total HT à facturer' }));
     const all = sqlSum({ from: '2025-11-18', to: '2026-11-18' });
     const table = screen.getByRole('table');
     expect(within(table).getAllByText(moneyCell(all.ttc)).length).toBeGreaterThan(0);

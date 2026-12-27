@@ -126,7 +126,7 @@ test('Lettres à la banque: Ordre de virement (RIB, PDF) and carnet request', as
     writeFileSync(join(tmpdir(), 'fc-ov2.pdf'), buf);
     const t = execFileSync('pdftotext', ['-layout', join(tmpdir(), 'fc-ov2.pdf'), '-'], { encoding: 'utf8' });
     console.log('OV PDF', t.replace(/\s+/g, ' ').slice(0, 500));
-    return [/OV-\d{4}-\d{4}/.test(t) && /2 345,00|2345,00/.test(t.replace(/[  ]/g, ' ')) ? '✅' : '❌', `PDF ${buf.length} bytes; OV number ${/OV-\d{4}-\d{4}/.test(t)}; amount 2 345,00 ${/2 345,00|2345,00/.test(t.replace(/[  ]/g, ' '))}`];
+    return [/OV-\d{4}-\d{4}/.test(t) && /2 345,00|2345,00/.test(t.replace(/[ ]/g, ' ')) ? '✅' : '❌', `PDF ${buf.length} bytes; OV number ${/OV-\d{4}-\d{4}/.test(t)}; amount 2 345,00 ${/2 345,00|2345,00/.test(t.replace(/[ ]/g, ' '))}`];
   });
   await soft(o, C, 'Demander un nouveau carnet', async () => {
     await o.goto('/a/comptabilite/lettres-banque');
@@ -166,7 +166,7 @@ test('Trésorerie prévisionnelle: activer, Charges fixes; Taxes', async () => {
     await o.getByLabel('Montant').fill('8500,00');
     await o.getByRole('button', { name: 'Enregistrer' }).click();
     await o.waitForTimeout(1500);
-    const t = (await o.locator('main').innerText()).replace(/[  ]/g, ' ');
+    const t = (await o.locator('main').innerText()).replace(/[ ]/g, ' ');
     return [t.includes('Loyer atelier') && t.includes('8 500,00') ? '✅' : '❌', 'fixed charge listed with 8 500,00'];
   });
   await soft(o, C, 'Archiver / Réactiver', async () => {

@@ -24,5 +24,5 @@ export function JournalFilters() {
   const tabs = def.filters.filter(f => !f.stub && (payments ? f.group === statusGroup : invoiceIds.includes(f.id)))
     .map(f => ({ id: f.id, label: label(f.labelKey), filters: [f.id] }));
   return <StatusTabs def={def} label={t('journal.filters')}
-    tabs={[{ id: 'all', label: t(payments ? 'journal.allPayments' : 'journal.allInvoices'), filters: [] }, ...tabs]} />;
+    tabs={[{ id: 'all', label: t(payments ? 'journal.allPayments' : credit ? 'journal.allCredits' : 'journal.allInvoices'), filters: [] }, ...tabs]} />;
 }

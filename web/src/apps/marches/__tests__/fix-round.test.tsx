@@ -97,7 +97,7 @@ describe('S1-2 buyer customer on the sheet', () => {
     const select = within(d).getByLabelText("Maître d'ouvrage (client)");
     await within(select).findByRole('option', { name: 'Société Privée Démo' });
     const groups = within(select).getAllByRole('group');
-    expect(groups.map((g) => g.getAttribute('label'))).toEqual(['Acheteurs publics', 'Autres clients']);
+    expect(groups.map((g) => g.getAttribute('label'))).toEqual(['Maîtres d\'ouvrage publics', 'Autres clients']);
     await user.selectOptions(select, BUYER(3));
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('tenders.set_buyer')).toHaveLength(1));

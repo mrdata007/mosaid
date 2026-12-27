@@ -14,6 +14,11 @@ html.o-scan-open {
   font-weight: var(--o-font-weight-strong);
 }
 
+/* the devices are still being read: the button's place, nothing drawn */
+.o-scan__open.o-scan__open--wait {
+  visibility: hidden;
+}
+
 .o-scan {
   position: fixed;
   inset: 0;
@@ -104,7 +109,7 @@ html.o-scan-open {
   aspect-ratio: 16 / 9;
   border: 0.2rem solid var(--o-color-on-primary);
   border-radius: 0.75rem;
-  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--mo-ink) 45%, transparent);
 }
 
 .o-scan__state {

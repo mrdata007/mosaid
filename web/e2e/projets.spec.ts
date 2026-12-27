@@ -40,7 +40,7 @@ test.describe('PR-01 Projets', () => {
       const remove = page.getByRole('button', { name: lang === 'fr' ? 'Retirer Cuisine' : 'إزالة Cuisine' });
       await expect(remove).toBeVisible();
       await settle(page);
-      const minimum = isMobile ? 48 : 44;
+      const minimum = isMobile ? 48 : 36;
       for (const selector of ['.o-form-crumbs__parent', '.o-tag__remove', '.o-m2o__open', '.o-smart', '.o-chatter__tools .o-chatter__tool']) {
         const controls = page.locator(selector + ':visible');
         await expect(controls.first()).toBeVisible();
@@ -73,7 +73,7 @@ test.describe('PR-01 Projets', () => {
     await expect(page.getByText('Cuisine villa Anfa')).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(picker).toHaveCount(0);
-    await expect(statuses.getByRole('button', { name: 'Clôturé', pressed: true })).toBeVisible();
+    await expect(statuses.getByRole('button', { name: 'Clôturés', pressed: true })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(picker).toHaveValue('closed');
   });

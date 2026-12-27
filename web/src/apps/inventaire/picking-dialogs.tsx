@@ -13,6 +13,8 @@ import type { Picking, PickingDialogProps, PickingKind } from './picking-actions
 import { refusalText, useItemName, useUnitCode } from './receptions';
 import { lotsHereInput, moveDraft, saveMove } from './transferts';
 import './picking-dialogs.css';
+import { unitLabel } from '../../i18n/seed-label';
+import { locationLabel } from './location-label';
 
 const t = (key: string) => i18n.t(`allocation.${key}` as 'allocation.close', { ns: 'inventaire' });
 const action = (key: string) => i18n.t(`picking.actions.${key}` as 'picking.actions.duplicate', { ns: 'inventaire' });
@@ -230,12 +232,12 @@ function ScrapItem({ item, locationId, choose, onClose }: Close & { item: Candid
         {q.isPending && <p role="status">{t('loading')}</p>}
         {q.isError && <button type="button" className="o-btn o-btn--secondary" onClick={() => void q.refetch()}>{t('retry')}</button>}
         {!q.isPending && !q.isError && !first && <Notice>{t('noStock')}</Notice>}
-        {first && <p>{t('store')} <bdi>{first.locationName}</bdi>{separator}<bdi>{first.itemName}</bdi></p>}
+        {first && <p>{t('store')} <bdi>{locationLabel(first.locationName)}</bdi>{separator}<bdi>{first.itemName}</bdi></p>}
         {first?.batchId && !item.lot && <label>{t('batch')}
           <select value={batch} onChange={e => { setBatch(e.target.value); setInvalid(false); }}>
             <option value="">{t('choose')}</option>
             {options.map(r => <option key={r.batchId} value={r.batchId!}>
-              {r.batchNumber}{separator}{qtyInput(r.qtyBase)} {r.unitCode}{r.expiryDate ? ' · ' + dateText(r.expiryDate) : ''}
+              {r.batchNumber}{separator}{qtyInput(r.qtyBase)} {unitLabel(r.unitCode, r.qtyBase)}{r.expiryDate ? ' · ' + dateText(r.expiryDate) : ''}
             </option>)}
           </select>
         </label>}
@@ -243,10 +245,10 @@ function ScrapItem({ item, locationId, choose, onClose }: Close & { item: Candid
           {page > 0 && <button type="button" className="o-btn o-btn--secondary" onClick={() => { setPage(page - 1); setBatch(''); }}>{t('previous')}</button>}
           {more && <button type="button" className="o-btn o-btn--secondary" onClick={() => { setPage(page + 1); setBatch(''); }}>{t('next')}</button>}
         </div>}
-        {row && <p>{t('available')} <bdi>{qtyInput(row.qtyBase)} {row.unitCode}</bdi>
+        {row && <p>{t('available')} <bdi>{qtyInput(row.qtyBase)} {unitLabel(row.unitCode, row.qtyBase)}</bdi>
           {row.batchNumber && <>{separator}<bdi>{row.batchNumber}</bdi></>}
           {row.expiryDate && <>{separator}<bdi>{dateText(row.expiryDate)}</bdi></>}</p>}
-        <label>{t('quantity')}{first ? ' · ' + first.unitCode : ''}
+        <label>{t('quantity')}{first ? ' · ' + unitLabel(first.unitCode) : ''}
           <input inputMode="decimal" dir="ltr" value={qty} onChange={e => { setQty(e.target.value); setInvalid(false); }} />
         </label>
         <label>{t('reason')}

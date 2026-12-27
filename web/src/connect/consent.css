@@ -96,7 +96,6 @@
 .mo-consent__warning {
   margin: 0 0 var(--mo-s-4);
   padding: var(--mo-s-4) var(--mo-s-5);
-  border-inline-start: 4px solid var(--mo-warn);
   border-radius: var(--mo-r-sm);
   background: var(--mo-warn-bg);
   color: var(--mo-warn-ink);

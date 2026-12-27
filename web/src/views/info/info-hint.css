@@ -12,8 +12,8 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  inline-size: calc(var(--o-icon) + 2 * var(--mo-s-1));
-  block-size: calc(var(--o-icon) + 2 * var(--mo-s-1));
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -28,7 +28,7 @@
 .o-info > .o-info__btn[type="button"] {
   min-inline-size: 0;
   min-block-size: 0;
-  margin-block: calc(-1 * var(--mo-s-1));
+  margin-block: calc(-1 * var(--mo-s-2));
 }
 
 /* the tap area: at least --mo-tap-min (44 px on a phone) around the small circle, without making the row taller */

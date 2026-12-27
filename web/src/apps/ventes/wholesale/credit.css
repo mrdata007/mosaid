@@ -200,7 +200,7 @@
 }
 
 .o-rep-bar .o-btn {
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
 }
 
 .o-rep-said {

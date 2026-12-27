@@ -56,7 +56,7 @@
   padding-inline: 6px;
   border-radius: 8px;
   background: var(--o-color-surface-2);
-  font-size: 0.75rem;
+  font-size: var(--mo-text-xs);
 }
 
 .o-recdocs__add {

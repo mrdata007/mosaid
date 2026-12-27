@@ -8,6 +8,7 @@ import type { Delivery } from './livraisons';
 import type { Receipt } from './receptions';
 import { locationLabel } from './location-label';
 import './stock-print.css';
+import { unitLabel } from '../../i18n/seed-label';
 
 type Props = { rec: Receipt | Delivery; reference: string; labels: boolean; onClose: () => void };
 
@@ -25,7 +26,7 @@ export function StockPrint({ rec, reference, labels, onClose }: Props) {
   const partner = inbound ? rec.supplierName : rec.customerName;
   const loading = items.isPending || units.isPending || locations.isPending;
   const byItem = new Map((items.data ?? []).map((i) => [i.id, i]));
-  const byUnit = new Map((units.data ?? []).map((u) => [u.id, u.code]));
+  const byUnit = new Map((units.data ?? []).map((u) => [u.id, unitLabel(u.code)]));
   const lines = rec.lines.map((line) => {
     const item = line.itemId && byItem.get(line.itemId);
     if (!item || !line.qty) return null;

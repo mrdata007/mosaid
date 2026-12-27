@@ -66,6 +66,21 @@ describe('Mosaid IA credit meter', () => {
   });
 });
 
+describe('closed AI (no credits, or a spending limit)', () => {
+  it('says why, without a full meter beside untouched credits', () => {
+    const meter = (usedCredits: number, totalCredits: number) => (
+      <MemoryRouter><CreditMeter usedCredits={usedCredits} totalCredits={totalCredits} pctUsed={100} level="exhausted" showPacks={false} showUpgrades={false} /></MemoryRouter>
+    );
+    const { rerender, container } = render(meter(0, 200));
+    expect(screen.getByRole('status')).toHaveTextContent("n'est pas activée");
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(container.querySelector('bdi[dir=ltr]')).toHaveTextContent('0 / 200');
+    rerender(meter(0, 0));
+    expect(container.querySelector('bdi')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+});
+
 describe('credit choices', () => {
   it('keeps manual work available, labels each contact, and returns focus after Escape', async () => {
     vi.stubEnv('VITE_CONTACT_WHATSAPP', '000000000000');
@@ -147,7 +162,7 @@ describe('credit choices', () => {
     const { rerender } = render(<BillingPeriod period="monthly" onChange={change} freeMonths={2} />);
     const monthly = screen.getByRole('button', { name: 'شهري', pressed: true });
     const semiannual = screen.getByRole('button', { name: '6 أشهر', pressed: false });
-    const annual = screen.getByRole('button', { name: /سنوي.*أشهر مجانية \(2\)/, pressed: false });
+    const annual = screen.getByRole('button', { name: /سنوي.*شهران مجانيان/, pressed: false });
     await user.tab();
     expect(monthly).toHaveFocus();
     await user.tab();
@@ -163,7 +178,7 @@ describe('credit choices', () => {
     expect(change).toHaveBeenCalledTimes(2);
     expect(change).toHaveBeenLastCalledWith('yearly');
     rerender(<BillingPeriod period="yearly" onChange={change} freeMonths={3} />);
-    expect(annual).toHaveAccessibleName(/سنوي.*أشهر مجانية \(3\)/);
+    expect(annual).toHaveAccessibleName(/سنوي.*3 أشهر مجانية/);
     expect(semiannual).toHaveAttribute('aria-pressed', 'false');
     expect(annual).toHaveAttribute('aria-pressed', 'true');
     expect(monthly).toHaveAttribute('aria-pressed', 'false');

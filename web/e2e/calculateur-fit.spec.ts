@@ -76,7 +76,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await open(page, lang === 'ar' ? '&lang=ar' : '');
     await toLines(page);
 
-    const target = page.viewportSize()!.width < 768 ? 48 : 44;
+    const target = page.viewportSize()!.width < 768 ? 48 : 36;
     for (const selector of ['input.o-calc-title', '.o-calc-section__head input']) {
       const field = page.locator(selector).first();
       await expect(field).toBeVisible();

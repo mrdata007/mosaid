@@ -22,7 +22,13 @@
   .o-expenses__filters button[aria-pressed="true"] {
     background: var(--design-selected);
     color: var(--design-selected-ink);
-    box-shadow: inset 0 0 0 var(--mo-s-1) currentcolor;
+    @media (width < 48em) { box-shadow: inset 0 0 0 var(--mo-s-1) currentcolor; }
+  }
+  /* on a computer they are the filters of every list: words, the chosen one filled */
+  @media (width >= 48em) {
+    .o-expenses__filters { gap: var(--mo-s-2); }
+    .o-expenses__filters button { border-color: transparent; }
+    .o-expenses__filters button[aria-pressed="false"] { background: transparent; color: var(--mo-muted); }
   }
   .o-expense {
     display: grid;

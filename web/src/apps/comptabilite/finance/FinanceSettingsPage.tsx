@@ -19,6 +19,7 @@ import { formatDateValue } from '../../../views/list/widgets';
 import { Loading, useToast } from '../../../views/states/states';
 import { InfoHint } from '../../../views/info/InfoHint';
 import './finance.css';
+import { PageTitle } from '../../page-title';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -107,7 +108,7 @@ export function FinanceSettingsPage() {
   return (
     <div className="mo-fin-page" data-bureau="journal" data-finance-settings="">
       <header className="mo-fin-header">
-        <h1>{t('financeAgent.settingsTitle')}</h1>
+        <PageTitle>{t('financeAgent.settingsTitle')}</PageTitle>
       </header>
 
       {d.paused && (

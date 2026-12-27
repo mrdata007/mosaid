@@ -172,6 +172,20 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     });
     expect(byNumber.rows.map((r) => r.id)).toEqual([c1.id]);
 
+    // Grouped by Statut, the openings are their own group (their rows say "Solde d'ouverture"): counts, sums and the
+    // rows of an opened group match. An older web (no withOpening) keeps its groups.
+    type Grouped = { total: number; rows: { id: string; kind: string }[]; groups: { key: string | null; count: number; htCentimes: number | null; ttcCentimes: number | null }[] };
+    const byStatus = { filters: ['invoices'], groupBy: 'status', limit: 50 };
+    const grouped = await data<Grouped>('invoices.list', fin, { ...byStatus, withOpening: true });
+    expect(grouped.groups.map((x) => [x.key, x.count, x.htCentimes, x.ttcCentimes])).toEqual([['opening', 2, null, 320_000], ['posted', 1, 100_000, 120_000]]);
+    for (const group of grouped.groups) {
+      const open = await data<Grouped>('invoices.list', fin, { ...byStatus, withOpening: true, groupKey: { value: group.key } });
+      expect(open.rows).toHaveLength(group.count);
+      expect(open.rows.every((r) => (r.kind === 'opening') === (group.key === 'opening'))).toBe(true);
+    }
+    const older = await data<Grouped>('invoices.list', fin, byStatus);
+    expect(older.groups.map((x) => [x.key, x.count])).toEqual([['posted', 3]]);
+
     // Relevé client must show the original invoice number (opening_ref) on imported opening items.
     const stmt = await data<{ lines: { documentId: string; kind: string; number: string | null }[] }>('customers.statement', fin, {
       customerId: L.p.customer, from: '2025-01-01', to: today,

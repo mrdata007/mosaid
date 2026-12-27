@@ -521,9 +521,9 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
     });
     await user.click(await screen.findByRole('button', { name: 'Passer en hors taxes' }));
     const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxes' });
-    expect(await within(dialog).findByText(/Part estimée au taux TVA de l'article/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Part estimée au taux TVA du produit/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Part non couverte \(sans taux de TVA\)/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Articles non couverts \(aucun taux de TVA\)/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Produits non couverts \(aucun taux de TVA\)/)).toBeInTheDocument();
     expect(within(dialog).getAllByText('Estimé').length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getAllByText('Non couvert').length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getAllByText(/SANS-01 — Pièce sans taux/).length).toBeGreaterThanOrEqual(2);

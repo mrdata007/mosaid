@@ -136,7 +136,8 @@ const text = (v: ImportCell | undefined): string | null => cellText(v ?? null);
 /** A status word as compared: accents off, lower case, "_" and runs of spaces as one space. */
 const word = (s: string): string => fold(s).replace(/[_\s]+/g, ' ');
 
-const POSTED = new Set(['posted', 'comptabilise', 'comptabilisee', 'publie', 'publiee', 'مرحل']);
+// « مقيّدة » is the screens' word for posted (i18n/GLOSSARY.md), typed with or without its shadda
+const POSTED = new Set(['posted', 'comptabilise', 'comptabilisee', 'publie', 'publiee', 'مرحل', 'مقيد', 'مقيدة', 'مقيّد', 'مقيّدة']);
 const NOT_POSTED = new Set(['draft', 'brouillon', 'cancel', 'cancelled', 'canceled', 'annule', 'annulee', 'ملغى', 'مسودة']);
 // payment_state (and status_in_payment, which prints it once posted). in_payment is OPEN.
 const PAY_OPEN = new Set(['not paid', 'non paye', 'non payee', 'impaye', 'impayee', 'partial', 'partially paid', 'partiellement paye', 'partiellement payee', 'blocked', 'bloque', 'bloquee']);

@@ -132,7 +132,7 @@ test.describe('MP3 run path', () => {
       await payment('M-002').locator('summary').click();
     }
     await expect(payment('M-001').getByText(/253,04/)).toBeVisible();
-    await expect(payment('M-002').getByText('Taux du trimestre manquant')).toBeVisible();
+    await expect(payment('M-002').getByText('Taux manquant')).toBeVisible();
   });
 });
 

@@ -371,7 +371,7 @@ describe('W2-E screens', () => {
     await user.click(screen.getByRole('button', { name: 'Nouveau' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau produit fabriqué' });
     // 2026-12-18 info sweep: the next step stays written; what the workers see is behind the "i"
-    expect(within(dialog).getByText("Ensuite, sur la fiche : l'article en stock et les étapes.")).toBeVisible();
+    expect(within(dialog).getByText("Ensuite, sur la fiche : le produit en stock et les étapes.")).toBeVisible();
     const seen = within(dialog).getByText(/Le nom et la photo sont ceux que les ouvriers voient/);
     expect(seen).not.toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Information : Ce que voient les ouvriers' }));

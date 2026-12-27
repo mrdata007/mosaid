@@ -1,20 +1,23 @@
 // Floating Mosaid assistant launcher (mounted once inside Shell <Frame />):
 //   - Visible on every signed-in app page, hidden on auth screens, shop/shared devices, printing,
 //     and whenever the user has none of the 3 rights (voice owner/admin, text owner/admin, inbox.submit).
+//   - At desktop width the top bar's « Mosaid IA » button is the only launcher. Without that bar:
 //   - Closed state is a tiny round Mosaid logo with gentle idle animation + unread dot on document change.
 //   - Draggable horizontally to snap to the other side (bottom-right in FR, bottom-left in AR by default).
 //   - Open panel (AssistantPanel.tsx) is lazy-loaded on first open so first-load bundle stays lean. It is a
 //     small non-modal floating window above the button (the page behind stays usable); the button stays
 //     visible and toggles it (aria-expanded), and the window plays a short close animation before unmounting.
+import { withArabic } from '../i18n';
 import { textChatStatus } from '@erp/contract';
 import { TEXT_STATUS_INPUT } from './usage';
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChatIcon } from '../views/icons-shell';
 import { useTranslation } from 'react-i18next';
 import { useMatch } from 'react-router';
 import { useApiClient, useOp } from '../api/query';
 import { useSession } from '../auth/session';
+import { useMediaQuery } from '../styles/useMediaQuery';
 import { readPref, writePref } from '../lib/prefs';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { usePermissions } from '../shell/context';
@@ -23,7 +26,7 @@ import type { Phase } from '../voice-chat/session';
 import type { FloatingSide, ThreadItem } from './types';
 import './fab.css';
 
-const AssistantPanel = lazy(() => import('./AssistantPanel'));
+const AssistantPanel = lazy(() => withArabic(import('./AssistantPanel')));
 
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const POLL_MS = 3000;
@@ -46,7 +49,8 @@ const VOICE_MASCOT: Record<Phase, MascotState> = {
   ending: 'idle',
 };
 
-export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLElement | null> }) {
+/** `slot` = the top bar's place for the launcher, once the bar is drawn. */
+export function AssistantWidget({ slot = null }: { slot?: HTMLElement | null }) {
   const { t } = useTranslation('shell');
   const session = useSession();
   const client = useApiClient();
@@ -63,11 +67,9 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
   const canUseText = textStatus?.allowed === true;
   const hasAnyRight = canUploadFile || canUseVoice || canUseText;
 
-  // Resolve the portal after the navbar mounts, without rerendering the routed page.
-  const [header, setHeader] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    setHeader(hasAnyRight && !hiddenByMode ? headerRef?.current ?? null : null);
-  }, [headerRef, hasAnyRight, hiddenByMode]);
+  const wide = useMediaQuery('(width >= 48em)');
+
+  const header = hasAnyRight && !hiddenByMode ? slot : null;
 
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -260,8 +262,12 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
   const voicePhase: Phase = voice?.view.phase ?? 'idle';
   const mascotState: MascotState = VOICE_MASCOT[voicePhase];
 
+  // One launcher: at desktop width the top bar's button is the only one (the floating one is not shown, fab.css).
+  // The wrapper then drops `mo-asst-root`, the class the screens' styles keep room beside for the floating button.
+  const docked = wide && header !== null;
+
   return (
-    <div className="mo-asst-root" data-side={side}>
+    <div className={docked ? 'mo-asst-docked' : 'mo-asst-root'} data-side={side}>
       {header && createPortal(
         <button type="button" className="o-assistant-shortcut" aria-expanded={open && !closing}
           aria-controls={open ? panelId : undefined} onClick={event => togglePanel(event.currentTarget)}

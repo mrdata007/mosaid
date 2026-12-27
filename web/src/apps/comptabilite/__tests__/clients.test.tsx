@@ -126,7 +126,7 @@ describe('money rules', () => {
   });
 
   it('dueCell: "il y a N jours" while overdue, else the date', () => {
-    expect(dueCell({ dueDate: '2026-10-20', overdueDays: 29 })).toBe('il y a 29 jours');
+    expect(dueCell({ dueDate: '2026-10-20', overdueDays: 29 })).toBe('il y a 29\u00a0jours');
     expect(dueCell({ dueDate: '2026-12-30', overdueDays: null })).toMatch(/30\/12\/2026/);
     expect(todayIso(new Date('2026-11-18T12:00:00Z'))).toBe('2026-11-18');
   });
@@ -164,7 +164,7 @@ describe('Factures clients (C-10)', () => {
     renderAt('/a/comptabilite/factures', { permissions: ['sales.view'], paymentsView: false });
     await screen.findByText('FA-2026-0005');
     expect(screen.queryByRole('button', { name: 'En retard' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Brouillon' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Brouillons' })).toBeVisible();
   });
 
   it('shows the Paiement pill and "il y a N jours" from the server', async () => {
@@ -210,7 +210,7 @@ describe('Factures clients (C-10)', () => {
     expect(figure("Soldes d'ouverture")).toMatch(/^311\s025,00\sDH$/);
     // 178,80 + 311 025,00 = 311 203,80: the Total column's footer still sums every posted row
     // Ventes' list has no Reste à payer column
-    if (path.startsWith('/a/comptabilite')) expect(figure('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
+    if (path.startsWith('/a/comptabilite')) expect(figure('Montant dû')).toMatch(/^311\s203,80\sDH$/);
     expect(bar.querySelector('[data-sum="ttcCentimes"] dd')).not.toHaveTextContent('311');
   });
 
@@ -294,10 +294,10 @@ describe('payments (C-15)', () => {
       permissions: [...ACCOUNTANT, 'supplier_payments.view'],
       paymentTotals: op,
     });
-    // money paid out reads "Payé"; "Encaissé" is money received
-    const word = path === 'paiements' ? 'Encaissé' : 'Payé';
+    // money paid out reads "Payés"; "Encaissés" is money received
+    const word = path === 'paiements' ? 'Encaissés' : 'Payés';
     const cleared = await screen.findByRole('option', { name: word });
-    expect(screen.queryByRole('option', { name: path === 'paiements' ? 'Payé' : 'Encaissé' })).toBeNull();
+    expect(screen.queryByRole('option', { name: path === 'paiements' ? 'Payés' : 'Encaissés' })).toBeNull();
     await waitFor(() => expect(calls(op.name).at(-1)?.input).toMatchObject({ filters: initial }));
     if (path === 'paiements' && from === 'cancelled') {
       expect(await screen.findByText('2026/0009')).toBeVisible();
@@ -331,7 +331,7 @@ describe('payments (C-15)', () => {
     expect(sent).toHaveLength(2);
     expect(sent[0]!.clientEventId).toBe(sent[1]!.clientEventId);
     expect(sent[1]).toMatchObject({ status: 'cleared', statusOn: todayIso() });
-    expect(await screen.findByRole('button', { name: 'Marquer comme rejeté' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Marquer comme impayé' })).toBeInTheDocument();
   });
 
   it('the big button is the next step: Déposé on a recorded cheque, none on a cashed payment (never Rejeté or Annuler)', async () => {

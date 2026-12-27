@@ -194,7 +194,7 @@ describe('months and minutes', () => {
     expect(parseMonth(null, NOW)).toEqual({ year: 2026, month: 11 });
     expect(shiftMonth({ year: 2026, month: 1 }, -1)).toEqual({ year: 2025, month: 12 });
     expect(shiftMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
-    expect(monthLabel({ year: 2026, month: 11 })).toBe('novembre 2026');
+    expect(monthLabel({ year: 2026, month: 11 })).toBe('Novembre 2026');
   });
 
   it('overtime minutes in words', () => {

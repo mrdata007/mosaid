@@ -23,7 +23,7 @@ export function specialistPlan(message: string, page: { app: string; action: str
     return route('document.read_extraction', { itemId: selected('inbox', 'boite') });
   if (/^(?:vérifie les calculs de cette facture|تحقق من حسابات هذه الفاتورة|راجع الحساب ديال هاد الفاتورة)$/iu.test(text))
     return route('document.verify_invoice', { itemId: selected('inbox', 'boite') });
-  const draft = /^(?:prépare un brouillon pour ce document non lu avec le fournisseur |حضّر مسودة لهذا المستند غير المقروء مع المورد |صاوب مسودة لهاد الوثيقة اللي ما تقراتش مع المورد )([\p{L}][\p{L}\p{M} 0-9&'-]{0,99})$/iu.exec(text);
+  const draft = /^(?:prépare un brouillon pour ce document non lu avec le fournisseur |حضّر مسودة لهذا المستند غير المقروء مع المورد |حضّ?ر مسودة لهذه الوثيقة غير المقروءة مع المورّ?د |صاوب مسودة لهاد الوثيقة اللي ما تقراتش مع المورد )([\p{L}][\p{L}\p{M} 0-9&'-]{0,99})$/iu.exec(text);
   if (draft) return route('document.draft_supplier_bill',
     { itemId: selected('inbox', 'boite'), supplierName: draft[1]!.trim() }, 'write');
   if (/^(?:prépare un brouillon de relance pour cette facture|حضّر مسودة تذكير لهذه الفاتورة|صاوب مسودة تذكير لهاد الفاتورة)$/iu.test(text))

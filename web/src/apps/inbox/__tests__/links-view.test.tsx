@@ -57,7 +57,7 @@ describe('limitOf', () => {
 
 describe('upload link form', () => {
   it.each([
-    [false, true, 'En attente de configuration du serveur'],
+    [false, true, 'Pas encore disponible'],
     [true, false, "Désactivé par l'entreprise"],
   ] as const)('does not offer inactive links or accept an Enter submit (server %s, company %s)', async (available, on, message) => {
     const { user, transport } = setup(available, on, [{ ...ROW, token: 'TEST' }]);
@@ -76,7 +76,7 @@ describe('upload link form', () => {
 
   it('only labels a usable link active', async () => {
     setup(true, true, [ROW, { ...ROW, id: '21111111-1111-4111-8111-111111111111', token: 'TEST' }]);
-    expect(await screen.findByText('En attente de configuration du serveur')).toBeInTheDocument();
+    expect(await screen.findByText('Pas encore disponible')).toBeInTheDocument();
     expect(screen.getByText('Actif')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copier le lien' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Code QR' })).toBeEnabled();

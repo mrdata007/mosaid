@@ -9,6 +9,7 @@ import { PROJECT_FORM, PROJETS_KANBAN, PROJETS_LIST } from './projects';
 import { MES_TACHES_KANBAN, MES_TACHES_LIST, TACHES_CALENDAR, TACHES_KANBAN, TACHES_LIST, TASK_FORM } from './tasks';
 import { LINE_FORM, LINES_LIST, PER_EMPLOYEE_LIST, TO_VALIDATE_LIST } from './timesheets';
 import './projets.css';
+import '../tag-colors.css';
 
 export const SCREENS: AppScreens = {
   projets: { list: PROJETS_LIST, kanban: PROJETS_KANBAN, form: PROJECT_FORM },

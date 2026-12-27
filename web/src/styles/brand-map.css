@@ -69,6 +69,15 @@
 
   /* ---- status badges: solid pill, measured fills ---- */
   --o-color-badge-text: #ffffff;
+  /* a chip or notice that says a state: solid here, a pale tint with its ink on customer screens (customer.css) */
+  --o-color-tone-ok-bg: var(--o-color-badge-success);
+  --o-color-tone-ok-ink: var(--o-color-badge-text);
+  --o-color-tone-danger-bg: var(--o-color-badge-danger);
+  --o-color-tone-danger-ink: var(--o-color-badge-text);
+  --o-color-tone-info-bg: var(--o-color-badge-info);
+  --o-color-tone-info-ink: var(--o-color-badge-text);
+  --o-color-tone-warn-bg: var(--o-color-badge-warning);
+  --o-color-tone-warn-ink: var(--o-color-badge-warning-text);
   --o-color-badge-success: #28a745; /* Bon de commande */
   --o-color-badge-info: #17a2b8; /* Devis */
   --o-color-badge-primary: var(--o-color-primary); /* Devis envoyé: the reference's primary decoration (not yet seen by the cataloguer) */

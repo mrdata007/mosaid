@@ -41,12 +41,12 @@ async function prepare(read: ReadOp, selection: z.output<typeof input>, lang: La
   const title = ar ? 'مسودة فاتورة مورد' : 'Brouillon de facture fournisseur';
   const label = (supplier.legalName || supplier.name).slice(0, 120);
   const preview = AgentPreview.parse({
-    title, summary: [ar ? 'المستند غير مقروء. أكمل المبالغ في المشتريات.' : 'Document non lu. Montants à compléter dans les achats.'],
+    title, summary: [ar ? 'الوثيقة غير مقروءة. أكمل المبالغ في المشتريات.' : 'Document non lu. Montants à compléter dans les achats.'],
     diff: [{ field: 'supplier', label: ar ? 'المورد' : 'Fournisseur', before: null, after: label }],
     amounts: [],
     records: [
       { type: 'supplier_invoice', id: null, label: title, route: '/a/comptabilite/factures-fournisseurs', change: 'create' },
-      { type: 'inbox_item', id: itemId, label: ar ? 'ربط المستند' : 'Lier le document',
+      { type: 'inbox_item', id: itemId, label: ar ? 'ربط الوثيقة' : 'Lier le document',
         route: '/a/inbox/boite?item=' + itemId, change: 'update' },
     ],
     needsPin: false, reversible: false,

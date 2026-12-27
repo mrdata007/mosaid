@@ -2,6 +2,7 @@
 // chevrons on the right; the current step is highlighted. While an action runs, all buttons are disabled.
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useLabel } from '../../shell/context';
+import { showStubs } from '../replica';
 import type { FormAction, Step } from './types';
 
 export function Statusbar<R>({
@@ -52,6 +53,8 @@ export function Statusbar<R>({
     return () => ol.removeEventListener('scroll', update);
   }, [current, steps.length]);
   const currentIndex = steps.findIndex(s => s.id === current);
+  // one solid button: of several actions marked primary, the first; the others are secondary (the replica build keeps all)
+  const solid = primaryId !== undefined || showStubs() ? primaryId : actions.find((a) => a.primary)?.id ?? null;
   return (
     <div className="o-statusbar">
       <div className="o-statusbar__buttons">
@@ -60,7 +63,7 @@ export function Statusbar<R>({
           <button
             key={a.id}
             type="button"
-            className={(primaryId === undefined ? a.primary : primaryId === a.id) ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
+            className={(solid === undefined ? a.primary : solid === a.id) ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
             // a stub is inert, except one that opens a preview screen (V9 e-mail composer, replica build only)
             aria-disabled={(a.stub && !a.opens) || undefined}
             disabled={busy || locked?.(a) || blocked?.id === a.id}

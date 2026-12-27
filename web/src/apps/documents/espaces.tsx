@@ -7,6 +7,8 @@
 // list (archive is a gear action), the rules per folder in the list (drive_folders.list has no access: the two
 // group columns are replica-only stubs; gap A-DO-2), deleting a tag category (no op: refused in plain words).
 import { folderLabel } from './folder-label';
+import '../../i18n/ns/parametres';
+import { roleLabel } from '../parametres/logic';
 import { driveFoldersArchive, driveFoldersGet, driveFoldersList, driveFoldersMove, driveFoldersRoles, driveFoldersSave, driveFoldersSetAccess, driveTagsList, driveTagsSaveCategory, type OpOutput } from '@erp/contract';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -14,7 +16,7 @@ import { ApiFailure } from '../../api/errors';
 import { useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { ListTable } from '../../views/list/ListTable';
 import type { ColumnDef } from '../../views/list/types';
@@ -50,7 +52,7 @@ export function espaceRows(folders: readonly Folder[], cats: readonly TagCategor
   return folders
     .filter((f) => f.archived === archivedOnly)
     .map((f) => ({ folder: f, path: folderPath(folders, f.id, folderLabel), categories: cats.filter((c) => c.folderId === f.id).map((c) => c.name).join(', ') }))
-    .filter((r) => !text || r.path.toLocaleLowerCase('fr').includes(text))
+    .filter((r) => !text || r.path.replace(/[\u2068\u2069]/g, '').toLocaleLowerCase('fr').includes(text))
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
@@ -78,16 +80,12 @@ export function EspacesPage() {
   return (
     <div className="o-list-view" data-bureau={showStubs() ? undefined : 'list'} data-std="" data-list="documents.espaces">
       <ControlPanel
-        start={
-          <>
-            {granted.has('drive.manage') && (
+        start={<Breadcrumbs crumbs={a.crumbs} />}
+        create={granted.has('drive.manage') && (
               <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
-                {label('views:new' as LabelKey)}
+                <NewLabel>{label('views:new' as LabelKey)}</NewLabel>
               </Link>
             )}
-            <Breadcrumbs crumbs={a.crumbs} />
-          </>
-        }
         middle={<SearchBar def={ESPACES_SEARCH} prefsKey="documents.espaces" state={a.state} onChange={(s) => a.setState({ ...a.state, ...s, page: 1 })} title={label(a.action.titleKey)} />}
         end={<Pager page={a.state.page} pageSize={PAGE} total={rows.length} onPage={(p) => a.setState({ ...a.state, page: p })} />}
       />
@@ -155,13 +153,19 @@ export function useEspace(id: string | null) {
 let lineSeq = 0;
 export function espaceDraft(rec: Espace | null): EspaceDraft {
   return {
-    name: rec?.name ?? '',
+    name: rec ? folderLabel(rec) : '',
     parentId: rec?.parentId ?? null,
     description: rec?.description ?? '',
     write: (rec?.access ?? []).filter((r) => r.level === 'write').map((r) => r.roleId),
     read: (rec?.access ?? []).filter((r) => r.level === 'read').map((r) => r.roleId),
     cats: (rec?.categories ?? []).map((c) => ({ key: c.id, id: c.id, name: c.name, tags: c.tags.map((t) => t.name).join(', ') })),
   };
+}
+
+/** A seeded name shown translated and left as shown is not a rename: the stored name stays. */
+export function savedName(d: Pick<EspaceDraft, 'name'>, rec: Espace | null): string {
+  const typed = d.name.trim();
+  return rec && typed === folderLabel(rec) ? rec.name : typed;
 }
 
 /** The writes of one save, in order (pure: tested). Removing an existing category has no op: refused first. */
@@ -173,7 +177,7 @@ export function espaceWrites(d: EspaceDraft, rec: Espace | null) {
   const rulesChanged = JSON.stringify(rules) !== JSON.stringify(accessRules(before.write, before.read));
   return {
     removed: removed.length > 0,
-    save: !rec || d.name.trim() !== rec.name || d.description.trim() !== rec.description,
+    save: !rec || savedName(d, rec) !== rec.name || d.description.trim() !== rec.description,
     move: rec !== null && !rec.systemKey && d.parentId !== rec.parentId,
     rules: rulesChanged ? rules : null,
     cats,
@@ -192,7 +196,7 @@ function useRoleOptions(): Option[] {
   // active non-owner company roles for folder ACLs (drive.manage; owner role excluded by server)
   const granted = usePermissions();
   const q = useOp(driveFoldersRoles, {}, { enabled: granted.has('drive.manage') });
-  return (q.data ?? []).map((r) => ({ value: r.id, label: r.name }));
+  return (q.data ?? []).map((r) => ({ value: r.id, label: roleLabel(r.name) }));
 }
 
 const nameField: F = { id: 'name', labelKey: k('espaces.fields.name'), widget: 'char', required: true, placeholderKey: k('espaces.fields.namePlaceholder'), get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) };
@@ -221,7 +225,7 @@ export const ESPACE_FORM: FormDef<Espace, EspaceDraft, CatLine> = {
   editNeeds: MANAGE,
   useRecord: useEspace,
   recordId: (r) => r.id,
-  title: (r) => r?.name ?? null,
+  title: (r) => (r ? folderLabel(r) : null),
   titleLabelKey: k('espaces.fields.name'),
   titleField: nameField,
   toDraft: espaceDraft,
@@ -235,7 +239,7 @@ export const ESPACE_FORM: FormDef<Espace, EspaceDraft, CatLine> = {
     if (w.removed) throw new ApiFailure(409, 'invalid_transition');
     let folderId = rec?.id ?? null;
     if (w.save || !folderId) {
-      const input = { id: rec?.id ?? null, parentId: rec ? rec.parentId : d.parentId, name: d.name.trim(), description: d.description.trim(), position: null };
+      const input = { id: rec?.id ?? null, parentId: rec ? rec.parentId : d.parentId, name: savedName(d, rec), description: d.description.trim(), position: null };
       const out = await withEvent(`folder:${JSON.stringify(input)}`, (eventId) => client.callOp(driveFoldersSave, { clientEventId: eventId, ...input }));
       folderId = out.id;
     }

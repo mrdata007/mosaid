@@ -73,7 +73,7 @@ describe('list view: loading, rows, pager', () => {
     const tones = new Map(dataRows().map((r) => [r.querySelector('.o-badge')?.textContent, r.querySelector('.o-badge')?.getAttribute('data-tone')]));
     expect(tones.get('Devis')).toBe('info');
     expect(tones.get('Devis envoyé')).toBe('primary');
-    expect(tones.get('Bon de commande')).toBe('success');
+    expect(tones.get('Commande client')).toBe('success');
     // W10c ruling: Refusé is grey like Annulé (a lost quote, not an error)
     expect(tones.get('Refusé')).toBe('neutral');
     for (const r of dataRows()) {
@@ -192,10 +192,10 @@ describe('search', () => {
     const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
     await user.type(screen.getByRole('combobox', { name: 'Rechercher…' }), 'Personne{Enter}');
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
     expect(screen.getByText('Client : Personne')).toBeInTheDocument();
     const related = screen.getByRole('navigation', { name: 'Autres écrans · Ventes' });
-    expect(within(related).getByRole('link', { name: 'Ouvrir Commandes' })).toHaveAttribute('href', '/a/ventes/commandes');
+    expect(within(related).getByRole('link', { name: 'Ouvrir Commandes clients' })).toHaveAttribute('href', '/a/ventes/commandes');
     const reset = screen.getByRole('button', { name: 'Effacer la recherche et les filtres' });
     expect(reset).toHaveClass('o-btn--primary');
     expect(screen.getByRole('button', { name: 'Nouveau' })).toHaveClass('o-btn--secondary');
@@ -234,11 +234,11 @@ describe('search', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByRole('menuitemcheckbox', { name: 'Mes devis' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveFocus();
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' })).toHaveFocus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(lastQuery().filters).toEqual(['draft']));
-    expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText('Devis', { selector: '.o-facet__values' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Brouillons', { selector: '.o-facet__values' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(toggle).toHaveFocus();
@@ -248,10 +248,10 @@ describe('search', () => {
     const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis envoyé' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis envoyés' }));
     await waitFor(() => expect(lastQuery().filters).toEqual(['draft', 'sent']));
-    expect(screen.getByText('Devis ou Devis envoyé')).toBeInTheDocument();
+    expect(screen.getByText('Brouillons ou Devis envoyés')).toBeInTheDocument();
   });
 
   it('favourites: save the current search, it is listed and applies', async () => {
@@ -264,7 +264,7 @@ describe('search', () => {
     await user.type(name, 'Mes brouillons');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(screen.getByRole('menuitem', { name: 'Mes brouillons' })).toBeInTheDocument();
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis' })); // untick
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Brouillons' })); // untick
     await waitFor(() => expect(router.state.location.search).toBe('?f='));
     await user.click(screen.getByRole('menuitem', { name: 'Mes brouillons' }));
     await waitFor(() => expect(router.state.location.search).toBe('?f=draft'));
@@ -314,17 +314,17 @@ describe('grouped list on a phone', () => {
 });
 
 describe('optional columns', () => {
-  it('ticking "Montant hors taxes" shows it, and it is kept for this browser', async () => {
+  it('ticking "Total HT" shows it, and it is kept for this browser', async () => {
     const { user, view } = renderList();
     await screen.findByText('1-80 / 95');
-    expect(screen.queryByRole('columnheader', { name: 'Montant hors taxes' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Total HT' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Colonnes optionnelles' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Montant hors taxes' }));
-    expect(screen.getByRole('columnheader', { name: 'Montant hors taxes' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Total HT' }));
+    expect(screen.getByRole('columnheader', { name: 'Total HT' })).toBeInTheDocument();
     view.unmount();
     renderList();
     await screen.findByText('1-80 / 95');
-    expect(screen.getByRole('columnheader', { name: 'Montant hors taxes' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Total HT' })).toBeInTheDocument();
   });
 
   it('Activités: one clock per row coloured from the server activityState (pilot build, no stub)', async () => {
@@ -341,7 +341,22 @@ describe('optional columns', () => {
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
   });
 
-
+  it('a ticked column with no room as a column is said under the record', async () => {
+    const origDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 200 });
+    try {
+      const { user } = renderList();
+      await screen.findByText('1-80 / 95');
+      const before = dataRows()[0]!.textContent!.length;
+      await user.click(screen.getByRole('button', { name: 'Colonnes optionnelles' }));
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Total HT' }));
+      expect(screen.queryByRole('columnheader', { name: 'Total HT' })).toBeNull();
+      expect(dataRows()[0]!.textContent!.length).toBeGreaterThan(before);
+    } finally {
+      if (origDesc) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origDesc);
+      else delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    }
+  });
 });
 
 describe('error', () => {

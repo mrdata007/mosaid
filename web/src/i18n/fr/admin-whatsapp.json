@@ -12,7 +12,7 @@
     "empty": "Aucun message pour le moment.",
     "emptyHelp": "Les messages envoyés au numéro WhatsApp de Mosaid arrivent ici.",
     "emptyUnread": "Tout est lu.",
-    "newCount": "{{n}} non lus",
+    "newCount": "Non lus : {{n}}",
     "you": "Vous : {{text}}",
     "auto": "Réponse auto : {{text}}",
     "choose": "Choisissez une conversation.",

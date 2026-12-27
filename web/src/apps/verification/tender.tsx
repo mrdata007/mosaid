@@ -20,6 +20,7 @@ import { mt } from '../marches/ui';
 import { useContractSubject } from './contract';
 import { revisionChanged, subjectOf, type CheckDetail } from './logic';
 import { InfoHint } from '../../views/info/InfoHint';
+import { tenderPaperLabel } from '../../i18n/seed-label';
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 type Tender = NonNullable<OpOutput<typeof tendersGet>>;
@@ -47,7 +48,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="o-field" data-readonly="">
       <span className="o-field__label">{label}</span>
-      <div className="o-field__value">{children}</div>
+      <div className="o-field__value">{typeof children === 'string' ? <bdi>{children}</bdi> : children}</div>
     </div>
   );
 }
@@ -85,7 +86,7 @@ function PapersList({ papers }: { papers: Papers }) {
         {papers.rows.map((p) => (
           <tr key={p.id} className="o-list__row">
             <td className="o-list__cell">
-              {p.label}
+              {tenderPaperLabel(p.label)}
               {p.lotNo !== null && <span className="o-verif__muted">{t('marches.lotNo', { no: p.lotNo })}</span>}
               {p.documentName && <div className="o-verif__muted">{p.documentName}</div>}
             </td>

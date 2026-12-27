@@ -137,7 +137,39 @@
     overflow: visible;
   }
 }
+/* Office desktop: the trial bar is one line. The sentence gives way (its title has it whole), the links stay. */
+@media (width >= 64em) {
+  .o-plan-strip[data-tone='trial'] {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    font-size: var(--mo-text-sm);
+  }
+  .o-plan-strip[data-tone='trial'] > * {
+    flex: none;
+  }
+  .o-plan-strip[data-tone='trial'] > .o-plan-strip__text {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* the transfer details, once opened, need their lines back */
+  .o-plan-strip[data-tone='trial']:has(details[open]) {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+
+/* the notice's links and its payment line are 24 px controls */
+.o-plan-strip__link,
+.o-plan-transfer summary {
+  min-block-size: var(--mo-s-7);
+}
+
 .o-plan-strip__link {
+  display: inline-flex;
+  align-items: center;
   color: inherit;
   font-weight: var(--o-font-weight-strong);
   text-decoration: underline;

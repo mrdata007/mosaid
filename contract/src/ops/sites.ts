@@ -95,15 +95,18 @@ export const ChantierRow = z.strictObject({
   openRequests: z.number().int(),
 });
 
+const CHANTIER_FILTERS = ['active', 'ongoing', 'draft', 'closed', 'archived', 'mine'] as const;
+
 /**
- * sites.view. The sites the caller may see (row rule). Filters: active / archived (OR-ed), mine (a
+ * sites.view. The sites the caller may see (row rule). Filters: active (not archived), ongoing (not archived,
+ * project accepted: a draft site is not in progress yet), draft, closed (not archived) and archived, OR-ed; mine (a
  * member). Search: name (project name contains), city. Not for the shared site phone (least
  * privilege): it lists its sites with attendance.my_sites (0105).
  */
 export const chantiersList = defineOp({
   name: 'chantiers.list',
   input: listQuery({
-    filters: ['active', 'archived', 'mine'],
+    filters: [...CHANTIER_FILTERS],
     groupBys: ['city', 'status'],
     searchFields: ['name', 'city'],
     sortFields: ['number', 'name', 'city', 'planned_start'],
@@ -117,7 +120,7 @@ export const chantiersAggregate = defineOp({
   name: 'chantiers.aggregate',
   input: z.strictObject({
     rows: z.enum(['city', 'status', 'site_mode']),
-    filters: z.array(z.enum(['active', 'archived', 'mine'])).max(3).default([]),
+    filters: z.array(z.enum(CHANTIER_FILTERS)).max(CHANTIER_FILTERS.length).default([]),
     search: z.strictObject({ field: z.enum(['name', 'city']), text: z.string().trim().min(1).max(100) }).nullable().default(null),
   }),
   output: z.strictObject({

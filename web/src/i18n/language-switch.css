@@ -12,7 +12,7 @@
   min-block-size: 44px;
   padding-inline: var(--mo-s-5);
   border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-radius-sm);
+  border-radius: var(--mo-r-sm);
   background: var(--o-color-surface);
   color: var(--o-color-text);
   font-weight: var(--o-font-weight-strong);
@@ -68,4 +68,8 @@ html[data-theme="dark"] .mo-lang__btn[aria-pressed="true"] {
    single Arabic word never downloads the 45 kB Arabic webfont on French screens. */
 html[lang="fr"] :is(.mo-lang__link, .mo-lang__btn, .o-menu__item)[lang="ar"] {
   font-family: system-ui, sans-serif;
+}
+
+@media (width >= 48em) {
+  html[data-customer] .mo-lang .mo-lang__btn { border-radius: var(--mo-r-md); }
 }

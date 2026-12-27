@@ -12,6 +12,7 @@ import { useOp } from '../../api/query';
 import type { FieldDef, FormDef } from '../../views/form/types';
 import { defineLocalList, defineStubList, localPage, type ColumnDef } from '../../views/list/types';
 import type { SearchDef } from '../../views/search/model';
+import { unitLabel } from '../../i18n/seed-label';
 
 export type Unit = OpOutput<typeof unitsList>[number];
 
@@ -65,10 +66,10 @@ export const UNITES_LIST = defineLocalList({
   key: 'ventes.configuration.units',
   rowId: (u: Unit) => u.id,
   columns: [
-    { id: 'code', labelKey: k('units.columns.code'), widget: 'text', value: (u: Unit) => u.code, sort: 'code', width: 441 },
+    { id: 'code', labelKey: k('units.columns.code'), widget: 'text', value: (u: Unit) => unitLabel(u.code), sort: 'code', width: 441, strong: true },
     { id: 'category', labelKey: k('units.columns.category'), widget: 'text', value: () => null, grow: true, stub: true },
   ],
-  page: (all, query) => localPage(all, query, { search: { code: (u) => u.code }, sort: { code: (u) => u.code } }),
+  page: (all, query) => localPage(all, query, { search: { code: (u) => `${u.code} ${unitLabel(u.code)}` }, sort: { code: (u) => u.code } }),
   search: UNIT_SEARCH,
   sortFields: ['code'],
   defaultSort: { field: 'code', dir: 'asc' },
@@ -88,7 +89,8 @@ export interface UnitDraft {
 export function unitSaveInput(d: UnitDraft, rec: Unit | null): { id?: string; code?: string } {
   const code = d.code.trim();
   if (!rec) return { code };
-  return code !== rec.code ? { id: rec.id, code } : { id: rec.id };
+  // the form shows a standard unit translated (codeField): handed back as shown, it is not a rename
+  return code !== rec.code && code !== unitLabel(rec.code) ? { id: rec.id, code } : { id: rec.id };
 }
 
 /** No units.get: the record is found in units.list (one cached read for the list and the form). */
@@ -107,7 +109,7 @@ const codeField: F = {
   widget: 'char',
   required: true,
   placeholderKey: k('units.fields.codePlaceholder'),
-  get: (d) => d.code,
+  get: (d, u) => (d.code === u?.code ? unitLabel(u.code) : d.code),
   set: (d, v) => ({ ...d, code: String(v) }),
 };
 
@@ -117,7 +119,7 @@ export const UNITE_FORM: FormDef<Unit, UnitDraft> = {
   editNeeds: EDIT,
   useRecord: useUnit,
   recordId: (u) => u.id,
-  title: (u) => u?.code ?? null,
+  title: (u) => (u ? unitLabel(u.code) : null),
   toDraft: (u) => ({ code: u?.code ?? '' }),
   validate(d) {
     const e: Record<string, 'required'> = {};

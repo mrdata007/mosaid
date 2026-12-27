@@ -320,6 +320,15 @@ describe('row rule through the API', () => {
     expect(await data('chantiers.aggregate', a, { rows: 'status' })).toEqual({ total: 1, groups: [{ key: 'draft', label: 'draft', count: 1 }] });
   });
 
+  it('"En cours", "Brouillons", "Clôturés": the list and the aggregate follow the project status', async () => {
+    const owner = tok(C, 'owner');
+    const count = async (filters: string[]) => (await data<Page<SiteRow>>('chantiers.list', owner, { filters })).total;
+    // both sites are drafts: a draft site is not in progress
+    expect([await count(['draft']), await count(['ongoing']), await count(['closed']), await count(['draft', 'ongoing'])]).toEqual([2, 0, 0, 2]);
+    expect(await data('chantiers.aggregate', owner, { rows: 'status', filters: ['ongoing'] })).toEqual({ total: 0, groups: [] });
+    expect(await data('chantiers.aggregate', owner, { rows: 'status', filters: ['draft'] })).toMatchObject({ total: 2 });
+  });
+
   it('other company: nothing listed, get null, writes 404', async () => {
     const z = tok(Z, 'owner');
     expect((await data<Page<SiteRow>>('chantiers.list', z)).total).toBe(0);

@@ -227,6 +227,9 @@ describe('loading the gate', () => {
     const { user } = setup([failure(termsPending, 500, 'internal'), fixture(termsPending, answer({ isOwner: false, docs: STAFF_DOCS }))]);
     expect(await screen.findByRole('heading', { name: 'Les documents n\'ont pas pu être chargés' })).toBeTruthy();
     expect(screen.queryByText('Application ouverte')).toBeNull();
+    // a server error is said as one, not as a lost connection
+    expect(screen.getByText('Le serveur a rencontré un problème. Réessayez dans un instant.')).toBeTruthy();
+    expect(screen.queryByText('Vérifiez la connexion puis réessayez.')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByRole('heading', { name: "Bienvenue sur l'espace de Atelier Démo" })).toBeTruthy();
   });

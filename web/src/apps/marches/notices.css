@@ -47,12 +47,13 @@
   font-weight: 600;
 }
 
+/* the procedure is read whole: the chips go under it when the card is narrow */
+.o-mp-notice-card .o-mp-card__top {
+  flex-wrap: wrap;
+}
+
 .o-mp-notice-card__procedure {
-  flex: 1;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1 1 auto;
 }
 
 .o-mp-missing {

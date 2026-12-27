@@ -73,7 +73,7 @@ describe('Télécharger XML (UBL 2.1)', () => {
     const get = transport.get.bind(transport);
     transport.get = async (path) => (path.endsWith('/ubl') ? (asked.push(path), xmlAnswer()) : get(path));
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
-    await user.dblClick(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: 'Extourner' }));
+    await user.dblClick(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: "Créer l'avoir" }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
     expect(screen.queryByRole('button', BUTTON)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
@@ -120,7 +120,7 @@ describe('Télécharger XML (UBL 2.1)', () => {
     await waitFor(() => expect(screen.queryByRole('button', BUTTON)).toBeNull());
     // Also hidden on a posted credit note
     await user.click(screen.getByRole('button', { name: 'Avoir' }));
-    await user.dblClick(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: 'Extourner' }));
+    await user.dblClick(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: "Créer l'avoir" }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     const sheet = await screen.findByRole('dialog', { name: 'Confirmer cet avoir ?' });
@@ -178,7 +178,7 @@ describe('Télécharger XML (UBL 2.1)', () => {
       const { user } = renderAt(FORM_INVOICES.posted, { status: 422, body: { code: 'einvoice_deposit_unsupported' } });
       await user.click(await screen.findByRole('button', { name: 'تنزيل XML (UBL 2.1)' }));
       expect(
-        await screen.findByText('الصيغة الإلكترونية (XML UBL 2.1) غير متاحة لفواتير الدفعة المسبقة وللفواتير التي تخصم دفعة مسبقة ولإشعاراتها الدائنة. استعمل PDF.'),
+        await screen.findByText('الصيغة الإلكترونية (XML UBL 2.1) غير متاحة لفواتير التسبيق وللفواتير التي تخصم تسبيق ولإشعاراتها الدائنة. استعمل PDF.'),
       ).toBeInTheDocument();
     } finally {
       await i18n.changeLanguage('fr');

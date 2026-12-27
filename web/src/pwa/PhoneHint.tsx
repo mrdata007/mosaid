@@ -63,7 +63,8 @@ export function PhoneHint({ variant = 'unavailable', id = 'screen', className }:
     <div className={`mo-phone-hint${note ? ' mo-phone-hint--note' : ''}${className ? ` ${className}` : ''}`} role="note" data-phone-hint={variant}>
       <PhoneIcon className="mo-phone-hint__icon" />
       <span className="mo-phone-hint__text">{note ? t('phoneHint.note') : t('phoneHint.unavailable')}</span>
-      <Link className={`o-btn ${note ? 'o-btn--secondary' : 'o-btn--primary'}`} to={INSTALL_PATH}>
+      {/* never solid: the hint sits inside screens and windows that have their own next step */}
+      <Link className="o-btn o-btn--secondary" to={INSTALL_PATH}>
         {note ? t('phoneHint.how') : t('phoneHint.install')}
       </Link>
       {note && (

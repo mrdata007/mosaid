@@ -329,7 +329,7 @@ describe('the board of one project', () => {
     const title = screen.getByPlaceholderText('par ex. Découper les panneaux');
     expect(title).toBeRequired();
     await user.click(screen.getByRole('button', { name: 'Ajouter' }));
-    expect(title).toHaveAccessibleDescription('Ce champ est obligatoire');
+    expect(title).toHaveAccessibleDescription('Ce champ est obligatoire.');
     expect(calls(tasksCreate.name)).toHaveLength(0);
     await user.type(screen.getByPlaceholderText('par ex. Découper les panneaux'), 'Vernir les portes');
     await user.click(screen.getByRole('button', { name: 'Ajouter' }));
@@ -716,7 +716,7 @@ describe('timesheets', () => {
     const panel = await screen.findByRole('tabpanel');
     const validated = await within(panel).findByText('Relevé cuisine');
     const tr = validated.closest('tr')!;
-    expect(within(tr).getByRole('img', { name: 'Validé' })).toBeInTheDocument();
+    expect(within(tr).getByRole('img', { name: 'Validée' })).toBeInTheDocument();
     expect(within(tr).queryByRole('button')).toBeNull();
   });
 });
@@ -725,7 +725,7 @@ describe('G12: one status for a task (its board column)', () => {
   it('pure: the status words are the column, with Annulé beside it only for a cancelled task', () => {
     expect(stageText({ stageName: 'À faire', state: 'in_progress' })).toBe('À faire');
     expect(stageText({ stageName: 'Terminé', state: 'done' })).toBe('Terminé');
-    expect(stageText({ stageName: 'En cours', state: 'cancelled' })).toBe('En cours · Annulé');
+    expect(stageText({ stageName: 'En cours', state: 'cancelled' })).toBe('En cours · Annulée');
   });
 
   it('the form shows the column the board shows ("À faire", no second "État"); choosing "En cours" moves the card (tasks.set_stage only)', async () => {
@@ -933,7 +933,7 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     const { user, router } = renderAt('/a/projet/projets');
     await screen.findByText('Cuisine villa Anfa');
     const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
-    await user.click(within(bar).getByRole('button', { name: 'Clôturé' }));
+    await user.click(within(bar).getByRole('button', { name: 'Clôturés' }));
     await waitFor(() => expect(screen.queryByText('Cuisine villa Anfa')).toBeNull());
     expect(await screen.findByText('Escalier métal')).toBeInTheDocument();
 
@@ -949,8 +949,8 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     expect(await screen.findByText('Portail atelier')).toBeInTheDocument();
     expect(screen.queryByText('Escalier métal')).toBeNull();
     const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
-    const cancelledChip = within(bar).getByRole('button', { name: 'Annulé' });
-    const closedChip = within(bar).getByRole('button', { name: 'Clôturé' });
+    const cancelledChip = within(bar).getByRole('button', { name: 'Annulés' });
+    const closedChip = within(bar).getByRole('button', { name: 'Clôturés' });
     const mineToggle = screen.getByRole('button', { name: 'Mes projets' });
     expect(cancelledChip).toHaveAttribute('aria-pressed', 'true');
     expect(closedChip).toHaveAttribute('aria-pressed', 'false');
@@ -977,9 +977,40 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     expect((calls('projects.list').at(-1)!.input as { filters: string[] }).filters.slice().sort()).toEqual(['cancelled', 'mine']);
   });
 
+  it.each([
+    ['open', 'Ouverts', ['open']],
+    // never a Projets filter: dropped, so the link shows every project
+    ['active', 'Tous', []],
+  ])('an old ?f=%s link still works (tab %s)', async (f, tab, filters) => {
+    const { calls } = renderAt(`/a/projet/projets?f=${f}`);
+    expect(await screen.findByText('Cuisine villa Anfa')).toBeInTheDocument();
+    const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
+    expect(within(bar).getByRole('button', { name: tab })).toHaveAttribute('aria-pressed', 'true');
+    expect((calls('projects.list').at(-1)!.input as { filters: string[] }).filters).toEqual(filters);
+    expect(screen.queryByText('Escalier métal') === null).toBe(f === 'open');
+  });
+
+  it('Ouverts holds drafts and accepted projects together', async () => {
+    const { user } = renderAt('/a/projet/projets');
+    await screen.findByText('Escalier métal');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tous', 'Ouverts', 'Brouillons', 'Acceptés', 'Clôturés', 'Annulés']);
+    await user.click(within(bar).getByRole('button', { name: 'Ouverts' }));
+    await waitFor(() => expect(screen.queryByText('Escalier métal')).toBeNull());
+    expect(await screen.findByText('Cuisine villa Anfa')).toBeInTheDocument();
+  });
+
   it('offers a direct Fiche projet shortcut from the task board control panel', async () => {
     renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
     const link = await screen.findByRole('link', { name: 'Fiche projet' });
     expect(link).toHaveAttribute('href', `/a/projet/projets/${projId(1)}`);
+  });
+});
+
+describe('the task board without a project', () => {
+  it('keeps its heading and links to the projects', async () => {
+    renderAt('/a/projet/taches-projet');
+    expect(await screen.findByRole('link', { name: i18n.t('projet:board.seeProjects') })).toHaveAttribute('href', '/a/projet/projets');
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('projet:board.title') })).toBeInTheDocument();
   });
 });

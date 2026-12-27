@@ -370,8 +370,9 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
   function listSites(q: OpInput<typeof chantiersList>) {
     const f = q.filters ?? [];
     let rows = sites.filter(visible);
-    const st = f.filter((x) => x === 'active' || x === 'archived');
-    if (st.length) rows = rows.filter((s) => st.some((x) => (x === 'archived') === s.archived));
+    const st = f.filter((x) => x !== 'mine');
+    const state = { ongoing: 'accepted', draft: 'draft', closed: 'closed' } as const;
+    if (st.length) rows = rows.filter((s) => st.some((x) => (x === 'archived' ? s.archived : !s.archived && (x === 'active' || s.projectStatus === state[x as keyof typeof state]))));
     if (f.includes('mine')) rows = rows.filter((s) => myRole(s) !== null);
     if (q.search) rows = rows.filter((s) => contains(q.search!.field === 'name' ? s.name : s.city, q.search!.text));
     const dir = q.sort.dir === 'asc' ? 1 : -1;

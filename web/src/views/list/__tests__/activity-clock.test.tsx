@@ -17,6 +17,15 @@ describe('ActivityClock (verdict W12-W14 §5 a)', () => {
     expect(clock.querySelector('svg')).not.toBeNull();
   });
 
+  it.each([
+    ['overdue', 'En retard'],
+    ['today', "Aujourd'hui"],
+    ['planned', 'Prévue'],
+  ])('%s: written beside the clock in short words, which a column can show whole', (state, words) => {
+    const { container } = render(<ActivityClock state={state} written />);
+    expect(container.querySelector('.o-activity-text')).toHaveTextContent(words);
+  });
+
   it.each([null, undefined, 'late', 3])('%s: not one of the four states -> nothing drawn (no guessed colour)', (state) => {
     const { container } = render(<ActivityClock state={state} />);
     expect(container).toBeEmptyDOMElement();

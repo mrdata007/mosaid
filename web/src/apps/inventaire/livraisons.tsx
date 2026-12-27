@@ -10,6 +10,7 @@
 // GW5: Fait = Retourner (sales.manage) opens the bon de retour dialog (retours.tsx); the lines show "Retourné" (the
 // server's posted returns) and the smart button "Retours" leads to the note's bons de retour. A note with a posted
 // return cannot be cancelled (document_linked, said in plain words by the cancel dialog).
+import { showStubs } from '../../views/replica';
 import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -37,6 +38,7 @@ import { noteReturnsButton, ReturnDialog } from './retours';
 import { deliveryStoreHintText, useDeliveryStores } from './stock-by-store';
 import { ShortStockDetail } from './short-stock';
 import { allocationAction, AllocationNotice, DeliveryDetails, pickingGear, releaseSelected } from './picking-actions';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -72,14 +74,14 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.deliveryDate, sort: 'date', width: 137 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: (r) => (r.salesOrderId ? orderText(r) : null), links: noteOriginLinks, width: 187 },
     { id: 'invoice', labelKey: k('columns.invoice'), widget: 'text', value: (r) => r.invoices.map(noteInvoiceText).join(', ') || null, links: noteInvoiceLinks, width: 140, optional: 'show' },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 85 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: showStubs() ? 100 : 130 },
   ],
   search: {
     filters: [
       { id: 'mine', labelKey: p('filters.mine'), group: 1 },
-      { id: 'draft', labelKey: p('status.draft'), group: 2 },
-      { id: 'posted', labelKey: p('status.done'), group: 2 },
-      { id: 'cancelled', labelKey: p('status.cancelled'), group: 2 },
+      { id: 'draft', labelKey: 'inventaire:filterSets.receiptDraft', group: 2 },
+      { id: 'posted', labelKey: 'inventaire:filterSets.receiptDone', group: 2 },
+      { id: 'cancelled', labelKey: 'inventaire:filterSets.receiptCancelled', group: 2 },
       { id: 'to_invoice', labelKey: k('filters.toInvoice'), group: 3 },
       { id: 'late', labelKey: p('filters.late'), group: 4, stub: true },
       { id: 'backorders', labelKey: p('filters.backorders'), group: 5, stub: true },
@@ -267,13 +269,13 @@ export function DeliveryPicking({ draft, editable }: { draft: DeliveryDraft; edi
     const r = pickScan(lines, now, hit, qty);
     if (!r) {
       const onNote = lines.some((l) => l.itemId === hit.itemId);
-      return { tone: 'warn', text: i18n.t(onNote ? 'scan.pickUnit' : 'scan.pickNotOnNote', { ns: 'inventaire', item: iso(hit.itemName), unit: iso(hit.unitCode) }) };
+      return { tone: 'warn', text: i18n.t(onNote ? 'scan.pickUnit' : 'scan.pickNotOnNote', { ns: 'inventaire', item: iso(hit.itemName), unit: iso(unitLabel(hit.unitCode)) }) };
     }
     const next = { ...now, [r.key]: r.picked };
     latest.current = { ...latest.current, picked: next };
     setPicked(next);
     const line = lines.find((l) => l.key === r.key)!;
-    const unit = line.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode;
+    const unit = unitLabel(line.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode);
     const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.picked)} / ${qtyText(r.wanted)} ${unit}`) };
     if (r.picked > r.wanted) return { tone: 'warn', text: i18n.t('scan.pickOver', words) };
     return { tone: 'ok', text: i18n.t(r.picked === r.wanted ? 'scan.pickDone' : 'scan.pickProgress', words) };

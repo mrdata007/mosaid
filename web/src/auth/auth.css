@@ -279,6 +279,18 @@
   opacity: 1;
 }
 
+/* dark: the same indigo button with white words as everywhere else, not the lavender accent */
+[data-customer][data-theme="dark"] .mo-auth__submit:not(:disabled) {
+  background: var(--mo-indigo);
+  color: white;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-customer][data-theme="dark"] .mo-auth__submit:hover:not(:disabled) {
+    background: var(--mo-indigo-hover);
+  }
+}
+
 [data-customer][data-theme="dark"] .mo-auth__submit:disabled {
   color: var(--o-color-text-strong);
 }

@@ -536,3 +536,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
     padding-inline-end: max(var(--mp-gutter), var(--mo-s-11) + var(--mo-s-5));
   }
 }
+
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .o-mp-page[data-bureau][data-mp-settings] .o-mp-sections button { padding-block: var(--mo-s-2); }
+}

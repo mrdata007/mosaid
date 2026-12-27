@@ -303,7 +303,7 @@ describe('credit on screen (fixtures)', () => {
 
   it('Ventes & Achats: Vendeur set with sales.manage, the zone and the visit note shown', async () => {
     const { user, calls } = renderAt(`/a/ventes/clients/${OTHER_CUSTOMER.id}`, OFFICE);
-    await user.click(await screen.findByRole('tab', { name: 'Ventes & achats' }));
+    await user.click(await screen.findByRole('tab', { name: 'Ventes et achats' }));
     const select = await screen.findByLabelText('Vendeur');
     await waitFor(() => expect(within(select).getByRole('option', { name: 'Karim Terrain' })).toBeInTheDocument());
     await user.selectOptions(select, REP_ID);
@@ -639,7 +639,7 @@ describe('reps on screen (fixtures)', () => {
     expect(screen.getByRole('button', { name: REP_CUSTOMERS[1]!.name })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: OTHER_CUSTOMER.name })).toBeNull();
     // never an exposure amount: the open balance only
-    expect(screen.getAllByText(/Solde ouvert/).length).toBe(2);
+    expect(screen.getAllByText(/Montant dû/).length).toBe(2);
     await user.click(screen.getByRole('button', { name: REP_CUSTOMERS[0]!.name }));
     await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
     await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');

@@ -11,6 +11,17 @@
   color: var(--o-color-warning-text);
 }
 
+/* on a total the orange only says how it was rounded: a dotted line, the figure in its own colour (orange means a state) */
+.o-lines td[data-col='ht'][data-mark='warning'] {
+  box-shadow: none;
+}
+
+.o-lines td[data-col='ht'][data-mark='warning'] > span {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
 .o-lines__said {
   display: block;
   color: var(--o-color-text-danger);
@@ -60,12 +71,12 @@
   color: var(--mo-muted);
   font-weight: 400;
   text-align: start;
-  padding: 8px 4.8px;
+  padding: var(--mo-s-3) var(--mo-s-3);
   border-bottom: var(--o-hairline) solid var(--o-color-border);
 }
 
 .o-wholesale-table td {
-  padding: 8px 4.8px;
+  padding: var(--mo-s-3) var(--mo-s-3);
   border-bottom: var(--o-hairline) solid var(--o-color-border);
   vertical-align: middle;
 }
@@ -101,6 +112,7 @@
 
 .o-wholesale-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   margin-top: 8px;
@@ -129,6 +141,8 @@
 
 .o-wholesale-tag button {
   display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
   gap: 4px;
   border: 0;
   background: none;
@@ -175,6 +189,16 @@
 
 .o-wholesale-limit-input {
   width: 80px;
+}
+
+/* an add row (customer prices): a button keeps its words inside it and a list only the room it needs; the row wraps */
+.o-wholesale-actions > .o-btn {
+  flex: none;
+}
+
+.o-wholesale-actions > select.o-field__input {
+  inline-size: auto;
+  min-inline-size: 8rem;
 }
 
 .o-wholesale-page {

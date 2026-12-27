@@ -272,7 +272,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     expect(calls('collection.log_share')[1]!.input).toMatchObject({ channel: 'copy' });
 
     // Email preview dialog -> confirms -> sends email
-    const emailButtons = screen.getAllByRole('button', { name: 'Email' });
+    const emailButtons = screen.getAllByRole('button', { name: 'E-mail' });
     fireEvent.click(emailButtons[0]!);
     await waitFor(() => expect(screen.getByText(/Aperçu de l’e-mail de relance/i)).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: /Envoyer l’e-mail/i }));
@@ -318,6 +318,10 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     fireEvent.click(wa);
     expect(within(card1).getByRole('button', { name: 'Fait — suivant' })).toBeEnabled();
     fireEvent.click(within(card1).getByRole('button', { name: 'Marquer comme relancé' }));
+    // it asks first: nothing is written until the window is confirmed
+    const ask = await screen.findByRole('dialog', { name: /Relance faite/ });
+    expect(calls('collection.log_share')).toHaveLength(0);
+    fireEvent.click(within(ask).getByRole('button', { name: 'Marquer comme relancé' }));
     expect(within(card1).queryByRole('button', { name: 'Fait — suivant' })).toBeNull();
     await waitFor(() => expect(calls('collection.log_share')).toHaveLength(1));
     expect(calls('collection.log_share')[0]!.input).toMatchObject({ customerId: CUST_1, invoiceIds: [INV_1] });
@@ -355,7 +359,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     else expect(ref.closest('a')).toBeNull();
   });
 
-  it('UX-07(b): translates Solde antérieur to رصيد سابق and renders Arabic delay badge cleanly without dir="ltr" reversal', async () => {
+  it('UX-07(b): translates Solde antérieur to رصيد افتتاحي and renders Arabic delay badge cleanly without dir="ltr" reversal', async () => {
     await setLanguage('ar');
     const openingQueue: OpOutput<typeof collectionQueue> = [
       {
@@ -378,9 +382,9 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     ]);
     const card = await screen.findByTestId(`relance-card-${CUST_1}`, {}, { timeout: 15_000 });
     // Opening fallback localized to Arabic (no French leakage)
-    expect(within(card).getByText('رصيد سابق')).toBeInTheDocument();
+    expect(within(card).getByText('رصيد افتتاحي')).toBeInTheDocument();
     expect(card.textContent).not.toContain('Solde antérieur');
-    expect(within(card).getByText('رصيد سابق').closest('bdi[dir="ltr"]')).toBeNull();
+    expect(within(card).getByText('رصيد افتتاحي').closest('bdi[dir="ltr"]')).toBeNull();
 
     // Delay badge & per-invoice delay render "214 يوماً" (Western digits, NOT wrapped in dir="ltr" which reversed it to يوم 214)
     const delayTexts = within(card).getAllByText('214 يوماً');
@@ -390,7 +394,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
       expect(el.textContent).not.toMatch(/[٠-٩]/);
     }
 
-    // WhatsApp link also localizes opening fallback to رصيد سابق in Arabic
+    // the WhatsApp text is sent: it keeps the words customers already receive
     const waHref = within(card).getByRole('link', { name: 'واتساب' }).getAttribute('href')!;
     const waDecoded = decodeURIComponent(waHref.split('?text=')[1]!);
     expect(waDecoded).toContain('رصيد سابق');
@@ -409,7 +413,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     expect(screen.getByTestId(`relance-on-account-${CUST_1}`).textContent).toContain('500,00');
 
     // Email preview also warns before sending
-    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'E-mail' }));
     await waitFor(() => expect(screen.getByTestId('relance-preview-on-account')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
 

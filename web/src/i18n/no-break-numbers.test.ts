@@ -1,5 +1,5 @@
 // Visual audit T1 (2026-12-18): a number never breaks inside itself or away from its unit on a narrow screen
-// ("500 / 000 DH", "11 / j", "Exonéré (0 / %)"). The texts below carry no-break spaces (U+202F between thousands as in
+// ("500 / 000 DH", "11 / j", "Exonéré (0 / %)"). The texts below carry no-break spaces (U+00A0 between thousands as in
 // formatMoney, U+00A0 before a unit) instead of plain spaces; the trial sentence is short enough for one phone line.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,7 +30,7 @@ describe('numbers stay whole on a line (visual audit T1: C01, D14, A1)', () => {
   it('finds the breakable spaces it is meant to find', () => {
     expect(breakableNumberSpaces('moins de 500 000 DH')).toHaveLength(2);
     expect(breakableNumberSpaces('{{name}} : {{days}} j')).toHaveLength(1);
-    expect(breakableNumberSpaces('moins de 500 000 DH')).toEqual([]);
+    expect(breakableNumberSpaces('moins de 500 000 DH')).toEqual([]);
   });
 
   for (const lang of ['fr', 'ar'] as const) {

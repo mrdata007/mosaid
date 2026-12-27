@@ -31,6 +31,14 @@
   block-size: var(--mo-s-5);
 }
 
+.mo-asst-docked {
+  display: contents;
+}
+
+.mo-asst-docked > .mo-asst-fab {
+  display: none;
+}
+
 .mo-asst-root {
   --asst-button-size: calc(var(--mo-s-10) + var(--mo-s-3));
   position: fixed;
@@ -160,7 +168,8 @@ body:has(
   .o-sticky-action,
   .o-calc-actions--wizard,
   .o-verif__bulk
-) :is(.mo-asst-root, .o-assistant-slot),
+) :is(.mo-asst-root, .mo-asst-docked, .o-assistant-slot),
+body:has(.o-dialog) .mo-asst-docked:not(:has(.o-dialog)),
 body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog)) {
   display: none;
 }
@@ -254,7 +263,8 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
 
 @media print {
   .o-assistant-slot,
-  .mo-asst-root {
+  .mo-asst-root,
+  .mo-asst-docked {
     display: none !important;
   }
 }

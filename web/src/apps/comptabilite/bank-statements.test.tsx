@@ -37,7 +37,7 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
 
 it.each([
   ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'La TVA de ce mois est déjà déclarée. Rien n’a été modifié.', 'document_linked'],
-  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بالضريبة على القيمة المضافة لهذا الشهر. لم يتغير أي شيء.', 'document_linked'],
+  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بـ TVA لهذا الشهر. لم يتغير أي شيء.', 'document_linked'],
   ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'L’argent de ce chèque a été rendu au client : annulez d’abord le remboursement. Rien n’a été modifié.', 'refund_linked'],
   ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'رُدّ مال هذا الشيك للزبون: ألغِ ردّ المال أولاً. لم يتغير أي شيء.', 'refund_linked'],
 ] as const)('a cleared cheque can be undone from its bank line, its effect said before, a refusal in words (%s)', async (lang, effect, refused, code) => {
@@ -154,7 +154,7 @@ describe('a statement file the server refuses, or reads without some of its line
   it.each([
     ['fr', ['Ce fichier n’a pas pu être lu', 'Ligne 8, colonne « Sens » : « X » ne convient pas', 'Ligne 9 : le montant manque', '… et 18 autres erreurs.',
       'Corrigez le fichier, puis choisissez-le à nouveau. Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.'], 'Saisir à la main', 'Une erreur est survenue'],
-    ['ar', ['تعذّرت قراءة هذا الملف', 'السطر 8، العمود «\u2068Sens\u2069»: «\u2068X\u2069» غير مناسب', 'السطر 9: المبلغ ناقص', '… و18 خطأً آخر.', 'يمكنك أيضاً إدخال الأسطر (أو لصقها) يدوياً أدناه.'],
+    ['ar', ['تعذّرت قراءة هذا الملف', 'السطر 8، العمود «\u2068Sens\u2069»: «\u2068X\u2069» غير مناسب', 'السطر 9: المبلغ ناقص', '… و18 خطأً آخر.', 'يمكنك أيضاً إدخال السطور (أو لصقها) يدوياً أدناه.'],
       'الإدخال يدوياً', 'حدث خطأ'],
   ] as const)('%s: names each line and column, and offers to type the lines', async (language, texts, byHand, generic) => {
     const issues = [{ kind: 'direction', line: 8, column: 'Sens', value: 'X' }, { kind: 'noAmount', line: 9, column: null, value: '' }];
@@ -170,7 +170,7 @@ describe('a statement file the server refuses, or reads without some of its line
 
   it.each([
     ['fr', ['Page 2 : « 0123AB 05 12 FRAIS | 45,00 » n’a pas pu être lu.', 'Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.'], 'Corrigez le fichier'],
-    ['ar', ['الصفحة 2: تعذّرت قراءة «\u20680123AB 05 12 FRAIS | 45,00\u2069».', 'يمكنك أيضاً إدخال الأسطر (أو لصقها) يدوياً أدناه.'], 'صحّح الملف'],
+    ['ar', ['الصفحة 2: تعذّرت قراءة «\u20680123AB 05 12 FRAIS | 45,00\u2069».', 'يمكنك أيضاً إدخال السطور (أو لصقها) يدوياً أدناه.'], 'صحّح الملف'],
   ] as const)('%s: takes a PDF; a refused one names the page, and nobody is asked to correct the bank\'s PDF', async (language, texts, correctIt) => {
     const issues = [{ kind: 'pdfLine', line: 2, column: null, value: '0123AB 05 12 FRAIS | 45,00' }];
     const { choose } = await open([{ status: 200, body: good }, { status: 400, body: { code: 'invalid_input', issues, count: 1 } }], language);
@@ -196,7 +196,7 @@ describe('a statement file the server refuses, or reads without some of its line
   it('a server that fails keeps the usual words, and says nothing of the file', async () => {
     const { choose } = await open({ status: 500, body: { code: 'internal', requestId: 'abc' } });
     await choose();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur a rencontré un problème');
     expect(screen.queryByText(/coller\) les lignes/)).toBeNull();
   });
 
@@ -446,7 +446,7 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
   const sel = await screen.findByLabelText('Chèque ou effet remis');
   await user.selectOptions(sel, paperId);
   expect(within(sel).queryByRole('option', { name: /0900001|Paiement seul/ })).toBeNull();
-  await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u202f200,00\u00a0DH$/ }));
+  await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u00a0200,00\u00a0DH$/ }));
   expect(transport.calls.find((c) => c.name === 'issued.link_bank_line')?.input).toMatchObject({
     paperId, lineId,
   });

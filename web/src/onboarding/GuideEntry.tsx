@@ -19,9 +19,9 @@ export function AccueilGuideCard() {
       <span className="mo-onboarding__icon"><StarIcon /></span>
       <span className="mo-onboarding__card-text">
         <strong>{t('title')}</strong>
-        <span>{t('progress', { done: status.done, total: status.total })}</span>
+        <span>{t('progress', { count: status.done, total: status.total })}</span>
       </span>
-      <progress className="mo-onboarding__progress" value={status.done} max={status.total} aria-label={t('progress', { done: status.done, total: status.total })} />
+      <progress className="mo-onboarding__progress" value={status.done} max={status.total} aria-label={t('progress', { count: status.done, total: status.total })} />
     </Link>
   );
 }

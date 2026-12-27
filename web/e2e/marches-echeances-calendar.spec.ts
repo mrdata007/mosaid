@@ -167,7 +167,8 @@ for (const lang of ['fr', 'ar'] as const) {
       // a full day: two deadlines and "+3"
       const d18 = grid.locator('[data-day="2026-12-18"]');
       await expect(d18.locator('.o-mp-cal__ev')).toHaveCount(2);
-      await expect(d18.locator('.o-mp-cal__more')).toHaveText('+3');
+      // in Arabic the signed count is isolated left-to-right, or it is drawn "3+"
+      await expect(d18.locator('.o-mp-cal__more')).toHaveText(/^\u2066?\+3\u2069?$/);
       if (t.more) await expect(d18.getByRole('button', { name: t.more })).toBeVisible();
       await settle(page);
       await noSidewaysScroll(page);

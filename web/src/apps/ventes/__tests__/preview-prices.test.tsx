@@ -14,6 +14,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { demoQuote, salesServer } from '../fixtures';
 import { DEVIS_FORM, formatUnitOptionLabel, formatVatOptionLabel, usePriceBasisLabel } from '../devis.form';
+import { fullForm } from './full-form';
 
 const VIEWS: ViewRenderers = {
   preview: (p) => <DocumentPreview {...p} />,
@@ -220,6 +221,7 @@ describe('S4, S5, P5: HT/TTC clarity, Aperçu legal details, AR labels', () => {
   it('S4: after company flips HT -> TTC, an old HT quote still shows HT on the form and Aperçu', async () => {
     const quote = { ...demoQuote('sent', QUOTE_ID), pricesIncludeVat: false };
     renderPreview(`/a/ventes/devis/${QUOTE_ID}`, { quote, companyTtc: true });
+    await fullForm();
     expect(await screen.findByRole('columnheader', { name: 'Prix unitaire HT' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Prix unitaire TTC' })).toBeNull();
   });
@@ -251,7 +253,7 @@ describe('S4, S5, P5: HT/TTC clarity, Aperçu legal details, AR labels', () => {
       expect(formatUnitOptionLabel('jour')).toBe('يوم');
       expect(formatUnitOptionLabel('h')).toBe('ساعة');
       expect(formatUnitOptionLabel('lot')).toBe('دفعة');
-      expect(formatVatOptionLabel({ rateBp: 2000, label: 'TVA 20 %' })).not.toContain('TVA');
+      expect(formatVatOptionLabel({ rateBp: 2000, label: 'TVA 20 %' })).toBe('\u2066TVA 20 %\u2069');
     } finally {
       await setLanguage('fr');
     }

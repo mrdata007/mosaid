@@ -450,12 +450,13 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
                 <td className="o-list__cell o-mp-num" role="cell" data-col="winner" data-label={label(ak('history.col.winner'))}>{amount(r.winningAmountCentimes, r.amountsBasis)}</td>
                 {canManage && (
                   <td className="o-list__cell o-mp-rowbtns" role="cell" data-col="actions">
-                    {r.result !== 'public' && (
-                      <button type="button" className="o-btn o-btn--link" aria-label={mt('analyse.history.edit', { name: r.object })} onClick={() => setEditing(r)}>
-                        {label(mk('edit'))}
-                      </button>
-                    )}
-                    <RowActions name={r.object} actions={[{ label: mt('analyse.history.delete', { name: r.object }), onSelect: () => setDeleting(r) }]} />
+                    <RowActions
+                      name={r.object}
+                      actions={[
+                        ...(r.result !== 'public' ? [{ label: mt('analyse.history.edit', { name: r.object }), destructive: false, onSelect: () => setEditing(r) }] : []),
+                        { label: mt('analyse.history.delete', { name: r.object }), onSelect: () => setDeleting(r) },
+                      ]}
+                    />
                   </td>
                 )}
               </tr>

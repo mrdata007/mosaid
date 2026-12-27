@@ -35,7 +35,7 @@ import {
   type TimeSource,
   type Typed,
 } from './logic';
-import { formatQty, RefusalLine, useHours } from './ui';
+import { formatQty, RefusalLine, useCount, useHours } from './ui';
 
 /**
  * One event id per body: a lost answer sent again with the same body reuses the id (the server answers the first
@@ -166,18 +166,19 @@ function Lines({ id, label, rubrics, lines, onChange, bad }: { id: string; label
 export function useTimeReadText() {
   const { t } = useTranslation('paie');
   const hours = useHours();
+  const some = useCount();
   return (p: Pick<Person, 'source'>): string | null => {
     const r = timeRead(p);
     if (!r) return null;
     if (r.kind === 'attendance') {
-      const base = t('read.attendance', { days: formatQty(r.fullDays), half: formatQty(r.halfDays) });
+      const base = t('read.attendance', { days: some('days', r.fullDays), half: some('halfDays', r.halfDays) });
       return r.overtimeMinutes > 0 ? `${base} ${t('read.overtime', { hours: hours(r.overtimeMinutes) })}` : base;
     }
     if (r.kind === 'presence') {
-      const base = t('read.presence', { days: formatQty(r.fullDays), half: formatQty(r.halfDays) });
+      const base = t('read.presence', { days: some('days', r.fullDays), half: some('halfDays', r.halfDays) });
       return r.overtimeMinutes > 0 ? `${base} ${t('read.presenceOvertime', { hours: hours(r.overtimeMinutes) })}` : base;
     }
-    if (r.kind === 'timesheets') return t('read.timesheets', { hours: hours(r.minutes), days: r.days });
+    if (r.kind === 'timesheets') return t('read.timesheets', { hours: hours(r.minutes), days: some('days', r.days) });
     if (r.kind === 'timesheets-ignored') return t('read.timesheetsIgnored');
     return t('read.manual');
   };
@@ -186,13 +187,14 @@ export function useTimeReadText() {
 /** W4-3 (1020, C8/E3): the proration of a partial month, in words ("du 10/04 au 30/04 : 18 jours ouvrables …"). */
 export function usePartialMonthText() {
   const { t, i18n } = useTranslation('paie');
+  const some = useCount();
   const date = (iso: string) =>
     new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
   return (p: Pick<Person, 'source'>): string | null => {
     const m = partialMonth(p);
     if (!m) return null;
-    return t('read.partialMonth', { from: date(m.from), to: date(m.to), working: m.workingDays, paid: formatQty(m.paidDays),
-      month: formatQty(m.monthDays), absence: formatQty(m.absenceDays) });
+    return t('read.partialMonth', { from: date(m.from), to: date(m.to), working: some('workingDays', m.workingDays), paid: formatQty(m.paidDays),
+      month: formatQty(m.monthDays), absence: some('removedDays', m.absenceDays) });
   };
 }
 

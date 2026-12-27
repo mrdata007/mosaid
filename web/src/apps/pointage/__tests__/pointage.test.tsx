@@ -573,7 +573,7 @@ describe('M-PT-12 État du mois', () => {
     expect(brahim).toHaveTextContent('Villa Anfa : 11 j + 2 ½ j');
     expect(screen.getByText(/2 ouvriers ont travaillé sans n° CNSS : Brahim Ouali, Rachid Fassi./)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/DH/);
-    expect(screen.getByText('novembre 2026')).toBeInTheDocument();
+    expect(screen.getByText('Novembre 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mois suivant' })).toBeDisabled();
     // 2026-12-18 info sweep: the limit stays written, how the days are counted is behind the "i"
     expect(screen.getByText(/la paie et les cotisations sont calculées à part/)).toBeVisible();
