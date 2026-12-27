@@ -24,6 +24,8 @@
 .o-calc-muted { color: var(--o-color-muted); font-style: italic; }
 .o-calc-unit { color: var(--o-color-muted); padding-inline-start: 4px; }
 .o-calc-formula { font-family: monospace; font-size: var(--mo-text-xs); }
+/* a formula is a text, not a figure: it starts at the left in both languages */
+.o-calc .o-field__input.o-calc-formula { text-align: left; }
 
 .o-calc-note {
   margin: 0;
@@ -282,7 +284,8 @@
 .o-calc-hint { margin: 4px 0 0; font-size: var(--mo-text-xs); }
 .o-calc-hint[data-stale] { opacity: 0.6; }
 .o-calc-quote-lines { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.o-calc-quote-lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; font-size: 0.875rem; }
+.o-calc-quote-lines li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 0.875rem; }
+.o-calc-quote-lines li > :first-child { grid-column: 1 / -1; } /* the name keeps a whole row: beside the figures it broke mid-word */
 .o-calc-checks ul { margin: 0; padding-inline-start: 16px; }
 .o-calc-checks a { display: inline-flex; align-items: center; min-block-size: 24px; text-decoration: underline; }
 .o-calc-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -543,7 +546,7 @@
 .o-calc-section__head > .o-calc-section__money { margin-inline-start: auto; }
 /* Lines: name beside its icon; quantity (with the computed result and source under it) gets the room; unit cost, then
    cost over price, right-aligned; the « value to type » note on its own row under the line */
-.o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 6.5rem 7.5rem var(--o-calc-touch); }
+.o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 8rem 7.5rem var(--o-calc-touch); }
 .o-calc-lines:not([data-price]) .o-calc-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) var(--o-calc-touch); }
 /* 2026-12-18 (Ali, live): with the side panel (1100 px and up) the name column is ~145 px and the wrapping row put the name
    box under its icon, one row lower than quantity / unit / price. A two-column grid instead: the icon keeps its own column,
@@ -567,7 +570,7 @@
 .o-calc-desk .o-calc-lines { container: calc-lines / inline-size; }
 @container calc-lines (width < 56rem) {
   .o-calc-lines .o-calc-line { grid-template-columns: minmax(0, 1fr) var(--o-calc-touch); }
-  .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1fr) 6.5rem 7.5rem var(--o-calc-touch); }
+  .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1fr) 8rem 7.5rem var(--o-calc-touch); }
   .o-calc-line > :nth-child(1) { grid-column: 1 / -2; grid-row: 1; }
   .o-calc-line > .o-calc-line__label > .o-field__input { max-inline-size: 30rem; }
   .o-calc-line > .o-calc-line__actions { grid-column: -2; grid-row: 1; }
@@ -575,6 +578,8 @@
   .o-calc-line__qty .o-calc-advanced { flex-basis: 100%; }
   .o-calc-line > .o-calc-line__cost { grid-column: 2; grid-row: 2; }
   .o-calc-line > .o-calc-line__money { grid-column: 3; grid-row: 2; }
+  /* what follows the figures (« Produit fabriqué », a price hint, a picker) takes its own row, never the menu's narrow column */
+  .o-calc-line:not(.o-calc-line--head) > :not(.o-calc-line__label, .o-calc-line__qty, .o-calc-line__cost, .o-calc-line__money, .o-calc-line__actions) { grid-column: 1 / -1; justify-self: start; padding-inline-start: calc(28px + var(--mo-s-3)); }
   .o-calc-line--head > :nth-child(1) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .o-calc-line--head > :is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { grid-row: 1; }
   .o-calc-line--head > :nth-child(3) { grid-column: 2; }

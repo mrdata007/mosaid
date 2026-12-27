@@ -63,7 +63,7 @@ const FOCUS_PRICE = 'calc-focus-price';
 let pendingPriceFocus: string | null = null;
 
 /** An input saved when left (blur or Enter), only when changed. */
-function CommitInput({ value, onCommit, label, numeric, className, disabled, priceField }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; className?: string; disabled?: boolean; priceField?: boolean }) {
+function CommitInput({ value, onCommit, label, numeric, ltr, className, disabled, priceField }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; ltr?: boolean; className?: string; disabled?: boolean; priceField?: boolean }) {
   const [v, setV] = useState(value);
   // the saved value changed (after a save or a reload): show it (state adjusted during render, no effect)
   const [shown, setShown] = useState(value);
@@ -81,7 +81,7 @@ function CommitInput({ value, onCommit, label, numeric, className, disabled, pri
       data-price-field={priceField || undefined}
       value={v}
       disabled={disabled}
-      dir={numeric ? 'ltr' : undefined}
+      dir={numeric || ltr ? 'ltr' : undefined}
       inputMode={numeric ? 'decimal' : undefined}
       autoComplete="off"
       onChange={(e) => setV(e.target.value)}
@@ -592,9 +592,11 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
         ))}
         <details className="o-calc-advanced">
           <summary>{t('editor.advanced')}</summary>
-          <bdi dir="ltr" className="o-calc-formula">{l.qtyFormula}</bdi>
-          {perms.has('calc.templates') && !ro && (
-            <CommitInput value={l.qtyFormula} label={t('editor.formula')} onCommit={(v) => v.trim() && void s.line(l, { qtyFormula: v.trim() })} />
+          {/* who may change it reads it in the field: never the same formula twice */}
+          {perms.has('calc.templates') && !ro ? (
+            <CommitInput value={l.qtyFormula} label={t('editor.formula')} className="o-calc-formula" ltr onCommit={(v) => v.trim() && void s.line(l, { qtyFormula: v.trim() })} />
+          ) : (
+            <bdi dir="ltr" className="o-calc-formula">{l.qtyFormula}</bdi>
           )}
         </details>
       </span>
