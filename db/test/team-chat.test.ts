@@ -330,7 +330,7 @@ describe('somebody who leaves the company', () => {
 
   it('a group whose person in charge left is run by the oldest seat still there', async () => {
     const g = await one<string>(a('rh'), 'SELECT app.team_chat_group_create($1, $2, $3::uuid[])::text AS v', [randomUUID(), 'Paie', [A.userIds.achats, A.userIds.finance]]);
-    const runs = async (who: string) => (await as<{ admin_user_id: string }>(a(who), 'SELECT admin_user_id FROM app.team_chat_get($1)', [g]))[0]!.admin_user_id;
+    const runs = async (who: Parameters<typeof a>[0]) => (await as<{ admin_user_id: string }>(a(who), 'SELECT admin_user_id FROM app.team_chat_get($1)', [g]))[0]!.admin_user_id;
     expect(await runs('achats')).toBe(A.userIds.rh);
     await expect(as(a('achats'), 'SELECT app.team_chat_group_rename($1, $2)', [g, 'x'])).rejects.toThrow('forbidden_role');
     await admin('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.rh]);

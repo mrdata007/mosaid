@@ -80,7 +80,8 @@ describe('login and effective permissions', () => {
           [A.companyId, A.userIds.rh],
         ),
       );
-      const want = template.map((r) => r.code).sort();
+      // 1628: Messages is off until the owner turns it on
+      const want = template.map((r) => r.code).filter((code) => !code.startsWith('team_chat.')).sort();
       expect(want).toEqual(expect.arrayContaining(['employees.view', 'wages.edit']));
       expect(perms.status).toBe(200);
       expect(want.filter(code => code.startsWith('payroll.')).length).toBe(4);
@@ -98,7 +99,7 @@ describe('login and effective permissions', () => {
     const company = await seedCompany(t, 'Essai RH');
     const owner = await ownerPhone(t, h.app, company.companyId, company.userIds.owner, '738206');
     const rh = await enrolAndLogin(h.app, await codeFor(h.app, owner.token!, company.userIds.rh), '915780');
-    const granted = [...TEMPLATE_ROLES.rh].sort();
+    const granted = TEMPLATE_ROLES.rh.filter((code) => !code.startsWith('team_chat.')).sort(); // 1628: Messages starts off
     const ordinary = granted.filter(code => !code.startsWith('payroll.'));
     expect(granted.length - ordinary.length).toBe(4);
     const expectPermissions = async (expected: string[]) => {

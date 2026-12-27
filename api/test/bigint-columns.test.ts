@@ -28,6 +28,12 @@ const REVIEWED = [
   'projects.cost_lines',
   'projects.journal',
   'receivables.aging',
+  // 1628: message numbers and unread counts (bigint), mapped with int() = Number().
+  'team_chat.list',
+  'team_chat.monitor_list',
+  'team_chat.monitor_thread',
+  'team_chat.state',
+  'team_chat.thread',
   'tender_lines.price_from_calc',
   'tender_lines.price_from_estimate',
   'tenders.aggregate',
