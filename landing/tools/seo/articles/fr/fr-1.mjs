@@ -6,6 +6,9 @@ const DELAIS = 'Décret n° 2-16-344 fixant les délais de paiement et les inté
 const PROJET = 'Projet de décret modifiant le décret n° 2-22-431 (non adopté à la date de la page) — JuriThèque — https://juritheque.com/fr/guides/reforme-marches-publics-maroc — consulté le 2026-11-27';
 const CDG = 'Demande de constitution de cautionnement provisoire et notice au verso — Caisse de Dépôt et de Gestion — https://www.cdg.ma/sites/default/files/1_demande_de_constitution_cautionnement_provisoire__0.pdf — consulté le 2026-11-27';
 
+const CDG_DEF_REQ = 'Demande de constitution de cautionnement définitif (IMP-CD 1) — Caisse de Dépôt et de Gestion — https://www.cdg.ma/sites/default/files/demande_de_constitution_de_cautionnement_definitif.pdf — consulté le 2026-12-27';
+const CDG_DEF_ATT = 'Attestation de constitution de cautionnement définitif (IMP-ACCD 1) — Caisse de Dépôt et de Gestion — https://www.cdg.ma/sites/default/files/attestation_de_constitution_de_cautionnement_definitif.pdf — consulté le 2026-12-27';
+
 export default [
   {
     slug: 'repondre-appel-offres-maroc',
@@ -149,7 +152,7 @@ export default [
     slug: 'caution-definitive-retenue-garantie',
     title: 'Caution définitive et retenue de garantie : taux et calcul',
     description: 'Sauf clause du CPS : caution définitive de 3 % du marché sous 20 jours, retenue de 10 % par acompte plafonnée à 7 %, rendues à la réception définitive.',
-    modified: '2026-12-17',
+    modified: '2026-12-27',
     h1: 'Caution définitive et retenue de garantie au Maroc : taux, calcul et mainlevée',
     lead: 'Sauf clause contraire du CPS, le cautionnement définitif vaut 3 % du montant initial du marché et se constitue dans les 20 jours suivant la notification de l’approbation ; la retenue de garantie prélève 10 % de chaque acompte jusqu’à 7 % du marché. Les deux sont libérés à la réception définitive.',
     crumb: 'Caution définitive et retenue',
@@ -162,6 +165,8 @@ export default [
       { k: 'retenue de garantie marché public', intent: 'informationnel' },
       { k: 'mainlevée caution définitive', intent: 'informationnel' },
       { k: 'caution de retenue de garantie', intent: 'transactionnel' },
+      { k: 'caution définitive cdg', intent: 'transactionnel' },
+      { k: 'attestation de constitution de cautionnement définitif', intent: 'informationnel' },
     ],
     sections: [
       {
@@ -177,8 +182,15 @@ export default [
 <p>La caution définitive des marchés publics au Maroc peut prendre la forme d’une caution personnelle et solidaire d’un établissement agréé. Depuis le 1er juillet 2024, la dématérialisation prévue par l’arrêté n° 1692-23 couvre aussi cette garantie et celles qui remplacent la retenue.</p>`,
       },
       {
+        id: 'cdg', h2: 'Caution définitive à la CDG et attestation de constitution', toc: 'Caution définitive CDG',
+        body: `<p>Une entreprise choisit entre une <strong>banque agréée</strong> (caution personnelle et solidaire, qui évite d’immobiliser de la trésorerie moyennant des frais bancaires) et un dépôt réel de <strong>caution définitive CDG</strong> en numéraire ou en valeurs, par exemple si sa ligne bancaire est saturée. Selon l’article 2 du dahir n° 1-59-074 du 10 février 1959 cité sur les formulaires officiels de la Caisse de Dépôt et de Gestion, la CDG reçoit exclusivement les cautionnements réels des marchés publics ; les sommes déposées produisent en outre une rémunération nette d’impôts lors du remboursement.</p>
+<p><strong>Étapes et documents pour déposer à la CDG :</strong></p>
+<ol><li>Remplir le formulaire officiel <em>Demande de constitution de cautionnement définitif</em> (IMP-CD 1) : identité ou raison sociale, adresse, CIN, identifiant fiscal, montant en chiffres et en lettres, administration bénéficiaire et référence exacte du marché.</li><li>Effectuer le versement soit au siège de la CDG à Rabat (Caissier Général, place Moulay El Hassan), soit auprès d’une trésorerie régionale, préfectorale ou provinciale agissant comme correspondant de la CDG.</li><li>Conserver les deux justificatifs remis : le <strong>récépissé de versement</strong> et l’<strong>attestation de constitution de cautionnement définitif</strong> (IMP-ACCD 1), adressée au maître d’ouvrage. Ce document officiel précise qu’il « ne fait qu’une seule et même chose avec le récépissé de versement ».</li></ol>
+<p><strong>Récupérer les fonds :</strong> contrairement au cautionnement provisoire, le cautionnement définitif est remboursé <strong>uniquement par les services de la CDG</strong> (et non par le comptable du Trésor local). Il faut produire la mainlevée du maître d’ouvrage et l’original du récépissé de versement (en cas de perte, une déclaration de perte auprès des autorités compétentes ; si le maître d’ouvrage a joint le titre aux pièces de dépense, une attestation de sa part est exigée). Le remboursement s’effectue par virement sur RIB à 24 chiffres, chèque CDG ou paiement auprès du comptable pour les personnes physiques, intérêts nets inclus.</p>`,
+      },
+      {
         id: 'retenue', h2: 'Calcul de la retenue de garantie', toc: 'Calcul',
-        body: `<p>Le calcul de la retenue de garantie d’un marché public au Maroc part des acomptes. À défaut de clause différente, chaque acompte est payé après retenue d’un dixième. La retenue cesse de croître lorsqu’elle atteint 7 % du montant initial, augmenté le cas échéant des <a href="articles/avenant-marche-public-travaux.html">avenants du marché</a>. Le CPS peut aussi prévoir un paiement sans retenue.</p>
+        body: `<p>Le calcul de la retenue de garantie d’un marché public au Maroc part des acomptes. À défaut de clause différente, chaque acompte est payé après retenue d’un dixième. La retenue cesse de croître lorsqu’elle atteint 7 % du montant initial, augmenté le cas échéant des <a href="articles/avenant-marche-public-travaux.html">avenants du marché</a> (voir notre <a href="modeles/modele-avenant-marche-public.html">modèle d’avenant Word</a>). Le CPS peut aussi prévoir un paiement sans retenue.</p>
 <p><strong>Exemple inventé :</strong> marché de 1 500 000 DH toutes taxes comprises, sans avenant. Le cautionnement définitif est de 45 000 DH et le plafond de retenue de 105 000 DH.</p>
 <table><thead><tr><th>Acompte</th><th>Travaux de la période</th><th>Retenue</th><th>Retenue cumulée</th><th>Net</th></tr></thead><tbody><tr><td>1</td><td>300 000</td><td>30 000</td><td>30 000</td><td>270 000</td></tr><tr><td>2</td><td>500 000</td><td>50 000</td><td>80 000</td><td>450 000</td></tr><tr><td>3</td><td>400 000</td><td>25 000</td><td>105 000</td><td>375 000</td></tr><tr><td>4</td><td>300 000</td><td>0</td><td>105 000</td><td>300 000</td></tr></tbody></table>
 <p>Au troisième acompte, un dixième ferait 40 000 DH, mais seuls 25 000 DH manquent pour atteindre le plafond. L’exemple ignore les avances, la révision des prix et les pénalités, qui modifient un décompte réel. Refaites le calcul avec vos chiffres dans notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie</a> ; la retenue s’inscrit sur chaque <a href="articles/attachements-decomptes-travaux.html">décompte provisoire</a>.</p>`,
@@ -205,9 +217,11 @@ export default [
       ['La retenue de garantie est-elle toujours de 10 % ?', 'C’est la règle du CCAG-Travaux à défaut de stipulation différente, avec un plafond de 7 % du montant initial augmenté des avenants. Le cahier des prescriptions spéciales peut prévoir autre chose : lisez-le avant de chiffrer.'],
       ['Peut-on récupérer la retenue à la réception provisoire ?', 'Selon le CCAG-Travaux, la restitution intervient à la réception définitive, ou au prorata en cas de réceptions définitives partielles. Un remplacement par caution peut en revanche éviter l’immobilisation de trésorerie.'],
       ['Ces règles valent-elles pour un chantier privé ?', 'Non. Elles concernent les marchés publics soumis au CCAG-Travaux. En privé, la retenue et les garanties résultent du contrat signé entre les parties.'],
+      ['À quoi sert l’attestation de constitution de cautionnement définitif de la CDG ?', 'Délivrée avec le récépissé de versement (modèle IMP-ACCD 1), elle prouve au maître d’ouvrage que le cautionnement définitif réel a bien été déposé à la CDG ou auprès d’une trésorerie correspondante.'],
+      ['Une trésorerie locale peut-elle rembourser une caution définitive CDG ?', 'Non. D’après les formulaires officiels CDG (IMP-CD 1 et IMP-ACCD 1), la restitution du cautionnement définitif relève exclusivement des services de la CDG, sur mainlevée du maître d’ouvrage et récépissé original.'],
     ],
     related: ['cautionnement-provisoire', 'penalites-retard-reception-travaux', 'attachements-decomptes-travaux'],
-    sources: [CCAGT, DELAIS, DEMAT],
+    sources: [CCAGT, DELAIS, DEMAT, CDG_DEF_REQ, CDG_DEF_ATT],
   },
   {
     slug: 'lire-cps-reglement-consultation',
@@ -240,8 +254,8 @@ export default [
       },
       {
         id: 'cps', h2: 'Le CPS : vos obligations pendant le marché', toc: 'CPS',
-        body: `<p>Le CPS d’un marché public au Maroc fixe les clauses propres à ce marché. Il doit au moins traiter le mode de passation, les parties, l’objet et le lieu, l’ordre de priorité des pièces, le prix, le délai d’exécution, les conditions de réception, de règlement, d’avances et de résiliation. Il peut déroger au cahier des clauses administratives générales, et doit alors indiquer les articles concernés. Le reste du CCAG s’applique sans être recopié.</p>
-<p>Pour des travaux, plusieurs valeurs du CCAG-Travaux jouent « sauf stipulation différente » : relevez systématiquement ce que votre CPS en fait.</p>
+        body: `<p>Le CPS d’un marché public au Maroc fixe les clauses propres à ce marché. Il doit au moins traiter le mode de passation, les parties, l’objet et le lieu, l’ordre de priorité des pièces, le prix, le délai d’exécution, les conditions de réception, de règlement, d’avances et de résiliation. Il peut déroger au cahier des clauses administratives générales, et doit alors indiquer les articles concernés. Le reste du CCAG s’applique sans être recopié (pour les études et maîtrise d’œuvre, voir le <a href="articles/ccag-emo-maroc.html">CCAG-EMO au Maroc</a>).</p>
+<p>Pour des travaux, plusieurs valeurs du <a href="guides/ccag-travaux-maroc.html">CCAG-Travaux</a> jouent « sauf stipulation différente » : relevez systématiquement ce que votre CPS en fait.</p>
 <table><thead><tr><th>Sujet</th><th>Valeur du CCAG-T à défaut de clause</th><th>Question de lecture</th></tr></thead><tbody><tr><td>Cautionnement définitif</td><td>3 % du montant initial</td><td>Le taux est-il différent ?</td></tr><tr><td>Retenue de garantie</td><td>10 % des acomptes, plafond 7 %</td><td>Est-elle maintenue ?</td></tr><tr><td>Pénalité de retard</td><td>1/1000 du montant par jour, plafond 8 %</td><td>Quel taux, quels délais partiels ?</td></tr><tr><td>Délai de garantie</td><td>12 mois</td><td>Est-il allongé ?</td></tr></tbody></table>
 <p>Regardez aussi la <a href="guides/revision-prix-marches-btp-index-bat6.html">formule de révision des prix et le barème d’indexation</a>, les approvisionnements payables, les garanties particulières, les assurances et la clause de main-d’œuvre locale, dont le taux est fixé par le CPS dans la limite de 20 % de l’effectif requis.</p>`,
       },
@@ -292,7 +306,7 @@ export default [
         id: 'composition', h2: 'Ce que comprend l’offre', toc: 'Composition',
         body: `<p>L’offre financière d’un marché public au Maroc comprend l’acte d’engagement et, pour un marché à prix unitaires, le bordereau des prix et le détail estimatif, parfois réunis en un seul bordereau des prix-détail estimatif. Pour un marché à prix global, il s’agit du bordereau du prix global et de la décomposition du montant global. S’ajoutent, quand le dossier les demande, le sous-détail des prix et le bordereau des prix pour approvisionnements.</p>
 <p>Partez toujours du modèle remis dans le dossier. Le bordereau des prix-détail estimatif, que l’on appelle aussi bordereau des prix estimatif, se remplit ligne par ligne sans en changer la forme. Pour vous entraîner ou contrôler vos totaux, notre <a href="modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html">modèle Excel de BPDE</a> calcule le HT, la TVA et le TTC. L’acte d’engagement d’un marché public, lui, vous lie sur le prix total.</p>
-<p>La différence a des effets pendant l’exécution. À prix unitaires, les sommes dues résultent des quantités réellement exécutées. À prix global, le forfait couvre les prestations prévues, même si une quantité de la décomposition était mal estimée.</p>`,
+<p>La différence a des effets pendant l’exécution. À prix unitaires, les sommes dues résultent des quantités réellement exécutées. À prix global, le forfait couvre les prestations prévues, même si une quantité de la décomposition était mal estimée. Si un ouvrage imprévu n’apparaît dans aucun poste du bordereau en cours de chantier, consultez notre guide sur les <a href="articles/travaux-hors-bordereau-marche-public.html">travaux hors bordereau et prix nouveaux</a>.</p>`,
       },
       {
         id: 'construire', h2: 'Construire un prix unitaire', toc: 'Prix unitaire',
