@@ -50,6 +50,7 @@ import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, Suppli
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
+import { showStubs } from '../../views/replica';
 
 const b = (s: string) => `compta:bills.${s}` as LabelKey;
 /** The list asks for totals.openingCentimes (opt-in: a tab on an older bundle keeps the old totals shape). */
@@ -93,7 +94,7 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 120, danger: late, info: draftRow },
     { id: 'reference', labelKey: b('columns.reference'), widget: 'text', priority: 1, value: otherRef, optional: 'show', width: 84, info: draftRow },
     // Mosaid: "Sans pièce" until the scan is attached (Ali 2026-11-18)
-    { id: 'file', labelKey: b('columns.file'), widget: 'badge', priority: 1, value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', width: 100 },
+    { id: 'file', labelKey: b('columns.file'), widget: 'badge', priority: 1, value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', singleLineBadge: !showStubs(), width: 100 },
     { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.kind === 'opening' ? null : r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
     { id: 'total', labelKey: b('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 111, info: draftRow },
     { id: 'open', labelKey: b('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 111, needs: ['supplier_payments.view'] },

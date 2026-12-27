@@ -356,9 +356,7 @@ export const MOVES_LIST = defineList({
     { id: 'unit', labelKey: h('columns.unit'), widget: 'text', value: (r) => unitLabel(r.unitCode), width: 70 },
     { id: 'value', labelKey: h('columns.value'), widget: 'money', value: (r) => r.valueCentimes, optional: 'hide', width: 120, needs: ['stock_value.view'] },
     { id: 'reason', labelKey: h('columns.reason'), widget: 'text', value: (r) => r.reason, optional: 'hide', width: 180 },
-    { id: 'status', labelKey: 'inventaire:picking.columns.status', widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!,
-      // the Arabic word is longer; French keeps the room for the location
-      get width() { return showStubs() ? 70 : i18n.dir() === 'rtl' ? 150 : 100; } },
+    { id: 'status', labelKey: 'inventaire:picking.columns.status', widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, singleLineBadge: !showStubs(), width: showStubs() ? 70 : 100 },
   ],
   search: {
     filters: [
