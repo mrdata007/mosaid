@@ -323,10 +323,7 @@
     "attachments": "المرفقات",
     "followers": "عرض المتابعين",
     "followerCount": "{{count}}",
-    "short": {
-      "search": "بحث",
-      "followers": "المتابعون"
-    },
+    "short": { "search": "بحث", "followers": "المتابعون" },
     "follow": "متابعة",
     "following": "متابِع",
     "unfollow": "إلغاء المتابعة",
@@ -627,14 +624,7 @@
       "empty": "لا توجد بيانات للعرض",
       "tooltip": "{{measure}}: {{value}}",
       "singleMonth": "{{measure}}: شهر واحد فقط به بيانات، {{month}}",
-      "short": {
-        "bar": "أعمدة",
-        "line": "خطي",
-        "pie": "دائري",
-        "stacked": "مكدّس",
-        "desc": "تنازلي",
-        "asc": "تصاعدي"
-      }
+      "short": { "bar": "أعمدة", "line": "خطي", "pie": "دائري", "stacked": "مكدّس", "desc": "تنازلي", "asc": "تصاعدي" }
     }
   },
   "calendar": {

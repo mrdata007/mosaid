@@ -716,7 +716,7 @@ describe('timesheets', () => {
     const panel = await screen.findByRole('tabpanel');
     const validated = await within(panel).findByText('Relevé cuisine');
     const tr = validated.closest('tr')!;
-    expect(within(tr).getByRole('img', { name: 'Validé' })).toBeInTheDocument();
+    expect(within(tr).getByRole('img', { name: 'Validée' })).toBeInTheDocument();
     expect(within(tr).queryByRole('button')).toBeNull();
   });
 });
@@ -725,7 +725,7 @@ describe('G12: one status for a task (its board column)', () => {
   it('pure: the status words are the column, with Annulé beside it only for a cancelled task', () => {
     expect(stageText({ stageName: 'À faire', state: 'in_progress' })).toBe('À faire');
     expect(stageText({ stageName: 'Terminé', state: 'done' })).toBe('Terminé');
-    expect(stageText({ stageName: 'En cours', state: 'cancelled' })).toBe('En cours · Annulé');
+    expect(stageText({ stageName: 'En cours', state: 'cancelled' })).toBe('En cours · Annulée');
   });
 
   it('the form shows the column the board shows ("À faire", no second "État"); choosing "En cours" moves the card (tasks.set_stage only)', async () => {

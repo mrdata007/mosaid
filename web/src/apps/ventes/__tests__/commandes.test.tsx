@@ -63,7 +63,7 @@ describe('Commandes list (V-05)', () => {
     expect(screen.getByText('Commandes clients')).toBeInTheDocument();
     expect(screen.getAllByText(/^BC-2026-0\d{3}$/).length).toBe(80);
     expect(screen.getAllByText('À facturer', { selector: '.o-badge' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Entièrement facturé', { selector: '.o-badge' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Entièrement facturée', { selector: '.o-badge' }).length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'À facturer' }));
     const toInvoice = demoOrders().filter((o) => o.invoiceStatus === 'to_invoice').length;
@@ -112,7 +112,7 @@ describe('Order form (V-03 order states)', () => {
     expect(await screen.findByRole('link', { name: /Factures\s*1/ })).toHaveAttribute('href', '/a/ventes/factures/00000000-0000-4000-8000-000000003960');
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
     // the invoice status in words, the list's chip
-    expect(screen.getByText('Entièrement facturé', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'ok');
+    expect(screen.getByText('Entièrement facturée', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'ok');
   });
 
   it('fully invoiced, nothing left to do: no action is promoted to the filled / pinned button', async () => {
@@ -123,9 +123,9 @@ describe('Order form (V-03 order states)', () => {
 
   it('cancelled: the Annulé step is current; only Aperçu (no Annuler, no Mettre en devis, no lock), even with the setting on', async () => {
     const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.cancelled}`, { lockSetting: true });
-    expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Annulée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     // next to the number: the word with the red square, not only the step dot
-    expect(screen.getByText('Annulé', { selector: '.o-sheet__badge' }).querySelector('.mo-shape')).toHaveAttribute('data-s', 'danger');
+    expect(screen.getByText('Annulée', { selector: '.o-sheet__badge' }).querySelector('.mo-shape')).toHaveAttribute('data-s', 'danger');
     expect(document.querySelector('.o-sheet__title-chip')).toBeNull();
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
@@ -205,7 +205,7 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
-    expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Annulée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(calls('orders.cancel').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
     // the BC number stays
     expect(screen.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeInTheDocument();

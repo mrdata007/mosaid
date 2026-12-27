@@ -315,10 +315,7 @@
     "attachments": "Pièces jointes",
     "followers": "Afficher les abonnés",
     "followerCount": "{{count}}",
-    "short": {
-      "search": "Rechercher",
-      "followers": "Abonnés"
-    },
+    "short": { "search": "Rechercher", "followers": "Abonnés" },
     "follow": "Suivre",
     "following": "Abonné",
     "unfollow": "Se désabonner",
@@ -607,14 +604,7 @@
       "empty": "Aucune donnée à afficher",
       "tooltip": "{{measure}} : {{value}}",
       "singleMonth": "{{measure}} : un seul mois avec des données, {{month}}",
-      "short": {
-        "bar": "Barres",
-        "line": "Linéaire",
-        "pie": "Circulaire",
-        "stacked": "Empilé",
-        "desc": "Décroissant",
-        "asc": "Croissant"
-      }
+      "short": { "bar": "Barres", "line": "Linéaire", "pie": "Circulaire", "stacked": "Empilé", "desc": "Décroissant", "asc": "Croissant" }
     }
   },
   "calendar": {
