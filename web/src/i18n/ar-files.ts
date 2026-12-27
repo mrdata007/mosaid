@@ -29,6 +29,7 @@ export const AR_LOADERS: Record<LazyNamespace, () => Promise<{ default: Record<s
   paie: () => import('./ar/paie.json'),
   calc: () => import('./ar/calc.json'),
   capture: () => import('./ar/capture.json'),
+  messages: () => import('./ar/messages.json'),
   offline: () => import('./ar/offline.json'),
 };
 
@@ -57,6 +58,7 @@ export const SCREEN_NAMESPACES: Record<string, LazyNamespace[]> = {
   inbox: ['inbox', 'views'],
   capture: ['capture', 'views'],
   poste: ['poste', 'views'],
+  messages: ['messages', 'views'],
   paie: ['paie', 'views'],
   calculateur: ['calc', 'views'],
 };

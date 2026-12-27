@@ -44,6 +44,7 @@ import { TENDERS_OPS } from './ops/tenders.js';
 import { NOTICES_OPS } from './ops/notices.js';
 import { RECO_OPS } from './ops/reco.js';
 import { MARCHE_FOLDERS_OPS } from './ops/marche-folders.js';
+import { TEAM_CHAT_OPS } from './ops/team-chat.js';
 import { NOTICE_AI_OPS } from './ops/notice-ai.js';
 import { WHOLESALE_OPS } from './ops/wholesale.js';
 import { MAIL_OPS } from './ops/mail.js';
@@ -108,6 +109,7 @@ export * from './ops/contracts.js';
 export * from './ops/notices.js';
 export * from './ops/reco.js';
 export * from './ops/marche-folders.js';
+export * from './ops/team-chat.js';
 export * from './ops/notice-ai.js';
 export * from './ops/reco-geo.js';
 export * from './ops/wholesale.js';
@@ -306,6 +308,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CALC_AI_OPS,
   // Calculateur phase 2d (1421): opportunities.calcs / opportunities.create_calc / calc.stats
   ...CALC_CRM_OPS,
+  // Messages (1628)
+  ...TEAM_CHAT_OPS,
 ];
 
 export * from './procurement.js';

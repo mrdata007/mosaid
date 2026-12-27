@@ -26,6 +26,8 @@ const REASONS: [FailureCode, RegExp, RegExp][] = [
   ['already_decided', /déjà été traité/, /من قبل/],
   ['invalid_transition', /pas possible dans l'état actuel/, /غير ممكن في الحالة الحالية/],
   ['over_invoiced', /dépasse ce qui reste à facturer/, /يتجاوز ما تبقى للفوترة/],
+  ['team_chat_off', /Messages est désactivé/, /الرسائل غير مفعّلة/],
+  ['team_chat_person_gone', /ne fait plus partie de la société/, /لم يعد في الشركة/],
   ['bank_matched', /rapprochée d’une ligne de relevé bancaire/, /مع سطر في كشف البنك/],
 ];
 const refusal = (code: FailureCode, status = 409) => new ApiFailure(status, code);

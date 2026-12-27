@@ -60,7 +60,7 @@ describe('template roles from template_role_permissions (0019)', () => {
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
     // 1300: + payments.propose (every template holding payments.record).
-    expect(office.length).toBe(13 + 12 + 1 + 1 + 1);
+    expect(office.length).toBe(13 + 12 + 1 + 1 + 1 + 1); // 1628: + team_chat.use
     const payrollCodes = PERMISSION_CODES.filter((code) => code.startsWith('payroll.'));
     expect(payrollCodes).toHaveLength(6);
     const excluded = new Set([
@@ -69,6 +69,8 @@ describe('template roles from template_role_permissions (0019)', () => {
       ...payrollCodes,
       // 1400: the Calculateur codes, owner only by default
       'calc.use', 'calc.price', 'calc.templates',
+      // 1628: reading other people's messages, owner only by default
+      'team_chat.monitor',
     ]);
     const admin = sorted(await codes('admin'));
     expect(admin).toEqual(sorted(PERMISSION_CODES.filter((code) => !excluded.has(code))));
@@ -87,7 +89,8 @@ describe('template roles from template_role_permissions (0019)', () => {
     // Migration 1221 (W5-5c) adds inbox.manage (template: admin; owner has all) (+1).
     // Migration 1300 adds payments.propose (connector-safe draft code; templates holding payments.record) (+1).
     // Migration 1400 adds the three Calculateur de devis codes (calc.use, calc.price, calc.templates; no template) (+3).
-    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1 + 1 + 1 + 3);
+    // Migration 1628 adds the two Messages codes (team_chat.use in the office templates, team_chat.monitor in none) (+2).
+    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1 + 1 + 1 + 3 + 2);
     expect(admin).toHaveLength(PERMISSION_CODES.length - excluded.size);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {

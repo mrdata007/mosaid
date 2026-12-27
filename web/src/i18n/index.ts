@@ -35,6 +35,7 @@ import type assistant from './fr/assistant.json';
 import type paie from './fr/paie.json';
 import type calc from './fr/calc.json';
 import type capture from './fr/capture.json';
+import type messages from './fr/messages.json';
 import type offline from './fr/offline.json';
 // The admin dashboard's catalogue (its own entry, src/admin/i18n.ts): typed here only, never loaded by the app.
 import type admin from './fr/admin.json';
@@ -65,6 +66,7 @@ type LazyCatalogues = {
   paie: typeof paie;
   calc: typeof calc;
   capture: typeof capture;
+  messages: typeof messages;
   offline: typeof offline;
 };
 export type LazyNamespace = keyof LazyCatalogues;

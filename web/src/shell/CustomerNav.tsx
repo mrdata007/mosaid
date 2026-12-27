@@ -115,7 +115,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     // a detail opened in the address (an import, a Checker case, a Paramètres section): back closes it
     const detail = params.has('import')
       ? 'import'
-      : app?.id === 'verification' && params.has('c')
+      : (app?.id === 'verification' || app?.id === 'messages') && params.has('c')
         ? 'c'
         : app?.id === 'parametres' && params.has('section')
           ? 'section'

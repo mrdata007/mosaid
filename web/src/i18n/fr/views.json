@@ -53,6 +53,8 @@
   },
   "refusals": {
     "over_invoiced": "Le montant dépasse ce qui reste à facturer : vérifiez les quantités.",
+    "team_chat_off": "Messages est désactivé dans votre société : le propriétaire peut l'activer dans Paramètres.",
+    "team_chat_person_gone": "Cette personne ne fait plus partie de la société ou n'a plus accès à Messages.",
     "draft_changed": "Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.",
     "duplicate_partner": "Une autre fiche a déjà cet ICE ou ce nom : cherchez-la dans la liste (archivées comprises).",
     "invalid_ice": "Cet ICE n'est pas accepté : il doit avoir 15 chiffres, et pas un seul chiffre répété. Vérifiez le numéro.",
@@ -324,6 +326,11 @@
     "editFollower": "Modifier l'abonnement",
     "removeFollower": "Retirer cet abonné",
     "notePlaceholder": "Enregistrer une note interne…",
+    "mention": {
+      "list": "Collègues à prévenir",
+      "hint": "Écrivez @ pour prévenir un collègue. Les abonnés sont prévenus aussi.",
+      "nobody": "Aucun autre collègue ne peut ouvrir ce document."
+    },
     "messagePlaceholder": "Envoyer un message aux abonnés…",
     "publish": "Publier",
     "send": "Envoyer",
@@ -461,7 +468,8 @@
       "document": "Document",
       "opportunity": "Opportunité",
       "calc_estimate": "Calcul de devis",
-      "public_contract": "Marché"
+      "public_contract": "Marché",
+      "marche_folder": "Dossier"
     },
     "recordStatus": {
       "quote": {

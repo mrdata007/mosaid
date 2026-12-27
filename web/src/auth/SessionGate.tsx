@@ -4,7 +4,6 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import type { Transport } from '../api/transport';
 import { ApiProvider } from '../api/query';
 import { FacePickerPage } from './FacePickerPage';
-import { PasswordResetPage } from './PasswordResetPage';
 import { RecoveryPage } from './RecoveryPage';
 import { ConsentNoDevicePage, isConsentPath } from '../connect/ConsentNoDevice';
 import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionErrorPage, SessionExpiredPage, SessionLoading } from './pages';
@@ -15,6 +14,8 @@ import { TermsGate } from '../terms/TermsGate';
 
 // the e-mailed activation link, used once per account: its own chunk (bundle budget)
 const ActivatePage = lazy(() => import('./ActivatePage').then((m) => ({ default: m.ActivatePage })));
+// a forgotten password, rarely opened: its own chunk too
+const PasswordResetPage = lazy(() => import('./PasswordResetPage').then((m) => ({ default: m.PasswordResetPage })));
 
 function Gate({ children }: { children: ReactNode }) {
   const s = useSession();
@@ -51,7 +52,11 @@ function Gate({ children }: { children: ReactNode }) {
     case 'recover':
       return <RecoveryPage />;
     case 'reset':
-      return <PasswordResetPage />;
+      return (
+        <Suspense fallback={<SessionLoading />}>
+          <PasswordResetPage />
+        </Suspense>
+      );
     case 'signed_in':
       return (
         <ApiProvider client={s.client}>

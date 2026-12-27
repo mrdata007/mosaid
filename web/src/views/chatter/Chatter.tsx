@@ -44,6 +44,7 @@ import { ActivityDialog } from './ActivityDialog';
 import { Thread, type ThreadItem, type ChatterWords } from './Thread';
 import { DateInput } from '../form/DateInput';
 import { formatDateValue } from '../list/widgets';
+import { useMentions, useNotesRead } from './mentions';
 import { mayDeleteNote } from './notes';
 import { initial } from './time';
 import './chatter.css';
@@ -72,12 +73,18 @@ export function Chatter({ record, now: fixedNow, documents, words }: {
   const setDocsOpen = documents?.setOpen ?? setLocalOpen;
   const queryClient = useQueryClient();
   const session = useSession();
-  const canSeeDocs = usePermissions().has('drive.view');
+  // a Marché folder has no documents of its own: they sit on its contract, its invoices, its expenses
+  const canSeeDocs = usePermissions().has('drive.view') && record.recordType !== 'marche_folder';
+  // come from a line of Messages › Notes: straight to the notes
+  const top = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash === '#notes') top.current?.scrollIntoView?.({ block: 'start' });
+  }, [record.recordId]);
   const refresh = () => queryClient.invalidateQueries({ predicate: (x) => CHATTER_READS.some((op) => x.queryKey[0] === op.name) });
 
   const canPost = summary.data?.canPost ?? false;
   return (
-    <section className="o-chatter" aria-label={t('chatter.label')}>
+    <section ref={top} className="o-chatter" aria-label={t('chatter.label')}>
       <div className="o-chatter__topbar">
         <div className="o-chatter__buttons">
           {showStubs() && (
@@ -211,6 +218,7 @@ function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; aut
   useEffect(() => {
     box.current?.focus();
   }, []);
+  const mention = useMentions({ record, body, setBody, box });
   const empty = body.trim() === '';
 
   const publish = async () => {
@@ -218,8 +226,9 @@ function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; aut
     setBusy(true);
     setFailure(null);
     try {
-      await client.callOp(notesPost, { ...record, body: body.slice(0, 4000), clientEventId: eventId });
+      await client.callOp(notesPost, { ...record, body: body.slice(0, 4000), clientEventId: eventId, mentions: mention.named(body) });
       setBody('');
+      mention.reset();
       if (box.current) box.current.style.blockSize = '';
       setEventId(crypto.randomUUID());
       await onPosted();
@@ -246,11 +255,15 @@ function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; aut
             placeholder={t('chatter.notePlaceholder')}
             maxLength={4000}
             value={body}
+            {...mention.aria}
             onChange={(e) => {
               setBody(e.target.value);
+              mention.onCaret();
               grow(e.target);
             }}
+            onSelect={mention.onCaret}
             onKeyDown={(e) => {
+              if (mention.onKey(e)) return;
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void publish();
             }}
           />
@@ -269,6 +282,8 @@ function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; aut
             </div>
           )}
         </div>
+        {mention.list}
+        {mention.on && <p className="o-chatter__hint">{t(mention.nobody ? 'chatter.mention.nobody' : 'chatter.mention.hint')}</p>}
         <div>
           <button type="button" className="o-btn o-btn--primary" disabled={empty || busy} onClick={() => void publish()}>
             {t('chatter.publish')}
@@ -523,6 +538,7 @@ function ThreadLoader({ record, q, now, canPost, onChanged, words }: { words?: C
   const [older, setOlder] = useState<{ key: string; items: ThreadItem[]; hasMore: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  useNotesRead(record, first.dataUpdatedAt);
   const key = JSON.stringify([record, q, first.dataUpdatedAt]);
   const extra = older?.key === key ? older : null;
 

@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { checksBulkIds, checksCount, checksDecideMany, checksPage, itemsList, mePermissions, termsPending } from '@erp/contract';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { achatsServer } from '../src/apps/achats/fixtures';
+import { messagesServer } from '../src/apps/messages/fixtures';
 import { captureFileUploadRoute, capturePreviewSvg, captureServer, type CaptureOptions } from '../src/apps/capture/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
@@ -120,6 +121,8 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     ...verificationServer({ contactCount: 0 }).entries.filter((e) => L2_CHECK_OPS.includes(e.op.name) && !opts.first?.some((f) => f.op.name === e.op.name)),
     // 1130: the sign-in gate asks terms.pending on every page; nothing pending, AI data accepted (a caller's own in `first` wins)
     ...(opts.first?.some((f) => f.op === termsPending) ? [] : [fixture(termsPending, { company: '00000000-0000-4000-8000-000000000001', isOwner: true, aiDataOn: true, docs: [] })]),
+    // Messages (1628): one in-memory team; a caller's own server in `first` wins
+    ...messagesServer().entries.filter((e) => !opts.first?.some((f) => f.op.name === e.op.name)),
     // Capture Slice 1B (default on=false unless opts.capture is passed)
     ...captureServer(opts.capture).entries.filter((e) => !opts.first?.some((f) => f.op.name === e.op.name)),
   ];

@@ -20,6 +20,7 @@ import { createTestDb } from '../../../db/src/testing.js';
 
 // Ports, origin and state file can be moved so a worktree runs its own copy beside another one; the defaults are the
 // ones of playwright.real-api.config.ts. MOSAID_E2E_* (playwright.reco-api.config.ts) first, then E2E_* (imports.spec.ts).
+const alertsSent: string[] = [];
 const PORT = Number(process.env.MOSAID_E2E_API_PORT ?? process.env.E2E_API_PORT ?? 8080);
 const CONTROL_PORT = Number(process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081);
 const ORIGIN = process.env.MOSAID_E2E_WEB_ORIGIN ?? process.env.E2E_WEB_ORIGIN ?? 'http://localhost:4173';
@@ -149,6 +150,42 @@ createServer((req, res) => {
     );
     return;
   }
+  // Messages (messages.spec.ts): its own company with named office people, and the owner of another company
+  // the alerts of Messages the server sent (nothing leaves this machine): the phones' addresses, in order
+  if (req.url === '/messages/alerts') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(alertsSent));
+    return;
+  }
+  if (req.method === 'POST' && req.url === '/messages/setup') {
+    (async () => {
+      const co = await seedCompany(t, 'Menuiserie Messages E2E');
+      const other = await seedCompany(t, 'Société voisine E2E');
+      await t.asAdmin(async (q) => {
+        for (const [who, name] of [['owner', 'Karim Patron'], ['ventes', 'Salma Bennis'], ['achats', 'عمر العلوي'], ['worker', 'Hassan Ouvrier']] as const)
+          await q('UPDATE users SET display_name = $2 WHERE id = $1', [co.userIds[who], name]);
+      });
+      // chat on the work: a quote; Salma may open Marché folders, Omar may not
+      const customer = (await seedPartners(t, co)).customer;
+      const quote = await t.asAdmin(async (q) => {
+        for (const right of ['tenders.view', 'contracts.view'])
+          await q('INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [co.companyId, co.roleIds.ventes, right]);
+        return (await q<{ id: string }>('INSERT INTO quotes (company_id, customer_id, prices_include_vat, created_by) VALUES ($1, $2, true, $3) RETURNING id::text AS id', [co.companyId, customer, co.userIds.owner]))[0]!.id;
+      });
+      const code = (c: typeof co, who: 'owner' | 'ventes' | 'achats' | 'worker') => adminEnrolment(t.db, { companyId: c.companyId, userId: c.userIds[who], isShop: false, label: `e2e messages ${who}` });
+      return { owner: await code(co, 'owner'), ventes: await code(co, 'ventes'), achats: await code(co, 'achats'), worker: await code(co, 'worker'), other: await code(other, 'owner'), quote, customer };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   // Release Top 12: on-demand isolated company with fresh enrolment codes (zero extra boot time, never expires after earlier specs)
   if (req.method === 'POST' && req.url === '/top12/setup') {
     (async () => {
@@ -231,6 +268,11 @@ const filesDir = mkdtempSync(join(tmpdir(), 'mosaid-e2e-files-'));
 const files = diskStore(filesDir);
 const app = buildServer({
   now,
+  pushFetch: async (url) => {
+    alertsSent.push(url);
+    return { status: 201 };
+  },
+  pushDelayMs: 4_000,
   files,
   db: singleConnectionPool(t.db),
   config: {

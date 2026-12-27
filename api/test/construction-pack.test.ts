@@ -10,7 +10,7 @@
 //   - Mosaid staff (admin dashboard, 0207 staff.set_construction_pack_once) turns it off: the same
 //     pack_off for the customer, the rows still there; on again: as they were
 import { randomUUID } from 'node:crypto';
-import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_IMPORT_TARGETS, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
+import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_RECORD_TYPES, CONSTRUCTION_PACK_IMPORT_TARGETS, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -115,6 +115,11 @@ describe('the pack op list', () => {
   it('the contract import target list = the database one (app.import_pack_targets)', async () => {
     const r = await t.asAdmin((q) => q<{ v: string[] }>('SELECT app.import_pack_targets() AS v'));
     expect([...r[0]!.v].sort()).toEqual([...CONSTRUCTION_PACK_IMPORT_TARGETS].sort());
+  });
+
+  it('the contract record type list = the database one (1631)', async () => {
+    const r = await t.asAdmin((q) => q<{ v: string[] }>('SELECT app.construction_pack_record_types() AS v'));
+    expect([...r[0]!.v].sort()).toEqual([...CONSTRUCTION_PACK_RECORD_TYPES].sort());
   });
 
   it('the contract code list = the database one', async () => {
@@ -222,7 +227,7 @@ describe('switching the pack', () => {
     expect(await call('chatter.summary', owner, { recordType: 'guarantee', recordId: randomUUID() })).toEqual(PACK_OFF);
     // T01-002 / X1-003: notes, activities, followers, and drive record-linked ops also enforce pack_off on pack record types
     const actTypeId = (await data<{ id: string }[]>('activity_types.list', owner))[0]!.id;
-    for (const recordType of ['tender', 'guarantee'] as const) {
+    for (const recordType of ['tender', 'guarantee', 'marche_folder'] as const) {
       const ref = { recordType, recordId: randomUUID() };
       expect(await call('notes.post', owner, { ...ref, body: 'Note bloquée', clientEventId: randomUUID() }), `notes.post:${recordType}`).toEqual(PACK_OFF);
       expect(await call('activities.for_record', owner, ref), `activities.for_record:${recordType}`).toEqual(PACK_OFF);
@@ -230,6 +235,8 @@ describe('switching the pack', () => {
         await call('activities.plan', owner, { ...ref, activityTypeId: actTypeId, dueDate: '2026-06-15', assignedUserId: C.co.userIds.owner, clientEventId: randomUUID() }),
         `activities.plan:${recordType}`,
       ).toEqual(PACK_OFF);
+      expect(await call('team_chat.work_people', owner, ref), `team_chat.work_people:${recordType}`).toEqual(PACK_OFF);
+      expect(await call('team_chat.work_read', owner, ref), `team_chat.work_read:${recordType}`).toEqual(PACK_OFF);
       expect(await call('followers.list', owner, ref), `followers.list:${recordType}`).toEqual(PACK_OFF);
       expect(await call('followers.follow', owner, ref), `followers.follow:${recordType}`).toEqual(PACK_OFF);
       expect(await call('followers.unfollow', owner, ref), `followers.unfollow:${recordType}`).toEqual(PACK_OFF);

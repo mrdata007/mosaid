@@ -161,6 +161,18 @@ export const READ_OPS = new Set([
   'quotes.margin_analysis',
   // Plan 4b W12a chatter reads
   'chatter.summary',
+  // 1628 Messages (monitor_thread writes its log line)
+  'company.team_chat',
+  'team_chat.get',
+  'team_chat.list',
+  'team_chat.monitor_list',
+  'team_chat.monitor_log',
+  'team_chat.people',
+  'team_chat.push_key',
+  'team_chat.state',
+  'team_chat.thread',
+  'team_chat.work',
+  'team_chat.work_people',
   'chatter.thread',
   'activities.for_record',
   'money.director_access',

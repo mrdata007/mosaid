@@ -78,6 +78,9 @@ interface RealSentinels {
   project: string;
   task: string;
   chantier: string;
+  /** 1628: a group of REAL with one message. */
+  teamChat: string;
+  teamChatMessage: string;
   siteRequest: string;
   /** 1310: REAL's own Mosaid IA proposals (transfer, partner, filing), never decided from another company. */
   aiTransferDraft: string;
@@ -237,6 +240,8 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'mail', op: 'mail.outbox_list', expect: 'own_200', payload: () => ({ limit: 20 }) },
   // 1627: Dossiers (a folder is a project)
   { family: 'marche_folders', op: 'marche_folders.get', expect: 'foreign_refuse', payload: (r) => ({ folderId: r.project }) },
+  // 1628: Messages (the switch is on in both companies)
+  { family: 'team_chat', op: 'team_chat.thread', expect: 'foreign_refuse', payload: (r) => ({ chatId: r.teamChat }) },
   { family: 'marches_reco', op: 'marches_reco.profile_get', expect: 'own_200', payload: () => ({}) },
   { family: 'me', op: 'me.company', expect: 'own_200', payload: () => ({}) },
   { family: 'members', op: 'members.pick', expect: 'own_200', payload: () => ({ q: null }) },
@@ -399,6 +404,15 @@ const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payloa
   { op: 'tenders.list', expect: 'own_200', payload: () => ({}) },
   { op: 'guarantees.list', expect: 'own_200', payload: () => ({}) },
   { op: 'contracts.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'team_chat.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'team_chat.people', expect: 'own_200', payload: () => ({}) },
+  { op: 'team_chat.monitor_list', expect: 'own_200', payload: () => ({}) },
+  { op: 'team_chat.monitor_log', expect: 'own_200', payload: () => ({}) },
+  { op: 'team_chat.work', expect: 'own_200', payload: () => ({}) },
+  { op: 'team_chat.work_people', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
+  { op: 'chatter.thread', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'marche_folder', recordId: r.project }) },
+  { op: 'team_chat.get', expect: 'foreign_refuse', payload: (r) => ({ chatId: r.teamChat }) },
+  { op: 'team_chat.monitor_thread', expect: 'foreign_refuse', payload: (r) => ({ chatId: r.teamChat }) },
   { op: 'marche_folders.list', expect: 'own_200', payload: () => ({}) },
   { op: 'marche_folders.expenses', expect: 'foreign_refuse', payload: (r) => ({ folderId: r.project }) },
   { op: 'marche_folders.products', expect: 'foreign_refuse', payload: (r) => ({ folderId: r.project }) },
@@ -498,6 +512,9 @@ const CROSS_TENANT_WRITES: readonly { op: string; payload: (r: RealSentinels) =>
   { op: 'tasks.update', payload: (r) => ({ taskId: r.task, fields: { priority: 1 } }) },
   { op: 'chantiers.update', payload: (r) => ({ projectId: r.chantier, fields: { city: 'Tampered' } }) },
   { op: 'tenders.update', payload: (r) => ({ tenderId: r.tender, fields: { place: 'Tampered' } }) },
+  { op: 'team_chat.send', payload: (r) => ({ chatId: r.teamChat, clientEventId: randomUUID(), body: 'Tampered' }) },
+  { op: 'team_chat.delete', payload: (r) => ({ messageId: r.teamChatMessage }) },
+  { op: 'team_chat.group_rename', payload: (r) => ({ chatId: r.teamChat, title: 'Tampered' }) },
   { op: 'marche_folders.save', payload: (r) => ({ clientEventId: randomUUID(), folderId: r.project, fields: { title: 'Tampered' } }) },
   { op: 'marche_folders.archive', payload: (r) => ({ folderId: r.project, archived: true }) },
   { op: 'contracts.update', payload: (r) => ({ contractId: r.contract, fields: { object: 'Tampered' } }) },
@@ -850,6 +867,14 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         [secretChantierName],
       )
     )[0]!.id;
+    await asRealOwner('SELECT app.set_company_team_chat(true)');
+    await t.asUser(testCo.as('owner'), (q) => q('SELECT app.set_company_team_chat(true)'));
+    const teamChat = (
+      await asRealOwner<{ id: string }>(`SELECT app.team_chat_group_create(gen_random_uuid(), 'SENTINEL_CHAT_9F2A', ARRAY[$1::uuid])::text AS id`, [realCo.co.userIds.ventes])
+    )[0]!.id;
+    const teamChatMessage = (
+      await asRealOwner<{ id: string }>(`SELECT app.team_chat_send($1, gen_random_uuid(), 'SENTINEL_MSG_9F2A', '{}', '{}')::text AS id`, [teamChat])
+    )[0]!.id;
     const siteRequest = (
       await asRealOwner<{ id: string }>(
         `SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, 'SENTINEL_REQ_9F2A', '[{"text":"Ciment","qty":5}]'::jsonb)::text AS id`,
@@ -1040,6 +1065,8 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
       project,
       task,
       chantier,
+      teamChat,
+      teamChatMessage,
       siteRequest,
       aiTransferDraft,
       aiPartnerDraft,
@@ -1106,6 +1133,8 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         project,
         task,
         chantier,
+        teamChat,
+        teamChatMessage,
         siteRequest,
         aiTransferDraft,
         aiPartnerDraft,
