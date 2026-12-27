@@ -17,6 +17,7 @@
 //   stock moved since the start the server posts nothing and lists the lines: they turn orange ("le stock a bougé,
 //   recompter") with Rafraîchir (re-reads the expected quantity, clears the count). Values only with stock_value.view.
 // - A posted sheet is read only (a wrong line is corrected by a new sheet); a draft can be cancelled.
+import { showStubs } from '../../views/replica';
 import { locationLabel } from './location-label';
 import {
   itemsList,
@@ -199,7 +200,7 @@ export const AJUSTEMENTS_LIST = defineList({
     { id: 'lines', labelKey: k('columns.lines'), widget: 'text', value: (r) => String(r.lineCount), width: 80, optional: 'show' },
     { id: 'counted', labelKey: k('columns.counted'), widget: 'text', value: (r) => i18n.t('countProgress', { ns: 'inventaire', n: r.countedCount, count: r.lineCount }), width: 150 },
     { id: 'differences', labelKey: k('columns.differences'), widget: 'text', value: (r) => !r.countedCount && r.status === 'draft' ? i18n.t('pendingCount', { ns: 'inventaire' }) : String(r.differenceCount), width: 135 },
-    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => COUNT_STATE[r.status], sort: 'status', width: 90 },
+    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => COUNT_STATE[r.status], sort: 'status', width: showStubs() ? 90 : 120 },
   ],
   search: {
     filters: [

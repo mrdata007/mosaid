@@ -13,6 +13,15 @@ export type ThreadItem = OpOutput<typeof chatterThread>['items'][number];
 /** Status code -> label key, where a record's words differ from its type's (FormDef.chatterWords). */
 export type ChatterWords = Partial<Record<string, string>>;
 
+/** Record type -> the words of its status badges. */
+export const RECORD_STATUS: Partial<Record<string, string>> = {
+  quote: 'ventes:devis.status', sales_order: 'ventes:commandes.status', invoice: 'ventes:factures.status',
+  delivery_note: 'ventes:aFacturer.deliveries.status', purchase_order: 'achats:status', receipt: 'achats:receipts.status',
+  supplier_invoice: 'views:chatter.billStatuses', expense: 'accueil:expenses.status', payment: 'compta:paiements.status',
+  production_run: 'fabrication:runs.status', opportunity: 'crm:state', project: 'projet:status', project_task: 'projet:taskState',
+  tender: 'marches:stage', public_contract: 'marches:contractStatus', decompte: 'marches:decompteStatus', guarantee: 'marches:guaranteeStatus',
+};
+
 /** Old / new value of a tracking line as text: status codes and field names go through the catalogue. */
 function useValueText(recordType: string, words?: ChatterWords) {
   const { t, i18n } = useTranslation('views');
@@ -21,13 +30,12 @@ function useValueText(recordType: string, words?: ChatterWords) {
     switch (kind) {
       case 'status':
         if (words?.[v] && i18n.exists(words[v])) return i18n.t(words[v] as 'views:chatter.statuses.paidOut');
-        // a quote's states read as on its badge (a draft quote is "Devis", as the reference's tracking line)
-        if (recordType === 'quote' && i18n.exists(`ventes:devis.status.${v}`)) return i18n.t(`ventes:devis.status.${v}` as 'ventes:devis.status.draft');
-        // STK-08.3: a purchase order's states read as on its badge (confirmed = "Bon de commande", not the quote's "Devis envoyé")
-        if (recordType === 'purchase_order' && i18n.exists(`achats:status.${v}`)) return i18n.t(`achats:status.${v}` as 'achats:status.draft');
-        // invoices: "Comptabilisé" on the badge is "Comptabilisé" in the history, not "Validé" or "Confirmé"
-        if (recordType === 'invoice' && i18n.exists(`ventes:factures.status.${v}`)) return i18n.t(`ventes:factures.status.${v}` as 'ventes:factures.status.posted');
-        if (recordType === 'supplier_invoice' && i18n.exists(`views:chatter.billStatuses.${v}`)) return t(`chatter.billStatuses.${v}` as 'chatter.billStatuses.confirmed');
+        // the history says each state with its badge's own word, which agrees with the record (« Annulée » for a
+        // facture or a tâche, « Commande » for a confirmed purchase order, « Comptabilisée » and not « Validé »)
+        {
+          const own = `${RECORD_STATUS[recordType]}.${v}`;
+          if (RECORD_STATUS[recordType] && i18n.exists(own)) return i18n.t(own as 'views:chatter.statuses.draft');
+        }
         return i18n.exists(`views:chatter.statuses.${v}`) ? t(`chatter.statuses.${v}` as 'chatter.statuses.draft') : v;
       case 'money':
         return /^-?\d+$/.test(v) ? formatMoney(Number(v)) : v;

@@ -10,6 +10,7 @@
 // GW5: Fait = Retourner (sales.manage) opens the bon de retour dialog (retours.tsx); the lines show "Retourné" (the
 // server's posted returns) and the smart button "Retours" leads to the note's bons de retour. A note with a posted
 // return cannot be cancelled (document_linked, said in plain words by the cancel dialog).
+import { showStubs } from '../../views/replica';
 import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -73,7 +74,7 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.deliveryDate, sort: 'date', width: 137 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: (r) => (r.salesOrderId ? orderText(r) : null), links: noteOriginLinks, width: 187 },
     { id: 'invoice', labelKey: k('columns.invoice'), widget: 'text', value: (r) => r.invoices.map(noteInvoiceText).join(', ') || null, links: noteInvoiceLinks, width: 140, optional: 'show' },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 100 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: showStubs() ? 100 : 130 },
   ],
   search: {
     filters: [

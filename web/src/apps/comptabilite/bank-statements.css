@@ -39,7 +39,7 @@
   font-weight: var(--o-font-weight-strong, 600);
 }
 .o-bank-entry__hint {
-  color: var(--o-color-text-muted, #6b7280);
+  color: var(--o-color-muted);
   font-size: 0.9em;
 }
 .o-bank-entry .o-field__input {

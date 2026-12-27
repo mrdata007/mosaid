@@ -694,6 +694,23 @@
   overflow: visible;
 }
 
+/* a figure sits on its heading's edge, typed or read, in every document's lines (the field follows its cell's end, so
+   Arabic keeps the figure's own left-to-right order) */
+.o-lines__table td[data-num] {
+  text-align: end;
+}
+
+.o-lines__table td[data-num] .o-field__input {
+  text-align: -webkit-match-parent; /* Chrome and Safari know only the prefixed name */
+  text-align: match-parent;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the unit's name stays whole in its narrow column (« Unit » for « Unité » at 1280) */
+.o-lines__table [data-col="unit"] select.o-field__input {
+  padding-inline: var(--mo-s-2) var(--mo-s-3);
+}
+
 /* Live test 2026-12-14: a line field's own message sits UNDER the field, in full (the cells do not wrap: it used to sit
    beside the input, hidden), and the lines' own message stays at the visible start of the box when the table scrolls
    sideways (it was cut at the left). */

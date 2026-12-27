@@ -1148,7 +1148,7 @@ html[data-customer] .design-header .o-menu__header {
   padding: var(--mo-s-2) var(--mo-s-4) var(--mo-s-1);
   color: color-mix(in srgb, var(--design-on-ink) 72%, var(--mo-ink));
   font-size: var(--mo-text-xs);
-  font-weight: var(--mo-weight-semibold);
+  font-weight: var(--mo-weight-bold);
   line-height: var(--mo-leading);
 }
 .design-rail[data-folded] .design-rail-group {

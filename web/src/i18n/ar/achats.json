@@ -38,19 +38,19 @@
   "status": {
     "draft": "طلب أثمان",
     "sent": "طلبية",
-    "closed": "مقفل",
-    "cancelled": "ملغى"
+    "closed": "مقفلة",
+    "cancelled": "ملغاة"
   },
   "receiptStatus": {
     "notRequired": "لا يلزم استلام مخزني للخدمة",
-    "nothing": "غير مستلم",
-    "partial": "مستلم جزئياً",
-    "full": "مستلم بالكامل"
+    "nothing": "غير مستلمة",
+    "partial": "مستلمة جزئياً",
+    "full": "مستلمة بالكامل"
   },
   "billingStatus": {
     "nothing_to_bill": "لا شيء للفوترة",
     "to_bill": "للفوترة",
-    "fully_billed": "مفوتر بالكامل"
+    "fully_billed": "مفوترة بالكامل"
   },
   "filters": {
     "mine": "مشترياتي",
@@ -176,8 +176,8 @@
       "draft": "طلب أثمان",
       "sentRfq": "مرسل",
       "purchase": "طلبية مورّد",
-      "done": "مقفل",
-      "cancel": "ملغى"
+      "done": "مقفلة",
+      "cancel": "ملغاة"
     },
     "actions": {
       "email": "إرسال عبر البريد الإلكتروني",

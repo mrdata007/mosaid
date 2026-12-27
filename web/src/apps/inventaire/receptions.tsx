@@ -74,6 +74,12 @@ export const PICKING_STATE: Record<string, Badge> = {
   posted: { tone: 'success', s: 'ok', labelKey: p('status.done') },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: p('status.cancelled') },
 };
+/** A réception is feminine in French (« Validée »); the other goods papers above keep the masculine of their « bon ». */
+const RECEPTION_STATE: Record<string, Badge> = {
+  ...PICKING_STATE,
+  posted: { ...PICKING_STATE.posted!, labelKey: p('receptionStatus.done') },
+  cancelled: { ...PICKING_STATE.cancelled!, labelKey: p('receptionStatus.cancelled') },
+};
 
 /**
  * The printed reference of a receipt: the database's number (BRF-2026-0003, A3d), the one Achats and the supplier
@@ -104,7 +110,7 @@ export const RECEPTIONS_LIST = defineList({
     { id: 'date', labelKey: showStubs() ? p('columns.scheduled') : k('columns.date'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
     { id: 'reference2', labelKey: k('columns.supplierRef'), widget: 'text', value: (r) => r.supplierRef, optional: 'hide', width: 140 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 194, stub: true },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : PICKING_STATE[r.status] ?? null, sort: 'status', width: 210 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : RECEPTION_STATE[r.status] ?? null, sort: 'status', width: 210 },
   ],
   search: {
     filters: [
@@ -151,7 +157,7 @@ export const RECEPTIONS_KANBAN = defineKanban({
   list: RECEPTIONS_LIST,
   title: (r) => receiptNumber(r),
   subtitle: (r) => [r.supplierName ?? '', r.receiptDate ? r.receiptDate.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '),
-  badge: (r) => r.valuation ? valuationBadge : PICKING_STATE[r.status]!,
+  badge: (r) => r.valuation ? valuationBadge : RECEPTION_STATE[r.status]!,
 });
 
 // ---- choices --------------------------------------------------------------------------------------
@@ -580,9 +586,9 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   status: (r) => r?.status ?? 'draft',
   steps: [
     { id: 'draft', labelKey: p('status.draft') },
-    { id: 'posted', labelKey: p('status.done') },
+    { id: 'posted', labelKey: p('receptionStatus.done') },
   ],
-  extraSteps: [{ id: 'cancelled', labelKey: p('status.cancelled') }],
+  extraSteps: [{ id: 'cancelled', labelKey: p('receptionStatus.cancelled') }],
   banner: (r) =>
     r.lines.some((l) => l.overQtyBase !== null && Number(l.overQtyBase) > 0)
       ? { tone: 'warning', labelKey: k('banner.over') }

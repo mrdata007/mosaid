@@ -628,7 +628,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
     </>
   );
   const errorNote = l.state === 'error' && (
-    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${l.errorCode ?? 'syntax'}` as 'lineErrors.syntax', { detail: errorDetailText(l.errorDetail, l.inputLabels, lang) })}</span>
+    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${l.errorCode ?? 'syntax'}` as 'lineErrors.syntax', { detail: errorDetailText(l.errorDetail, l.inputLabels, lang, e) })}</span>
   );
   const chips = (
     <span className="o-calc-tags">

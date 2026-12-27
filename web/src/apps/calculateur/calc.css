@@ -221,7 +221,8 @@
   border-block-end: 1px solid var(--o-color-border);
 }
 .o-calc-line--head { font-size: var(--mo-text-xs); color: var(--o-color-muted); text-transform: uppercase; }
-.o-calc-line[data-state='inactive'] { opacity: 0.6; }
+/* an unused line is quieter by colour, never by opacity: its « … » menu must stay solid and its texts 4.5 to 1 */
+.o-calc-line[data-state='inactive'] :is(.o-calc-kind__pic, .o-field__input, .o-calc-unit, .o-calc-help, .o-calc-source, .o-calc-line__money) { color: var(--o-color-muted); }
 /* a line that needs a value: a light tint and a red bar on the start side, text colours untouched (AA on both themes) */
 .o-calc-line[data-state='error'] {
   background: color-mix(in srgb, var(--o-color-danger, #b42318) 9%, var(--o-color-surface));
@@ -283,6 +284,7 @@
 .o-calc-quote-lines { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .o-calc-quote-lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; font-size: 0.875rem; }
 .o-calc-checks ul { margin: 0; padding-inline-start: 16px; }
+.o-calc-checks a { display: inline-flex; align-items: center; min-block-size: 24px; text-decoration: underline; }
 .o-calc-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* versions, compare, « Et si… », aléas (1423) */
@@ -294,7 +296,7 @@
 .o-calc-diff td[data-tone='bad'] { color: var(--o-color-danger, #b42318); font-weight: 600; }
 .o-calc-diff tr[data-status='added'] th,
 .o-calc-diff tr[data-status='removed'] th { font-style: italic; }
-.o-calc-diff tr[data-status='same'] { opacity: 0.65; }
+.o-calc-diff tr[data-status='same'] { color: var(--o-color-muted); }
 .o-calc-diffview { display: flex; flex-direction: column; gap: 8px; }
 .o-calc-diffview[data-stale] { opacity: 0.6; }
 .o-calc-reason { display: flex; flex-direction: column; gap: 6px; margin-block-start: 8px; max-inline-size: 480px; }
@@ -411,7 +413,7 @@
   background: var(--o-color-surface);
 }
 .o-calc-lc[data-missing] { border-color: var(--o-color-danger, #b42318); }
-.o-calc-lc[data-state='inactive'] { opacity: 0.6; }
+.o-calc-lc[data-state='inactive'] :is(.o-calc-kind__pic, .o-calc-lc__label, .o-calc-fig, .o-calc-source) { color: var(--o-color-muted); }
 .o-calc-lc[data-state='error'] { border-color: var(--o-color-danger, #b42318); }
 .o-calc-lc__top { display: flex; align-items: center; gap: 10px; }
 .o-calc-lc__name { display: flex; flex-direction: column; flex: 1; min-inline-size: 0; }
@@ -558,14 +560,26 @@
 .o-calc-line__money-head { display: flex; flex-direction: column; }
 .o-calc-line__error { grid-column: 1 / -1; }
 .o-calc-line__error > .o-calc-note { display: block; }
-/* A narrow lines panel (the 1100-1279 px desk, side panel open: ~490 px for five columns left ~60 px for the name): the cost /
-   price figures move under the unit cost box, so name, quantity, unit and unit cost keep one row and the name box gets the
-   room. Cells by position (same order in the header and the lines): 1 name, 2 quantity, 3 unit cost, 4 figures, 5 menu. */
-.o-calc-desk .o-calc-lines[data-price] { container: calc-lines / inline-size; }
-@container calc-lines (width < 41rem) {
-  .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 6.5rem var(--o-calc-touch); }
-  .o-calc-lines[data-price] .o-calc-line > :is(:nth-child(1), :nth-child(2), :nth-child(5)) { grid-row: span 2; }
-  .o-calc-lines[data-price] .o-calc-line > :nth-child(4) { grid-column: 3; grid-row: 2; }
+/* A lines panel under 56rem (the desk with its side panel, up to about 1700 px): beside the quantity and money columns the
+   name box was left 70 to 110 px and names were cut. The name takes its own row, the menu at its end; quantity, unit cost
+   and figures sit under it, the quantity on the name box's edge. Cells by position: 1 name, 2 quantity, then unit cost,
+   figures and menu (menu third when there is no price). */
+.o-calc-desk .o-calc-lines { container: calc-lines / inline-size; }
+@container calc-lines (width < 56rem) {
+  .o-calc-lines .o-calc-line { grid-template-columns: minmax(0, 1fr) var(--o-calc-touch); }
+  .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1fr) 6.5rem 7.5rem var(--o-calc-touch); }
+  .o-calc-line > :nth-child(1) { grid-column: 1 / -2; grid-row: 1; }
+  .o-calc-line > .o-calc-line__label > .o-field__input { max-inline-size: 30rem; }
+  .o-calc-line > .o-calc-line__actions { grid-column: -2; grid-row: 1; }
+  .o-calc-line > :nth-child(2) { grid-column: 1; grid-row: 2; padding-inline-start: calc(28px + var(--mo-s-3)); }
+  .o-calc-line__qty .o-calc-advanced { flex-basis: 100%; }
+  .o-calc-line > .o-calc-line__cost { grid-column: 2; grid-row: 2; }
+  .o-calc-line > .o-calc-line__money { grid-column: 3; grid-row: 2; }
+  .o-calc-line--head > :nth-child(1) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .o-calc-line--head > :is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { grid-row: 1; }
+  .o-calc-line--head > :nth-child(3) { grid-column: 2; }
+  .o-calc-line--head > :nth-child(4) { grid-column: 3; }
+  .o-calc-line--head > :nth-child(5) { grid-column: 4; }
 }
 /* a disabled « Faire le devis » stays readable */
 /* (beats the customer theme's flat primary colour, which left dark text on blue) */

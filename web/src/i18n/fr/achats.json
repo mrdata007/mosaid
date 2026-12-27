@@ -38,19 +38,19 @@
   "status": {
     "draft": "Demande de prix",
     "sent": "Commande",
-    "closed": "Verrouillé",
-    "cancelled": "Annulé"
+    "closed": "Verrouillée",
+    "cancelled": "Annulée"
   },
   "receiptStatus": {
     "notRequired": "Réception sans objet (prestation)",
-    "nothing": "Pas reçu",
-    "partial": "Partiellement reçu",
-    "full": "Entièrement reçu"
+    "nothing": "Pas reçue",
+    "partial": "Partiellement reçue",
+    "full": "Entièrement reçue"
   },
   "billingStatus": {
     "nothing_to_bill": "Rien à facturer",
     "to_bill": "À facturer",
-    "fully_billed": "Entièrement facturé"
+    "fully_billed": "Entièrement facturée"
   },
   "filters": {
     "mine": "Mes achats",
@@ -172,8 +172,8 @@
       "draft": "Demande de prix",
       "sentRfq": "Envoyée",
       "purchase": "Commande fournisseur",
-      "done": "Verrouillé",
-      "cancel": "Annulé"
+      "done": "Verrouillée",
+      "cancel": "Annulée"
     },
     "actions": {
       "email": "Envoyer par e-mail",
@@ -257,8 +257,8 @@
     "subtitle": "Réception",
     "status": {
       "draft": "Brouillon",
-      "posted": "Validé",
-      "cancelled": "Annulé"
+      "posted": "Validée",
+      "cancelled": "Annulée"
     },
     "filters": {
       "needsCheck": "À vérifier"

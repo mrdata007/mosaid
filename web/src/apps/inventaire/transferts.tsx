@@ -6,6 +6,7 @@
 // same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
 // a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
+import { showStubs } from '../../views/replica';
 import { locationLabel } from './location-label';
 import { batchesSuggest, itemsList, stockOnHand, stockTransferBatch, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, unitsList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
@@ -58,7 +59,7 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
       { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => (r.lineCount && r.lineCount > 1 ? null : unitLabel(r.unitCode ?? '')), width: 80 },
       { id: 'batch', labelKey: k('columns.batch'), widget: 'text', value: (r) => r.batchNumber, optional: 'hide', width: 110 },
       ...(o.reason ? [{ id: 'reason', labelKey: sk('columns.reason'), widget: 'text' as const, value: (r: Transfer) => r.reason, width: 220 }] : []),
-      { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: 78 },
+      { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: showStubs() ? 78 : 120 },
     ],
     search: {
       filters: [],

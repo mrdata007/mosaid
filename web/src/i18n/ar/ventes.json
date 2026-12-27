@@ -250,7 +250,7 @@
     "status": {
       "open": "طلبية زبون",
       "closed": "مغلقة",
-      "cancelled": "ملغى"
+      "cancelled": "ملغاة"
     },
     "actions": {
       "createInvoices": "إنشاء فواتير",
@@ -296,7 +296,7 @@
       "draft": "عرض أثمان",
       "sent": "مرسل",
       "sale": "طلبية زبون",
-      "cancelled": "ملغى",
+      "cancelled": "ملغاة",
       "closed": "مغلقة"
     },
     "actions": {

@@ -929,7 +929,7 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-pending { box-
     border-inline-end: var(--o-hairline) solid var(--o-color-border);
   }
   .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] :is(.mo-setnav__item,.mo-setnav__icon) { color: var(--mo-text); }
-  .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] .mo-setnav__item:hover { background: var(--bureau-paper); }
+  .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] .mo-setnav__item:hover { background: var(--o-color-surface-2); }
   .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] .mo-setnav__item[aria-current] {
     color: var(--o-color-primary);
     background: color-mix(in srgb, var(--o-color-primary) 9%, var(--o-color-surface));

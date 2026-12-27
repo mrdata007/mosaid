@@ -1932,3 +1932,17 @@ html[data-customer] label.o-mp-inline:has(> input[type="checkbox"]) { display: i
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* links in a table cell or a muted line are targets of 24 px at least, even a one-figure number */
+.o-mp-table td a,
+.o-mp-muted a {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+
+/* Paiements: the holdbacks' title stands clear of the table above it */
+.o-mp-page .o-content > h2.o-mp-h3 {
+  margin-block-start: var(--mo-s-7);
+}

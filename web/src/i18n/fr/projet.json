@@ -45,9 +45,9 @@
   "taskState": {
     "in_progress": "En cours",
     "changes_requested": "Changements demandés",
-    "approved": "Approuvé",
-    "done": "Terminé",
-    "cancelled": "Annulé"
+    "approved": "Approuvée",
+    "done": "Terminée",
+    "cancelled": "Annulée"
   },
   "priority": {
     "0": "Normale",
@@ -55,7 +55,7 @@
   },
   "lineStatus": {
     "draft": "Brouillon",
-    "validated": "Validé"
+    "validated": "Validée"
   },
   "filters": {
     "draft": "Brouillons",
@@ -426,7 +426,7 @@
     "name": "Nom de l'étape",
     "folded": "Repliée dans le tableau",
     "closed": "Étape de clôture",
-    "closedNote": "Déposée ici, une tâche passe à « Terminé » ; sortie, elle repasse « En cours ». Les tâches déjà présentes ne changent pas."
+    "closedNote": "Déposée ici, une tâche passe à « Terminée » ; sortie, elle repasse « En cours ». Les tâches déjà présentes ne changent pas."
   },
   "subtasks": {
     "empty": "Aucune sous-tâche.",

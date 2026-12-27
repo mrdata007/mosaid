@@ -38,3 +38,17 @@ describe('errorDetailText', () => {
     expect(text).not.toMatch(/_|[٠-٩]/);
   });
 });
+
+describe('errorDetailText, keys of the calculation itself', () => {
+  const calc = {
+    variables: [{ key: 'quantite', labelFr: 'Combien de pièces ?', labelAr: 'كم عدد القطع؟', unit: null, value: null, position: 1 }],
+    lines: [{ publishes: 'surface_totale', label: 'Surface à peindre' }],
+  } as unknown as NonNullable<Parameters<typeof errorDetailText>[3]>;
+  it('names a question by its wording, quoted so its mark stays inside the sentence', () => {
+    expect(errorDetailText('quantite', {}, 'fr', calc)).toBe('« Combien de pièces ? »');
+    expect(errorDetailText('quantite', {}, 'ar', calc)).toBe('« كم عدد القطع؟ »');
+  });
+  it('names a published total by its line', () => {
+    expect(errorDetailText('surface_totale', {}, 'fr', calc)).toBe('Surface à peindre');
+  });
+});

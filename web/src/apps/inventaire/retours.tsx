@@ -12,6 +12,7 @@
 //   invalid_transition, invalid_date. Nothing is counted here: delivered / returned quantities are the server's.
 // Not built (Left): batch choice per line (deliveries.get sends no batches: the server spreads over the note's
 // batches), the BR chatter (record type not wired by the server lane).
+import { showStubs } from '../../views/replica';
 import { locationLabel } from './location-label';
 import {
   deliveriesGet,
@@ -81,7 +82,7 @@ export const RETOURS_LIST = defineList({
     { id: 'note', labelKey: k('columns.note'), widget: 'text', value: (r) => r.deliveryNoteNumber, width: 140 },
     { id: 'reason', labelKey: k('columns.reason'), widget: 'text', value: (r) => reasonLabel(r.reason), width: 110 },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.returnDate, sort: 'date', width: 130 },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 100 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: showStubs() ? 100 : 130 },
   ],
   search: {
     filters: [

@@ -30,7 +30,7 @@ const k = (s: string) => `documents:${s}` as LabelKey;
 type Doc = RowOf<typeof driveDocumentsList>;
 const EXPIRY = {
   expired: { tone: 'danger', s: 'danger', labelKey: k('expiry.expired') },
-  soon: { tone: 'warning', s: 'warning', labelKey: k('expiry.soon') },
+  soon: { tone: 'warning', s: 'warn', labelKey: k('expiry.soon') },
   valid: { tone: 'success', s: 'ok', labelKey: k('expiry.valid') },
 } as const;
 const expiryGroup = codeGroups({ expiry: k('expiry') });

@@ -425,7 +425,7 @@ html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: 
   .o-bureau-summary dl > div { flex: 1 1 auto; container-type: normal; padding: var(--mo-s-2) var(--mo-s-3); }
   .o-bureau-summary dl > div dt { font-size: var(--bureau-small); }
   .o-bureau-summary dl > div dd,
-  .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-base); line-height: 1.4; }
+  .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-md); line-height: 1.4; }
   .o-bureau-summary dl > div:last-child { border-radius: var(--mo-r-md); }
   html[data-customer] [data-bureau="form"] .o-statusbar__steps { flex: 1 1 100%; }
   html[data-customer] [data-bureau="form"] .o-statusbar__step { flex: 1 0 auto; padding-inline: var(--mo-s-3); font-size: var(--bureau-small); }

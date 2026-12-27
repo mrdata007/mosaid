@@ -262,6 +262,10 @@
       "expiry": "تاريخ الصلاحية (يي/شش/سسسس)",
       "total": "المبلغ مع الضريبة",
       "vat": "TVA"
+    },
+    "receptionStatus": {
+      "done": "مصادق عليه",
+      "cancelled": "ملغى"
     }
   },
   "receipts": {

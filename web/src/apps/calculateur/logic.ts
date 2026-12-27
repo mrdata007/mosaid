@@ -7,6 +7,7 @@ import { dateText, normalizeNumberText } from '../../views/form/parse';
 
 export type CalcLine = CalcEstimate['lines'][number];
 export type CalcSection = CalcEstimate['sections'][number];
+type CalcVariable = CalcEstimate['variables'][number];
 
 /** What a person typed -> the save text ("12,5" / "١٢٫٥" -> "12.5"); null when empty; 'bad' when not a quantity. */
 export function qtyText(typed: string): string | null | 'bad' {
@@ -254,14 +255,21 @@ export function isEmptyCalc(costCentimes: number, priceCentimes: number): boolea
   return costCentimes <= 0 && priceCentimes <= 0;
 }
 
-/**
- * The words after « Valeur à saisir : » (and the other line errors that name an input): the input's own label in the
- * screen's language, never its internal key (par_piece). An unknown key is spoken (underscores -> spaces), so a raw
- * snake_case word never reaches the screen.
- */
-export function errorDetailText(detail: string | null, labels: CalcLine['inputLabels'] | undefined, lang: 'fr' | 'ar'): string {
+/** What a line error names, in the reader's words. The engine stores a program key (« quantite », « par_piece »): the
+ * line's own input, else a question of the calculation, else the line that publishes the total, carries the label. A
+ * question is quoted, so that its « ? » stays inside the sentence. Never a key with underscores on screen. */
+export function errorDetailText(
+  detail: string | null,
+  labels: CalcLine['inputLabels'] | undefined,
+  lang: 'fr' | 'ar',
+  calc?: { variables: CalcVariable[]; lines: CalcLine[] },
+): string {
   if (!detail) return '';
-  const own = labels?.[detail]?.[lang];
-  if (own) return own;
+  const variable = calc?.variables.find((v) => v.key === detail);
+  const own =
+    labels?.[detail]?.[lang] ??
+    (variable && (lang === 'ar' ? variable.labelAr : variable.labelFr)) ??
+    calc?.lines.find((l) => l.publishes === detail)?.label;
+  if (own) return /[?؟]\s*$/.test(own) ? `« ${own} »` : own;
   return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(detail) ? detail.replace(/_/g, ' ') : detail;
 }

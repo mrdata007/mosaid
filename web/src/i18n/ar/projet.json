@@ -45,7 +45,7 @@
   "taskState": {
     "in_progress": "قيد الإنجاز",
     "changes_requested": "تعديلات مطلوبة",
-    "approved": "مصادق عليه",
+    "approved": "مصادق عليها",
     "done": "مكتملة",
     "cancelled": "ملغاة"
   },
@@ -55,7 +55,7 @@
   },
   "lineStatus": {
     "draft": "مسودة",
-    "validated": "مُصادَق عليه"
+    "validated": "مصادق عليه"
   },
   "filters": {
     "draft": "مسودات",

@@ -128,7 +128,6 @@
 
   .o-lines__row :is([data-col="price"], [data-col="ht"], [data-col="discount"], [data-col="qty"]) .o-field__input {
     direction: ltr;
-    text-align: end;
     font-variant-numeric: tabular-nums;
   }
 

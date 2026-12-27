@@ -347,7 +347,7 @@ html[data-customer] .o-list[data-phone-cards] thead .o-list__mobile-sort {
 }
 .o-list[data-phone-cards] .o-list__row[data-labelled] > .o-list__field:nth-child(2) {
   align-items: center;
-  font-size: var(--mo-text-base);
+  font-size: var(--mo-text-md);
   font-weight: 650;
 }
 .o-list__term { color: var(--design-muted); font-weight: 400; }

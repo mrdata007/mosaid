@@ -302,7 +302,7 @@ export function DrivePage() {
               {['mine', 'expiring', 'expired'].map(id => (
                 <button key={id} type="button" data-filter={id} aria-pressed={quick.includes(id)}
                   onClick={() => go({ state: { ...a.state, ...toggleFilter(DOCS_SEARCH, a.state, id), page: 1 }, doc: null })}>
-                  {label(k(`filters.${id}`))}
+                  {label(id === 'expired' ? 'documents:filterSets.expired' : k(`filters.${id}`))}
                 </button>
               ))}
             </nav>

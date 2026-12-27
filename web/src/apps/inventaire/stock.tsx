@@ -10,6 +10,7 @@
 // Odoo's Virtuellement disponible / Entrant / Sortant / Quantité réservée, the row buttons (Historique, Réassort,
 // Prévisions), the pencil "Ajustement de stock", the left search panel (Entrepôts / Catégorie) are stubs: no
 // forecast, reservation or count op (gaps I-00).
+import { showStubs } from '../../views/replica';
 import { deliveriesGet, Id, meCompany, receiptsGet, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -355,7 +356,7 @@ export const MOVES_LIST = defineList({
     { id: 'unit', labelKey: h('columns.unit'), widget: 'text', value: (r) => unitLabel(r.unitCode), width: 70 },
     { id: 'value', labelKey: h('columns.value'), widget: 'money', value: (r) => r.valueCentimes, optional: 'hide', width: 120, needs: ['stock_value.view'] },
     { id: 'reason', labelKey: h('columns.reason'), widget: 'text', value: (r) => r.reason, optional: 'hide', width: 180 },
-    { id: 'status', labelKey: 'inventaire:picking.columns.status', widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: 70 },
+    { id: 'status', labelKey: 'inventaire:picking.columns.status', widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: showStubs() ? 70 : 120 },
   ],
   search: {
     filters: [

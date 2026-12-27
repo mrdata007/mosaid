@@ -56,7 +56,7 @@ export const USERS_LIST = defineLocalList({
     { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => roleLabel(p.roleName), sort: 'role', ...(showStubs() ? { grow: true } : { width: 180 }) },
     { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: showStubs() ? 180 : 130 },
     { id: 'phone', labelKey: k('columns.phone'), widget: 'text', value: (p: Person) => maskedPhone(p.phoneTail), optional: 'show', width: 150 },
-    { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (p: Person) => personState(p), badge: (p: Person) => PERSON_STATE[personState(p)], width: 130 },
+    { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (p: Person) => personState(p), badge: (p: Person) => PERSON_STATE[personState(p)], width: showStubs() ? 130 : 170 },
     { id: 'access', labelKey: k('columns.access'), widget: 'badge', value: (p: Person) => accessState(p), badge: accessBadge, optional: 'show', width: showStubs() ? 230 : 200 },
   ],
   page: (all, query) => peoplePage(all, query),

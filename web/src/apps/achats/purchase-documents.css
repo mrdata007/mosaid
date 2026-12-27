@@ -162,7 +162,7 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
   .o-field { grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-2); }
   .o-field__label { font-weight: var(--mo-weight-bold); color: var(--design-muted); }
   .o-lines__row [data-num] { font-variant-numeric: tabular-nums; }
-  .o-lines__row [data-num] input { direction: ltr; text-align: end; }
+  .o-lines__row [data-num] input { direction: ltr; }
   .o-lines__row [data-col="ht"] { font-weight: var(--mo-weight-bold); }
 
   @media (width >= 48em) {

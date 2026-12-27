@@ -12,7 +12,7 @@
   min-block-size: 44px;
   padding-inline: var(--mo-s-5);
   border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-radius-sm);
+  border-radius: var(--mo-r-sm);
   background: var(--o-color-surface);
   color: var(--o-color-text);
   font-weight: var(--o-font-weight-strong);

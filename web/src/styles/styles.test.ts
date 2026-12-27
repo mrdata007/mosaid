@@ -161,6 +161,19 @@ describe('styles', () => {
     expect(hits).toEqual([]);
   });
 
+  it('every CSS variable read without a fallback is defined somewhere (an unknown one silently drops the declaration)', () => {
+    const files = (readdirSync(join(web, 'src'), { recursive: true }) as string[])
+      .filter((f) => /\.(css|tsx?)$/.test(f) && !/__tests__|\.test\./.test(f))
+      .map((f) => join('src', f));
+    const text = files.map((f) => read(f).toString('utf8'));
+    // a definition: « --x: » in CSS or a style object, ['--x' as string]: in TSX, setProperty('--x')
+    const defined = new Set(text.flatMap((s) => [...s.matchAll(/(--[\w-]+)['"]?(?:\s+as\s+string)?\]?\s*:|setProperty\(\s*['"](--[\w-]+)/g)].map((m) => m[1] ?? m[2])));
+    const missing = files.flatMap((f, i) =>
+      [...text[i]!.matchAll(/var\(\s*(--[\w-]*\w)\s*\)/g)].filter((m) => !defined.has(m[1])).map((m) => `${f}: ${m[1]}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
   it('the Mosaid layer is one switch, off unless VITE_MO_LAYER=1, and badges hide the shape without it', () => {
     const list = read('src/views/list/list.css').toString('utf8');
     expect(list).toMatch(/\.o-badge \.mo-shape \{[^}]*display: none;/);

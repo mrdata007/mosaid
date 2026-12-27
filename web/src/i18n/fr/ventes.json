@@ -244,13 +244,13 @@
     },
     "invoiceStatus": {
       "to_invoice": "À facturer",
-      "fully_invoiced": "Entièrement facturé",
+      "fully_invoiced": "Entièrement facturée",
       "nothing_to_invoice": "Rien à facturer"
     },
     "status": {
       "open": "Commande client",
       "closed": "Clôturée",
-      "cancelled": "Annulé"
+      "cancelled": "Annulée"
     },
     "actions": {
       "createInvoices": "Créer des factures",
@@ -296,7 +296,7 @@
       "draft": "Devis",
       "sent": "Envoyé",
       "sale": "Commande client",
-      "cancelled": "Annulé",
+      "cancelled": "Annulée",
       "closed": "Clôturée"
     },
     "actions": {
@@ -618,7 +618,7 @@
       "date": "Date de la commande",
       "last365": "365 derniers jours",
       "toInvoice": "À facturer",
-      "fullyInvoiced": "Entièrement facturé"
+      "fullyInvoiced": "Entièrement facturées"
     },
     "groupBy": {
       "salesperson": "Vendeur",

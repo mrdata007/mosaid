@@ -60,7 +60,7 @@
     "active": "نشط",
     "fields": "أكمل الحقول وتحقّق من الرموز.",
     "archived": "مؤرشف",
-    "archivedFilter": "المؤرشفة",
+    "archivedFilter": "مؤرشفون",
     "handle": "الترتيب",
     "etiquettes": { "name": "الاسم المعروض", "color": "اللون" },
     "civilites": { "title": "اللقب", "short": "الاختصار" },

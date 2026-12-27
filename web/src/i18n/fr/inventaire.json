@@ -242,6 +242,10 @@
       "expiry": "Péremption (jj/mm/aaaa)",
       "total": "Montant TTC",
       "vat": "TVA"
+    },
+    "receptionStatus": {
+      "done": "Validée",
+      "cancelled": "Annulée"
     }
   },
   "receipts": {

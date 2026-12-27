@@ -141,6 +141,8 @@
 
 .o-wholesale-tag button {
   display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
   gap: 4px;
   border: 0;
   background: none;

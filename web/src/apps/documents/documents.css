@@ -786,7 +786,7 @@ html[data-customer]:not([data-theme="dark"]) .o-docs__inspector .o-docs__refusal
   [data-customer] .o-docs__panel { max-block-size: 28dvh; overflow-y: auto; }
 }
 
-.o-docs__upload-help { margin: 0; padding: var(--mo-s-3); color: var(--o-color-text-muted); }
+.o-docs__upload-help { margin: 0; padding: var(--mo-s-3); color: var(--o-color-muted); }
 
 /* Workspace form, Étiquettes tab on a phone: one card per line, so no column is off screen (UI review A-17) */
 @media (width < 48em) {

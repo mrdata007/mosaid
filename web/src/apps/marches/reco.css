@@ -846,7 +846,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--o-color-link);
-  color: var(--o-color-white);
+  color: var(--o-color-on-primary);
   font-size: var(--mo-text-xs);
   font-weight: 600;
 }

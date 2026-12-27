@@ -349,7 +349,7 @@ html[data-customer] .o-opcards-view {
 /* Fixed table layout takes column widths from the first row. Reserve both
    step buttons, the full number field, the gaps and the cell padding. */
 .o-count__table {
-  --count-input: calc(2 * var(--mo-s-10));
+  --count-input: calc(2 * var(--mo-s-10) + var(--mo-s-5));
   --count-gap: var(--mo-s-2);
 }
 
