@@ -82,11 +82,13 @@ ${lines}
 const signupFr = `<div class="calc__cta">
 <p><strong>Vos décomptes et leurs révisions au même endroit</strong></p>
 <p>Dans la formule Marchés de Mosaid, chaque marché garde ses attachements, ses décomptes, ses cautions et ses retenues de garantie. La révision des prix se saisit en montant sur le décompte : Mosaid n’applique pas de formule d’index. Ce calculateur et le modèle Excel servent à préparer ce montant.</p>
+<p>À découvrir : le <a href="logiciel-marches-publics-maroc.html">logiciel de gestion des marchés publics</a> pour vos appels d’offres et cautions, et le <a href="logiciel-btp-suivi-chantier.html">logiciel BTP</a> pour le pointage, les matériaux et les situations de travaux.</p>
 <a class="btn btn--primary" href="inscription/?source=revision-prix-marches-btp-index-bat6" data-cta="signup">Créer mon compte</a>
 </div>`;
 const signupAr = `<div class="calc__cta">
 <p><strong>كشوفك ومراجعة أثمانها في مكان واحد</strong></p>
 <p>في اشتراك Marchés من Mosaid، يحتفظ كل ملف صفقة بالمحاضر والكشوف والضمانات والاقتطاع الضامن. وتُدخل مراجعة الأثمان كمبلغ في الكشف، إذ لا يطبّق Mosaid صيغة المؤشرات بنفسه. تساعدك هذه الحاسبة ونموذج Excel على تحضير هذا المبلغ.</p>
+<p>اكتشف أيضاً: <a href="ar-safaqat-oumoumia.html">برنامج تتبع الصفقات العمومية</a> لطلبات العروض والضمانات، و<a href="ar-awrach-btp.html">برنامج تتبع الأوراش والبناء</a> لتسجيل الحضور والمواد وكشوف الأشغال.</p>
 <a class="btn btn--primary" href="inscription/ar.html?source=ar-revision-prix-marches-btp-index-bat6" data-cta="signup">أنشئ حسابي</a>
 </div>`;
 
@@ -114,7 +116,7 @@ const FR = {
   lang: 'fr',
   published: PUBLISHED,
   updated: CHECKED,
-  modified: '2026-12-24',
+  modified: '2026-12-27',
   parent: 'guides/index.html',
   crumb: 'Index de révision des prix 2026',
   article: true,
@@ -200,7 +202,7 @@ const AR = {
   lang: 'ar',
   published: CHECKED,
   updated: CHECKED,
-  modified: '2026-12-24',
+  modified: '2026-12-27',
   parent: 'ar-safaqat-oumoumia.html',
   crumb: 'مؤشرات مراجعة الأثمان 2026',
   article: true,

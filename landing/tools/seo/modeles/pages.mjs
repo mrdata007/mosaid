@@ -158,21 +158,21 @@ const card = (href, tag, name, text) => `  <li><a class="outils-card" href="${hr
 const HUB = {
   file: 'modeles/index.html',
   lang: 'fr',
-  updated: '2026-12-17',
-  crumb: 'Modèles Excel gratuits',
+  updated: '2026-12-27',
+  crumb: 'Modèles Excel et Word gratuits',
   extraCss,
   title: 'Modèles Excel et Word gratuits pour PME au Maroc | Mosaid',
-  description: 'Modèles gratuits pour PME au Maroc : facture, acompte, avoir, attachement, décompte, BPDE, remise de chèques, lettre de relance, pointage et stock.',
+  description: 'Modèles gratuits au Maroc : facture, acompte, avoir, attachement, décompte, BPDE, avenant travaux Word, remise de chèques, relance, pointage et stock.',
   h1: 'Modèles Excel et Word gratuits pour les PME au Maroc',
-  lead: 'Des modèles Excel gratuits pour PME au Maroc (.xlsx, formules actives) et une lettre Word, sans inscription, conçus pour les entreprises marocaines de BTP, ateliers et négoce, chacun avec un exemple chiffré en dirhams.',
-  card: ['Modèles Excel et Word gratuits', 'Factures, acompte, avoir, BTP, BPDE, chèques, relance, pointage et stock.'],
+  lead: 'Des modèles Excel gratuits pour PME au Maroc (.xlsx, formules actives) et deux modèles Word (.docx), sans inscription, conçus pour les entreprises marocaines de BTP, ateliers et négoce, chacun avec un exemple chiffré en dirhams.',
+  card: ['Modèles Excel et Word gratuits', 'Factures, acompte, avoir, avenant, BTP, BPDE, chèques, relance, pointage et stock.'],
   related: ['outils/index.html', 'logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html'],
   sections: [
     {
       id: 'catalogue',
       h2: 'Téléchargez le modèle adapté à votre besoin',
       toc: 'Modèles',
-      body: `<p>Chaque fichier Excel s’ouvre dans Microsoft Excel, LibreOffice Calc ou Google Sheets, sans macro ni inscription ; la lettre de relance s’ouvre dans Word ou LibreOffice Writer.</p>
+      body: `<p>Chaque fichier Excel s’ouvre dans Microsoft Excel, LibreOffice Calc ou Google Sheets, sans macro ni inscription ; les modèles Word s’ouvrent dans Microsoft Word ou LibreOffice Writer.</p>
 <h3>Facturation et encaissements</h3>
 <ul class="outils-grid">
 ${[
@@ -188,6 +188,7 @@ ${[
 <h3>BTP et marchés publics</h3>
 <ul class="outils-grid">
 ${[
+  card('modeles/modele-avenant-marche-public.html', 'BTP &amp; CCAG-T', 'Modèle d’avenant (travaux supplémentaires, Word)', 'Trame complète prête à copier ou télécharger (.docx), art. 12 et 55 du CCAG-T.'),
   card('modeles/modele-attachement-travaux-excel.html', 'BTP &amp; CCAG-T', 'Attachement de travaux', 'Quantités du mois et cumulées, % exécuté, métré et valeur en dirhams.'),
   card('modeles/modele-situation-travaux-decompte-btp-excel.html', 'BTP &amp; CCAG-T', 'Décompte provisoire (situation de travaux)', 'Cumul HT, TVA, retenue de garantie plafonnée à 7 % et acompte à payer.'),
   card('modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html', 'Marchés publics', 'Bordereau des prix-détail estimatif (BPDE)', 'Prix total par poste, HT, TVA, TTC, contrôle et checklist du dossier.'),

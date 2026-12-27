@@ -6,6 +6,76 @@
   "language": "fr",
   "items": [
     {
+      "id": "https://mosaid.ma/articles/ccag-emo-maroc.html",
+      "url": "https://mosaid.ma/articles/ccag-emo-maroc.html",
+      "title": "CCAG-EMO au Maroc : champ d’application, règles clés et différences avec le CCAG-T",
+      "summary": "Guide du CCAG-EMO au Maroc (décret 2-01-2332) : champ d’application, règles clés, délais, garanties et tableau comparatif complet avec le CCAG-Travaux.",
+      "date_published": "2026-12-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "CCAG-EMO au Maroc : champ d’application, règles clés et différences avec le CCAG-T\n\nLe CCAG-EMO (Cahier des clauses administratives générales applicable aux marchés de services portant sur les prestations d’études et de maîtrise d’œuvre) fixe les règles d’exécution des marchés d’études, de maîtrise d’œuvre, de contrôle technique et d’essais de laboratoire liés au BTP au Maroc. Approuvé par le décret n° 2-01-2332 du 4 juin 2002 (BO n° 5010), il reste appliqué en 2026 à côté du décret n° 2-22-431 pour la passation.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/ccag-emo-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/mowakaba-transport-2026.html",
+      "url": "https://mosaid.ma/articles/mowakaba-transport-2026.html",
+      "title": "Mowakaba transport 2026 : soutien carburant, calendrier officiel et distinction avec Maroc PME",
+      "summary": "Programme Mowakaba transport 2026 au Maroc : soutien exceptionnel ouvert en décembre 2026 via mouakaba.transport.gov.ma. Distinction avec Maroc PME.",
+      "date_published": "2026-12-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Mowakaba transport 2026 : soutien carburant, calendrier officiel et distinction avec Maroc PME\n\nLe dispositif Mowakaba transport 2026 désigne l’aide exceptionnelle directe versée par l’État marocain aux professionnels du transport routier de personnes et de marchandises pour amortir la hausse des carburants. Il est toujours actif en décembre 2026 : le dépôt des demandes pour la tranche de décembre a ouvert le mercredi 9 décembre 2026 sur mouakaba.transport.gov.ma.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/mowakaba-transport-2026.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/travaux-hors-bordereau-marche-public.html",
+      "url": "https://mosaid.ma/articles/travaux-hors-bordereau-marche-public.html",
+      "title": "Travaux hors bordereau et travaux supplémentaires en marché public au Maroc",
+      "summary": "Travaux hors bordereau au Maroc : écart avec les quantités en plus, prix nouveaux, pièces à garder et démarches avant de commencer les travaux.",
+      "date_published": "2026-12-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Travaux hors bordereau et travaux supplémentaires en marché public au Maroc\n\nDans un marché public de travaux au Maroc, on parle de travaux hors bordereau lorsqu’une prestation indispensable et imprévue n’existe dans aucun poste du bordereau des prix-détail estimatif (BPDE). Ces ouvrages relèvent en principe du régime des travaux supplémentaires (article 55 du CCAG-Travaux) : ils exigent un ordre de service écrit, un plafond de 10 % du montant initial et un avenant fixant les nouveaux prix avant le règlement définitif.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/travaux-hors-bordereau-marche-public.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/ccag-travaux-maroc.html",
+      "url": "https://mosaid.ma/guides/ccag-travaux-maroc.html",
+      "title": "CCAG-T Maroc : le guide complet du CCAG-Travaux (version 2026, PDF et articles clés)",
+      "summary": "Guide du CCAG-Travaux au Maroc (décret 2-14-394) : version en vigueur en 2026, PDF officiel TGR, différence avec le CPS, articles clés et focus article 12.",
+      "date_published": "2026-12-27",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "CCAG-T Maroc : le guide complet du CCAG-Travaux (version 2026, PDF et articles clés)\n\nLe CCAG-T (Cahier des clauses administratives générales applicables aux marchés de travaux) fixe les règles communes d’exécution des chantiers publics au Maroc : délais, garanties, ordres de service, avenants, décomptes, pénalités et réceptions. En 2026, la version en vigueur reste celle de 2016 (décret n° 2-14-394), maintenue à titre transitoire par le décret n° 2-22-431.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/ccag-travaux-maroc.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/modeles/modele-avenant-marche-public.html",
+      "url": "https://mosaid.ma/modeles/modele-avenant-marche-public.html",
+      "title": "Modèle d’avenant pour travaux supplémentaires (marché public au Maroc, Word)",
+      "summary": "Modèle d’avenant pour travaux supplémentaires en marché public au Maroc (CCAG-T art. 12 et 55) prêt à copier ou télécharger en Word, avec exemple chiffré.",
+      "date_published": "2026-12-27",
+      "tags": [
+        "modeles"
+      ],
+      "_mosaid": {
+        "section": "modeles",
+        "linkedin_text": "Modèle d’avenant pour travaux supplémentaires (marché public au Maroc, Word)\n\nCe modèle d’avenant de marché public au Maroc permet de formaliser des travaux supplémentaires imprévus dans le cadre des articles 12 et 55 du CCAG-Travaux (décret n° 2-14-394). Il est prêt à copier dans Word ou à télécharger au format .docx, avec tous les champs entre crochets à adapter à votre cahier des prescriptions spéciales (CPS).\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-avenant-marche-public.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+      }
+    },
+    {
       "id": "https://mosaid.ma/articles/ajournement-resiliation-marche-public-travaux.html",
       "url": "https://mosaid.ma/articles/ajournement-resiliation-marche-public-travaux.html",
       "title": "Ajournement et résiliation d’un marché public de travaux au Maroc (CCAG-T)",

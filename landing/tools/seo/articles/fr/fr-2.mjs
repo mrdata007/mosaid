@@ -29,7 +29,7 @@ export default [
     sections: [
       {
         id: 'attachement', h2: 'L’attachement : le constat de ce qui est fait', toc: 'Attachement',
-        body: `<p>Le CCAG-Travaux définit l’attachement des travaux comme le relevé des travaux effectués par l’entrepreneur. Ce document constate l’exécution et sert de base aux décomptes. Sans attachement des travaux réalisés, le décompte d’un marché public au Maroc n’a pas d’appui. Il reprend les numéros de poste du bordereau et distingue trois parties : travaux terminés, travaux non terminés et approvisionnements, avec un rappel des travaux terminés des relevés précédents.</p>
+        body: `<p>Le <a href="guides/ccag-travaux-maroc.html">CCAG-Travaux</a> définit l’attachement des travaux comme le relevé des travaux effectués par l’entrepreneur. Ce document constate l’exécution et sert de base aux décomptes. Sans attachement des travaux réalisés, le décompte d’un marché public au Maroc n’a pas d’appui. Il reprend les numéros de poste du bordereau et distingue trois parties : travaux terminés, travaux non terminés et approvisionnements, avec un rappel des travaux terminés des relevés précédents.</p>
 <p>C’est l’entrepreneur qui l’établit, au fur et à mesure et au moins à la fin de chaque mois, à partir des constatations sur le chantier. Les ouvrages qui seront cachés, comme des fondations ou des réseaux enterrés, doivent être relevés contradictoirement avec l’agent chargé du suivi avant d’être recouverts.</p>
 <h3>Exemple d’attachement des travaux (données inventées)</h3>
 <table><thead><tr><th>Poste</th><th>Désignation</th><th>Unité</th><th>Antérieur</th><th>Mois</th><th>Cumul</th></tr></thead><tbody><tr><td>2.1</td><td>Béton de fondation</td><td>m3</td><td>40</td><td>25</td><td>65</td></tr><tr><td>3.4</td><td>Maçonnerie en agglos</td><td>m2</td><td>0</td><td>180</td><td>180</td></tr></tbody></table>
@@ -150,7 +150,7 @@ export default [
     sections: [
       {
         id: 'delai', h2: 'D’abord, bien compter le délai', toc: 'Délai',
-        body: `<p>Dans le CCAG-Travaux, le délai d’exécution court à partir de la date fixée par l’ordre de service de commencement. Un délai exprimé en jours se compte en jours de calendrier. S’il finit un jour férié ou chômé, il est prolongé jusqu’à la fin du premier jour ouvrable suivant. Le CPS peut ajouter des délais partiels.</p>
+        body: `<p>Dans le <a href="guides/ccag-travaux-maroc.html">CCAG-Travaux</a>, le délai d’exécution court à partir de la date fixée par l’ordre de service de commencement. Un délai exprimé en jours se compte en jours de calendrier. S’il finit un jour férié ou chômé, il est prolongé jusqu’à la fin du premier jour ouvrable suivant. Le CPS peut ajouter des délais partiels.</p>
 <p>Des délais supplémentaires sont possibles en cas de force majeure, d’ajournement partiel, d’augmentation de la masse des travaux ou de travaux supplémentaires. Ils se formalisent ; un accord verbal sur le chantier ne protège pas.</p>
 <p>Un <a href="articles/ordre-de-service-marche-public-maroc.html">ordre de service</a> que vous contestez se retourne signé avec la mention « signé avec réserve », et les réserves s’expliquent par écrit dans les dix jours. En cas de blocage prolongé ou de rupture, voir <a href="articles/ajournement-resiliation-marche-public-travaux.html">ajournement et résiliation d’un marché de travaux</a>. Les termes du marché (ordre de service, réception, décompte) sont définis dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
       },
