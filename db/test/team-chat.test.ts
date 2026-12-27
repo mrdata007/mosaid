@@ -35,6 +35,13 @@ const state = async (c: UserCtx, chat: string | null = null) =>
 const open = (c: UserCtx, person: string) => one<string>(c, 'SELECT app.team_chat_open($1)::text AS v', [person]);
 const setSwitch = (c: UserCtx, on: boolean) => as(c, 'SELECT app.set_company_team_chat($1)', [on]);
 
+/** What a phone gives when its person says yes: address, two keys, language. */
+const phone = (name: string, lang = 'fr') => [`https://fcm.googleapis.com/fcm/send/${name}-0123456789`, 'B'.repeat(87), 'a'.repeat(22), lang];
+const ringOn = (c: UserCtx, name: string, lang = 'fr') => as(c, 'SELECT app.team_chat_push_on($1, $2, $3, $4)', phone(name, lang));
+/** The phones the server would ring for a message, by name. */
+const rings = async (c: UserCtx, message: string) =>
+  (await as<{ endpoint: string }>(c, 'SELECT * FROM app.team_chat_alerts($1)', [message])).map((r) => r.endpoint.replace(/^.*send\/(.*)-0123456789$/, '$1')).sort();
+
 async function file(c: UserCtx): Promise<string> {
   const id = randomUUID();
   const key = (await as<{ key_id: string }>(c, 'SELECT key_id::text FROM app.team_chat_upload_key($1, $2)', [randomUUID(), `k1:${'A'.repeat(80)}`]))[0]!.key_id;
@@ -81,6 +88,9 @@ const CALLS: Record<string, [string, () => unknown[]]> = {
   team_chat_upload_key: ['SELECT * FROM app.team_chat_upload_key($1, $2)', () => [randomUUID(), `k1:${'A'.repeat(80)}`]],
   register_team_chat_file: [`SELECT app.register_team_chat_file($1, 'image/jpeg', 10, $2, $1)`, () => [randomUUID(), 'a'.repeat(64)]],
   team_chat_open_file: ['SELECT * FROM app.team_chat_open_file($1)', () => [randomUUID()]],
+  team_chat_push_on: ['SELECT app.team_chat_push_on($1, $2, $3, $4)', () => phone('calls')],
+  team_chat_push_gone: ['SELECT app.team_chat_push_gone($1, $2)', () => [randomUUID(), 'https://fcm.googleapis.com/x']],
+  team_chat_alerts: ['SELECT * FROM app.team_chat_alerts($1)', () => [randomUUID()]],
 };
 // answer without content: the state (needs the right), whether it is on, the owner's switch
 const NO_WALL = ['team_chat_state', 'team_chat_on', 'set_company_team_chat'];
@@ -95,7 +105,7 @@ describe('rights, switch, wall', () => {
   });
 
   it('no table is readable or writable by the app directly', async () => {
-    for (const tb of ['team_chats', 'team_chat_members', 'team_chat_messages', 'team_chat_files', 'team_chat_monitor_log']) {
+    for (const tb of ['team_chats', 'team_chat_members', 'team_chat_messages', 'team_chat_files', 'team_chat_monitor_log', 'team_chat_push']) {
       await expect(as(ctx(A, 'owner'), `SELECT * FROM ${tb}`)).rejects.toThrow('permission denied');
       await expect(as(ctx(A, 'owner'), `DELETE FROM ${tb}`)).rejects.toThrow('permission denied');
     }
@@ -317,6 +327,81 @@ describe('files', () => {
     await as(a('achats'), 'SELECT app.team_chat_group_add($1, $2::uuid[])', [group, [A.userIds.checker]]);
     expect(await sees(a('checker'), f)).toBe(false);
     await expect(admin(`INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by) VALUES (gen_random_uuid(), $1, 'chat', 'image/jpeg', 1, $2, $3)`, [A.companyId, 'a'.repeat(64), A.userIds.owner])).rejects.toThrow('files_chat_encrypted');
+  });
+});
+
+describe('alerts on the phone (1629)', () => {
+  let g = '';
+  const later = (role: Role, minutes: number) =>
+    admin(`UPDATE team_chat_members SET alerted_at = alerted_at - make_interval(mins => $3) WHERE chat_id = $1 AND user_id = $2`, [g, A.userIds[role], minutes]);
+  const read = (role: Role) => as(a(role), 'SELECT app.team_chat_read($1, 999)', [g]);
+  beforeAll(async () => {
+    g = await one<string>(a('ventes'), 'SELECT app.team_chat_group_create($1, $2, $3::uuid[])::text AS v', [randomUUID(), 'Alertes', [A.userIds.achats, A.userIds.finance]]);
+    await ringOn(a('achats'), 'achats-1', 'ar');
+    await ringOn(a('achats'), 'achats-2');
+    await ringOn(a('ventes'), 'ventes');
+    await ringOn(a('rh'), 'rh'); // not in the group
+    await ringOn(ctx(B, 'owner'), 'other-company');
+  });
+
+  it('every phone of the others who said yes, never the author, somebody outside the chat or another company; who wrote, not what', async () => {
+    const m = await send(a('ventes'), g, 'secret 4821');
+    const rows = await as(a('ventes'), 'SELECT * FROM app.team_chat_alerts($1)', [m]);
+    expect(rows.map((r) => r.lang).sort()).toEqual(['ar', 'fr']);
+    expect(rows[0]).toMatchObject({ chat_id: g, title: 'Alertes' });
+    expect(JSON.stringify(rows)).not.toContain('4821');
+    expect(rows.map((r) => String(r.endpoint)).every((e) => e.includes('achats'))).toBe(true);
+    expect(await rings(a('ventes'), m)).toEqual([]); // asked again: nothing twice
+  });
+
+  it('one alert until the person reads, then one a minute at most; nobody who has read already', async () => {
+    expect(await rings(a('ventes'), await send(a('ventes'), g, '2'))).toEqual([]);
+    await later('achats', 2);
+    expect(await rings(a('ventes'), await send(a('ventes'), g, '3'))).toEqual(['achats-1', 'achats-2']);
+    await read('achats');
+    expect(await rings(a('ventes'), await send(a('ventes'), g, '4'))).toEqual(['achats-1', 'achats-2']);
+    await read('achats');
+    const m = await send(a('ventes'), g, '5');
+    await read('achats');
+    expect(await rings(a('ventes'), m)).toEqual([]);
+  });
+
+  it('only the author may ask, not for a deleted message', async () => {
+    const m = await send(a('ventes'), g, '6');
+    for (const role of ['achats', 'owner'] as const) await expect(rings(a(role), m)).rejects.toThrow('not_found');
+    await expect(rings(ctx(B, 'owner'), m)).rejects.toThrow('not_found');
+    await as(a('ventes'), 'SELECT app.team_chat_delete($1)', [m]);
+    expect(await rings(a('ventes'), m)).toEqual([]);
+  });
+
+  it('a phone taken over by a colleague rings for the colleague only; a dead address is forgotten; ten phones a person', async () => {
+    await read('achats');
+    await ringOn(a('finance'), 'achats-2');
+    expect(await rings(a('ventes'), await send(a('ventes'), g, '7'))).toEqual(['achats-1', 'achats-2']);
+    expect(await admin(`SELECT user_id FROM team_chat_push WHERE endpoint LIKE '%achats-2%'`)).toEqual([{ user_id: A.userIds.finance }]);
+    const [dead] = await admin<{ id: string; endpoint: string }>(`SELECT id, endpoint FROM team_chat_push WHERE endpoint LIKE '%achats-2%'`);
+    await as(ctx(B, 'owner'), 'SELECT app.team_chat_push_gone($1, $2)', [dead!.id, dead!.endpoint]);
+    expect(await admin('SELECT 1 FROM team_chat_push WHERE id = $1', [dead!.id])).toHaveLength(1); // not from another company
+    await as(a('ventes'), 'SELECT app.team_chat_push_gone($1, $2)', [dead!.id, dead!.endpoint]);
+    expect(await admin('SELECT 1 FROM team_chat_push WHERE id = $1', [dead!.id])).toHaveLength(0);
+    for (let i = 0; i < 12; i++) await ringOn(a('rh'), `many-${i}`);
+    const kept = await admin<{ endpoint: string }>('SELECT endpoint FROM team_chat_push WHERE user_id = $1', [A.userIds.rh]);
+    expect(kept).toHaveLength(10);
+    expect(kept.some((k) => k.endpoint.includes('many-11'))).toBe(true);
+  });
+
+  it('a revoked phone, somebody without the right any more and somebody taken out ring no more; a bad address is refused', async () => {
+    await read('achats');
+    await admin('UPDATE enrolled_devices SET revoked_at = now() WHERE id = $1', [A.deviceId]);
+    expect(await rings(a('ventes'), await send(a('ventes'), g, '8'))).toEqual([]);
+    await admin('UPDATE enrolled_devices SET revoked_at = NULL WHERE id = $1', [A.deviceId]);
+    await read('achats');
+    await admin(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = 'team_chat.use'`, [A.companyId, A.roleIds.achats]);
+    expect(await rings(a('ventes'), await send(a('ventes'), g, '9'))).toEqual([]);
+    await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'team_chat.use')`, [A.companyId, A.roleIds.achats]);
+    await as(a('ventes'), 'SELECT app.team_chat_group_remove($1, $2)', [g, A.userIds.achats]);
+    expect(await rings(a('ventes'), await send(a('ventes'), g, '10'))).toEqual([]);
+    await expect(as(a('achats'), 'SELECT app.team_chat_push_on($1, $2, $3, $4)', ['http://evil.example/aaaaaaaaaaaaaaa', 'B'.repeat(87), 'a'.repeat(22), 'fr'])).rejects.toThrow();
   });
 });
 

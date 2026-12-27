@@ -133,6 +133,28 @@ export const teamChatMonitorLog = defineOp({
   output: z.array(z.strictObject({ id: Id, at: Timestamp, viewerName: z.string(), chat: z.strictObject(Watched) })),
 });
 
+/** The services that bring an alert to a phone or a browser (Chrome, Safari, Firefox, Edge). The server writes to no other address. */
+export const PUSH_HOSTS = ['fcm.googleapis.com', 'web.push.apple.com', 'updates.push.services.mozilla.com'] as const;
+export const isPushAddress = (raw: string): boolean => {
+  if (!URL.canParse(raw)) return false;
+  const u = new URL(raw);
+  return u.protocol === 'https:' && u.port === '' && u.username === '' && u.password === ''
+    && ((PUSH_HOSTS as readonly string[]).includes(u.hostname) || u.hostname.endsWith('.push.apple.com') || u.hostname.endsWith('.notify.windows.com'));
+};
+/** 1629: what a phone needs to say yes to alerts; null = this server sends none. */
+export const teamChatPushKey = defineOp({ name: 'team_chat.push_key', input: z.strictObject({}), output: z.strictObject({ key: z.string().nullable() }) });
+/** 1629: alert this phone when a colleague writes. The alert says who, never what. */
+export const teamChatPushOn = defineOp({
+  name: 'team_chat.push_on',
+  input: z.strictObject({
+    endpoint: z.string().max(1000).refine(isPushAddress),
+    p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}$/),
+    auth: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+    lang: z.enum(['fr', 'ar']),
+  }),
+  output: Ok,
+});
+
 export const TEAM_CHAT_OPS = [
   teamChatState,
   companySetTeamChat,
@@ -152,4 +174,6 @@ export const TEAM_CHAT_OPS = [
   teamChatMonitorList,
   teamChatMonitorThread,
   teamChatMonitorLog,
+  teamChatPushKey,
+  teamChatPushOn,
 ] as const;

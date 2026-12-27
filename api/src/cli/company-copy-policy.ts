@@ -44,6 +44,7 @@ export const skippedTables = {
     'team_chat_messages',
     'team_chat_files',
     'team_chat_monitor_log',
+    'team_chat_push', // 1629: the phones of the source company's people
     'mail_member_prefs',
     'crm_teams', // Members and leaders refer to the original company's user IDs.
     'app.weekly_money_subscriptions', // Verified personal opt-ins never follow a company copy.

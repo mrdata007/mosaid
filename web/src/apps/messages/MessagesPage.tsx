@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { ChatIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { AlertsLine } from './AlertsLine';
 import { EMPTY_DRAFT, type Draft } from './Composer';
 import { Conversation } from './Conversation';
 import { useLive } from './live';
@@ -75,6 +76,7 @@ export function MessagesPage() {
             ? <Empty icon={<ChatIcon />} title={t('list.empty')} help={t('list.emptyHelp')} />
             : <ul>{rows.map((r) => <li key={r.id}><Row row={r} me={me} open={r.id === chatId} now={list.dataUpdatedAt} /></li>)}</ul>}
         </nav>
+        {me && <AlertsLine me={me} />}
         <p className="mo-msg-notice">{t('notice')}</p>
       </div>
       {chatId ? (

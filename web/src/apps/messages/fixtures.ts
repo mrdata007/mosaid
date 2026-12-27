@@ -1,7 +1,8 @@
 // An in-memory Messages server for the tests: invented colleagues, the same answers as the API (contract/src/ops/team-chat.ts).
 import {
   companySetTeamChat, companyTeamChat, teamChatDelete, teamChatGet, teamChatGroupAdd, teamChatGroupCreate, teamChatGroupRemove, teamChatGroupRename, teamChatList,
-  teamChatMonitorList, teamChatMonitorLog, teamChatMonitorThread, teamChatOpen, teamChatPeople, teamChatRead, teamChatSend, teamChatState, teamChatThread,
+  teamChatMonitorList, teamChatMonitorLog, teamChatMonitorThread, teamChatOpen, teamChatPeople, teamChatPushKey, teamChatPushOn, teamChatRead, teamChatSend,
+  teamChatState, teamChatThread,
   type TeamChatMessageValue, type TeamChatPersonValue,
 } from '@erp/contract';
 import { fixture } from '../../api/transport';
@@ -26,7 +27,7 @@ interface Chat {
   gone?: boolean;
 }
 
-export function messagesServer({ on = true, empty = false, now = () => new Date() }: { on?: boolean; empty?: boolean; now?: () => Date } = {}) {
+export function messagesServer({ on = true, empty = false, alertKey = null, now = () => new Date() }: { on?: boolean; empty?: boolean; alertKey?: string | null; now?: () => Date } = {}) {
   let enabled = on;
   let next = 7200;
   const everybody = [ME, SALMA, OMAR, NADIA];
@@ -85,6 +86,8 @@ export function messagesServer({ on = true, empty = false, now = () => new Date(
       })),
       fixture(companyTeamChat, () => ({ on: enabled })),
       fixture(companySetTeamChat, (i) => ({ on: (enabled = i.on) })),
+      fixture(teamChatPushKey, () => ({ key: alertKey })),
+      fixture(teamChatPushOn, () => ok),
       fixture(teamChatPeople, ({ q }) => everybody.filter((p) => p !== ME && p !== NADIA).filter(found(q))),
       fixture(teamChatList, () => mine().map((c) => {
         const last = c.messages.at(-1);

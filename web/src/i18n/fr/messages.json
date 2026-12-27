@@ -30,6 +30,16 @@
   },
   "notice": "La direction de votre société peut lire toutes les discussions, même les messages supprimés. Chaque lecture est notée dans un journal.",
   "noticeShort": "La direction peut lire cette discussion.",
+  "alerts": {
+    "on": "Alertes activées sur cet appareil : vous voyez qui écrit, jamais le texte.",
+    "off": "Soyez prévenu ici quand un collègue vous écrit.",
+    "turnOn": "Activer les alertes",
+    "turnOff": "Désactiver les alertes",
+    "blocked": "Les alertes de Mosaid sont bloquées sur cet appareil. Autorisez-les dans ses réglages.",
+    "install": "Pour recevoir les alertes sur iPhone, ajoutez d'abord Mosaid à l'écran d'accueil.",
+    "how": "Voir comment faire",
+    "failed": "Les alertes n'ont pas pu être activées. Réessayez."
+  },
   "off": {
     "title": "Messages est désactivé",
     "help": "Le propriétaire de la société peut l'activer dans Paramètres. Rien n'a été effacé."

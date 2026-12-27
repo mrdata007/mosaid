@@ -874,6 +874,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'team_chat.monitor_list',
   'team_chat.monitor_log',
   'team_chat.people',
+  'team_chat.push_key',
   'team_chat.state',
   'team_chat.thread',
 ]);

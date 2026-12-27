@@ -16,13 +16,15 @@ import {
   teamChatMonitorThread,
   teamChatOpen,
   teamChatPeople,
+  teamChatPushKey,
+  teamChatPushOn,
   teamChatRead,
   teamChatSend,
   teamChatState,
   teamChatThread,
 } from '@erp/contract';
 import { z } from 'zod';
-import { registerOp } from '../op-registry.js';
+import { registerOp, type RegistryEntry } from '../op-registry.js';
 import { bool, idOf, int, iso, ok, str, strOrNull } from '../rows.js';
 
 const USE = { permission: 'team_chat.use' } as const;
@@ -47,7 +49,22 @@ const watched = (r: Row, id: unknown) => ({ id: str(id), kind: r.kind as never, 
 /** The list is asked with one more: its presence says whether there is more. */
 const MONITOR_PAGE = 100;
 
+/** 1629: the public key of this server's alerts; server.ts swaps in the real one (withTeamChatAlerts). */
+const pushKeyEntry = (key: string | null): RegistryEntry =>
+  registerOp(teamChatPushKey, {
+    sql: `SELECT app.team_chat_on() AS chat_on FROM app.team_chat_state(NULL)`,
+    params: () => [],
+    guard: USE,
+    map: (rows) => ({ key: rows[0]?.chat_on === true ? key : null }),
+  });
+export function withTeamChatAlerts(registry: ReadonlyMap<string, RegistryEntry>, key: string | null): ReadonlyMap<string, RegistryEntry> {
+  if (registry.get(teamChatPushKey.name)?.op !== teamChatPushKey) return registry;
+  return new Map(registry).set(teamChatPushKey.name, pushKeyEntry(key));
+}
+
 export const TEAM_CHAT_ENTRIES = [
+  pushKeyEntry(null),
+  registerOp(teamChatPushOn, { sql: `SELECT app.team_chat_push_on($1, $2, $3, $4)`, params: (i) => [i.endpoint, i.p256dh, i.auth, i.lang], guard: USE, map: ok }),
   registerOp(teamChatState, {
     sql: `SELECT s.*, app.current_user_id() AS me FROM app.team_chat_state($1) s`,
     params: (i) => [i.chatId],
@@ -168,7 +185,28 @@ export const filesOpenTeamChat = defineOp({
   output: z.strictObject({ keyId: z.uuid(), wrappedKey: z.string(), name: z.string() }),
 });
 
+/** 1629: the phones to alert for a message the caller just wrote (api/src/team-chat/alerts.ts). Never a client's. */
+export const teamChatAlerts = defineOp({
+  name: 'team_chat.alerts',
+  input: z.strictObject({ messageId: z.uuid() }),
+  output: z.array(z.strictObject({
+    id: z.uuid(), endpoint: z.string(), p256dh: z.string(), auth: z.string(), lang: z.enum(['fr', 'ar']), chatId: z.uuid(), title: z.string().nullable(), authorName: z.string(),
+  })),
+});
+export const teamChatPushGone = defineOp({ name: 'team_chat.push_gone', input: z.strictObject({ id: z.uuid(), endpoint: z.string() }), output: z.strictObject({ ok: z.literal(true) }) });
+
 export const TEAM_CHAT_INTERNAL_ENTRIES = [
+  registerOp(teamChatAlerts, {
+    sql: `SELECT * FROM app.team_chat_alerts($1)`,
+    params: (i) => [i.messageId],
+    guard: USE,
+    map: (rows) =>
+      rows.map((r) => ({
+        id: str(r.id), endpoint: str(r.endpoint), p256dh: str(r.p256dh), auth: str(r.auth), lang: r.lang === 'ar' ? ('ar' as const) : ('fr' as const),
+        chatId: str(r.chat_id), title: strOrNull(r.title), authorName: str(r.author_name),
+      })),
+  }),
+  registerOp(teamChatPushGone, { sql: `SELECT app.team_chat_push_gone($1, $2)`, params: (i) => [i.id, i.endpoint], guard: USE, map: ok }),
   registerOp(filesTeamChatKey, {
     sql: `SELECT * FROM app.team_chat_upload_key($1, $2)`,
     params: (i) => [i.candidateId, i.candidateWrapped],

@@ -1,7 +1,7 @@
 # Messages between colleagues
 
 People of one company write to each other in MOSAID, one to one or in groups, with photos and PDF files.
-Code: migration 1628, `contract/src/ops/team-chat.ts`, `api/src/registry/team-chat.ts`, `web/src/apps/messages/`.
+Code: migrations 1628 and 1629 (alerts), `contract/src/ops/team-chat.ts`, `api/src/registry/team-chat.ts`, `api/src/team-chat/alerts.ts`, `web/src/apps/messages/`.
 
 ## Principles (Boss, 2026-12-27)
 
@@ -35,13 +35,28 @@ A chat one may not see answers `not_found`, exactly like one that does not exist
 | A colleague opens a chat they are not in | `not_found` | same |
 | A monitor reads in secret | the read writes the log in the same transaction, or fails | same |
 | Two people send at once, a phone sends twice | numbered under a lock; one `clientEventId` is one message | `db/test/team-chat*.concurrent.test.ts` |
+| Google or Apple reads an alert | encrypted for that one phone; it holds a name, never the text | `api/test/team-chat-alerts.test.ts` |
+| A phone address that points at our own network | only the known push services are accepted | same |
+| The next person on the phone gets the alerts | signing out, or in, ends them in the phone; a closed session gets none | `db/test/team-chat.test.ts`, `web/src/apps/messages/__tests__/alerts.test.tsx` |
 | Everything together, in a real browser | | `web/e2e/real-api/messages.spec.ts` |
 
 ## How new messages arrive
 
-The open screen asks `team_chat.state` every 3 seconds and the counter in the bar every 20 seconds; the answer is a count and two marks, and the messages are read only when a mark moved. No permanent connection to keep alive. Phone alerts are step 2.
+The open screen asks `team_chat.state` every 3 seconds and the counter in the bar every 20 seconds; the answer is a count and two marks, and the messages are read only when a mark moved. No permanent connection to keep alive.
+
+## Alerts on the phone (1629)
+
+- **Asked on a tap**, in the list of chats, never by itself. Each phone or computer says yes for itself. Not offered on a shared device.
+- **Who, not what.** "Salma Bennis: nouveau message", or the group's name. A locked phone on a table shows no text of a chat.
+- **Quiet when it should be.** The server waits 5 seconds, then alerts only the people who have not read. One alert until the chat is read, then at most one a minute.
+- **A lost alert is only an alert.** It never delays or fails the message. An address its phone service calls dead is forgotten.
+- **No new secret.** The key that signs the alerts is derived from `FILES_MASTER_KEY`. Changing that key ends the alerts on every phone until the person opens MOSAID again, which turns them back on.
+- **Its own worker.** `web/public/alerts-sw.js` shows the alert and opens the chat. It keeps no file and answers no page; the offline mode has a separate one (`sw.js`), and turning offline off leaves the alerts alone.
+- **iPhone:** iOS 16.4 or later, and only once MOSAID is added to the home screen. The app says so.
 
 ## Known limits
+
+- A person with alerts on 10 devices has the oldest one replaced by the next.
 
 - Photos and PDF only, 5 MB each. No voice message, call, or chat with clients.
 - Writing needs the network.

@@ -1,6 +1,7 @@
 // Messages (database 1628) against the REAL API: the owner turns it on, two office people write to each other and see it
 // arrive by themselves (text, Arabic, a photo), a third is in a group; the owner reads a private conversation and that look
 // is in the log; a worker, an outsider of the chat and another company get nothing. Drawn on a phone and on a computer.
+import { createECDH } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
@@ -148,4 +149,80 @@ test('real API Messages: switch, two people, a photo, a group, monitoring with i
   expect((await salma.request.get(photoUrl)).status()).not.toBe(200);
   await op(owner, 'company.set_team_chat', { on: true });
   expect((await op<unknown[]>(salma, 'team_chat.list', {})).data).toHaveLength(2);
+});
+
+test('real API Messages: alerts on the phone, from the tap to the chat it opens', async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  mkdirSync(SHOTS, { recursive: true });
+  const codes = (await (await request.post(`${CONTROL}/messages/setup`)).json()) as Record<'owner' | 'ventes' | 'achats', string>;
+  const owner = await signIn(browser, codes.owner);
+  expect((await op(owner, 'company.set_team_chat', { on: true })).status).toBe(200);
+  const salma = await signIn(browser, codes.ventes);
+  const omar = await signIn(browser, codes.achats, PHONE);
+  await omar.context().grantPermissions(['notifications']);
+  // Google's own service cannot be reached from a test: only its answer to the browser is invented
+  await omar.context().addInitScript((point) => {
+    let on = false;
+    const key = Uint8Array.from(point);
+    let served: ArrayBuffer;
+    const sub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/phone-of-omar',
+      get options() { return { applicationServerKey: served }; },
+      getKey: (n: string) => (n === 'auth' ? new Uint8Array(16).fill(7) : key).buffer,
+      unsubscribe: async () => !(on = false),
+    };
+    PushManager.prototype.getSubscription = async () => (on ? (sub as never) : null);
+    PushManager.prototype.subscribe = async (o) => {
+      const raw = atob(String(o!.applicationServerKey).replaceAll('-', '+').replaceAll('_', '/'));
+      served = Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer;
+      on = true;
+      return sub as never;
+    };
+  }, [...createECDH('prime256v1').generateKeys()]);
+  await omar.goto('/a/messages/discussions');
+  await expect(omar.getByRole('button', { name: 'Activer les alertes' })).toBeVisible();
+  await omar.screenshot({ path: `${SHOTS}/alerts-off-fr-phone.png` });
+  await omar.getByRole('button', { name: 'Activer les alertes' }).click();
+  await expect(omar.getByText(/vous voyez qui écrit, jamais le texte/)).toBeVisible();
+  await omar.screenshot({ path: `${SHOTS}/alerts-on-fr-phone.png` });
+
+  const chat = (await op<{ id: string }>(salma, 'team_chat.open', { userId: (await op<{ me: string }>(omar, 'team_chat.state', {})).data.me })).data.id;
+  const write = (body: string) => op(salma, 'team_chat.send', { chatId: chat, clientEventId: crypto.randomUUID(), body, files: [] });
+  const sent = async () => ((await (await request.get(`${CONTROL}/messages/alerts`)).json()) as string[]).filter((u) => u.endsWith('phone-of-omar')).length;
+  // he has the chat open: he reads it there, the phone stays quiet
+  await omar.goto(`/a/messages/discussions?c=${chat}`);
+  await write('Tu es là ?');
+  await expect(said(omar, 'Tu es là ?')).toBeVisible({ timeout: 10_000 });
+  await omar.waitForTimeout(5_000);
+  expect(await sent()).toBe(0);
+  // elsewhere in the app: the server rings once
+  await omar.goto('/apps');
+  await write('Le code est 4821');
+  await expect.poll(sent, { timeout: 15_000 }).toBe(1);
+
+  // what the phone then shows, and the tap
+  const worker = omar.context().serviceWorkers().find((w) => w.url().endsWith('/alerts-sw.js'))!;
+  const shown = await worker.evaluate(async (c) => {
+    // the page's types do not know a service worker's own words
+    const me = self as unknown as EventTarget & { registration: ServiceWorkerRegistration };
+    const Ev = globalThis as unknown as Record<'PushEvent' | 'NotificationEvent', new (type: string, init: object) => Event>;
+    me.dispatchEvent(new Ev.PushEvent('push', { data: JSON.stringify({ title: 'Salma Bennis', body: 'Nouveau message', chat: c, lang: 'fr' }) }));
+    for (let i = 0; i < 50 && (await me.registration.getNotifications()).length === 0; i++) await new Promise((r) => setTimeout(r, 50));
+    const [n] = await me.registration.getNotifications();
+    if (!n) return null;
+    me.dispatchEvent(new Ev.NotificationEvent('notificationclick', { notification: n }));
+    return { title: n.title, body: n.body, tag: n.tag };
+  }, chat);
+  expect(shown).toEqual({ title: 'Salma Bennis', body: 'Nouveau message', tag: `chat-${chat}` });
+  await expect(omar).toHaveURL(new RegExp(`/a/messages/discussions\\?c=${chat}$`));
+  await expect(said(omar, 'Le code est 4821')).toBeVisible();
+
+  await omar.goto('/a/messages/discussions?lang=ar');
+  await expect(omar.locator('.mo-msg-alerts')).toBeVisible();
+  await omar.screenshot({ path: `${SHOTS}/alerts-on-ar-phone.png` });
+
+  // said no: the phone's own address ends
+  await omar.goto('/a/messages/discussions?lang=fr');
+  await omar.getByRole('button', { name: 'Désactiver les alertes' }).click();
+  await expect(omar.getByRole('button', { name: 'Activer les alertes' })).toBeVisible();
 });

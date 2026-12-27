@@ -20,6 +20,7 @@ import { createTestDb } from '../../../db/src/testing.js';
 
 // Ports, origin and state file can be moved so a worktree runs its own copy beside another one; the defaults are the
 // ones of playwright.real-api.config.ts. MOSAID_E2E_* (playwright.reco-api.config.ts) first, then E2E_* (imports.spec.ts).
+const alertsSent: string[] = [];
 const PORT = Number(process.env.MOSAID_E2E_API_PORT ?? process.env.E2E_API_PORT ?? 8080);
 const CONTROL_PORT = Number(process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081);
 const ORIGIN = process.env.MOSAID_E2E_WEB_ORIGIN ?? process.env.E2E_WEB_ORIGIN ?? 'http://localhost:4173';
@@ -150,6 +151,12 @@ createServer((req, res) => {
     return;
   }
   // Messages (messages.spec.ts): its own company with named office people, and the owner of another company
+  // the alerts of Messages the server sent (nothing leaves this machine): the phones' addresses, in order
+  if (req.url === '/messages/alerts') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(alertsSent));
+    return;
+  }
   if (req.method === 'POST' && req.url === '/messages/setup') {
     (async () => {
       const co = await seedCompany(t, 'Menuiserie Messages E2E');
@@ -254,6 +261,11 @@ const filesDir = mkdtempSync(join(tmpdir(), 'mosaid-e2e-files-'));
 const files = diskStore(filesDir);
 const app = buildServer({
   now,
+  pushFetch: async (url) => {
+    alertsSent.push(url);
+    return { status: 201 };
+  },
+  pushDelayMs: 4_000,
   files,
   db: singleConnectionPool(t.db),
   config: {
