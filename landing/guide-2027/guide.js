@@ -7,7 +7,9 @@
 // 3) Success (one neutral answer for every accepted form): the form is replaced by "Vérifiez votre boîte e-mail".
 //    Errors in plain words next to the field. Without JavaScript the browser posts the same form and the API answers
 //    303 back to #envoye / #erreur (shown with CSS :target).
-// No cookie, no storage, no tracking, no request to another host than the API.
+// 4) Once the form is accepted, tells consent.js to count a Lead (no name, e-mail or sector). It does nothing unless the
+//    visitor clicked "Accepter" in the cookie notice.
+// This file itself: no cookie, no storage, no request to another host than the API.
 (() => {
   'use strict';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
@@ -188,6 +190,7 @@
         if (j.code !== 'form_expired') break;
       }
       if (res.ok) {
+        if (typeof window.mosaidTrackLead === 'function') window.mosaidTrackLead('guide-2027');
         form.reset();
         form.hidden = true;
         if (done) {
