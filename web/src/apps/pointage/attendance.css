@@ -281,7 +281,7 @@ html[data-customer] .o-pt[data-bureau="attendance"] {
       border: 0;
       overflow-wrap: anywhere;
       white-space: normal;
-      text-align: start;
+      text-align: -webkit-match-parent; text-align: match-parent;
       min-inline-size: 0;
     }
     td::before { display: block; content: attr(data-label); color: var(--mo-muted); font-size: var(--bureau-small); font-weight: var(--mo-weight-medium); }

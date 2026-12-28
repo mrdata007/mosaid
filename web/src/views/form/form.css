@@ -1484,7 +1484,7 @@ html[data-customer] .o-form-view .o-form-crumbs__row .o-btn svg { flex: none; in
       min-inline-size: 0;
       block-size: auto;
       padding: 0;
-      text-align: start;
+      text-align: -webkit-match-parent; text-align: match-parent;
       white-space: normal;
       overflow-wrap: anywhere;
     }

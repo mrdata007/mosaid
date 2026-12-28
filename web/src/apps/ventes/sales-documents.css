@@ -206,7 +206,7 @@
         block-size: auto;
         padding: 0;
         border: 0;
-        text-align: start;
+        text-align: -webkit-match-parent; text-align: match-parent;
         white-space: normal;
         overflow-wrap: break-word;
       }

@@ -273,7 +273,7 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
       gap: var(--mo-s-2);
       padding: 0;
       border: 0;
-      text-align: start;
+      text-align: -webkit-match-parent; text-align: match-parent;
       background: none;
     }
     .mo-books-grid .o-list td::before { font-size: var(--bureau-small); color: var(--mo-muted); font-weight: var(--mo-weight-medium); }

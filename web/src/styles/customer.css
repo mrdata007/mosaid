@@ -956,7 +956,7 @@ html[data-customer]:lang(ar) {
 }
 .design-records :is(td, th) {
   padding: 10px 17px;
-  text-align: start;
+  text-align: -webkit-match-parent; text-align: match-parent;
   border-block-start: 1px solid var(--design-rule);
 }
 .design-records th[scope="row"] { padding: 0; }
