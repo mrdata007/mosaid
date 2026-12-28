@@ -80,7 +80,7 @@ const EXTRA = {
         id: 'demarrage', h2: 'Mettre en route un ERP en PME : par où commencer', toc: 'Mise en route',
         body: `<p>Le piège d’un projet ERP est de vouloir tout démarrer le même jour. Une méthode plus sûre tient en trois temps.</p>
 <ol><li><strong>Les données de base</strong> : importez clients, fournisseurs, articles et quantités de départ depuis Excel ou CSV (un export Odoo est accepté), avec un contrôle des lignes avant validation.</li><li><strong>Un flux complet</strong> : choisissez l’opération la plus fréquente, par exemple devis, livraison et facture, et faites-la de bout en bout avec vos vraies pièces.</li><li><strong>Les autres métiers</strong> : ajoutez ensuite le stock, les chantiers ou la fabrication, un module à la fois, quand l’équipe est à l’aise.</li></ol>
-<p>L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Sans abonnement, vous conservez un accès en lecture seule pendant trente jours.</p>`,
+<p>L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Sans abonnement, l’accès est ensuite fermé et vos données sont conservées.</p>`,
       }],
     },
     append: [cluster('erp')],

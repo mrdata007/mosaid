@@ -78,7 +78,7 @@ export const SALES_BOT_REPLIES = {
     '*Démarrer avec Mosaid*\n' +
     `• Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire) : ${SALES_BOT_TRIAL_URL_FR}\n` +
     `• Demander une démo : ${SALES_BOT_DEMO_URL_FR}\n\n` +
-    'Sans abonnement, votre compte reste accessible en lecture seule pendant 30 jours.',
+    'Sans abonnement, l’accès est fermé à la fin des 7 jours. Vos données sont conservées.',
   trial_marches:
     '*Essai gratuit 7 jours — Formule Marchés*\n' +
     'Dossiers d’appels d’offres, cautions, ordres de service, attachements, décomptes et retenue de garantie.\n\n' +
@@ -140,7 +140,7 @@ export const SALES_BOT_REPLIES_AR = {
     '*ابدأ مع Mosaid*\n' +
     `• تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): ${SALES_BOT_TRIAL_URL_AR}\n` +
     `• طلب عرض تجريبي: ${SALES_BOT_DEMO_URL_AR}\n\n` +
-    'دون اشتراك، يبقى حسابكم متاحاً للقراءة فقط لمدة 30 يوماً.',
+    'دون اشتراك، يُقفل الولوج بعد 7 أيام، وتبقى معطياتكم محفوظة.',
   trial_marches:
     '*تجربة مجانية 7 أيام — باقة الصفقات (Marchés)*\n' +
     'ملفات طلبات العروض، الكفالات، أوامر الخدمة، الكشوفات والاقتطاع الضماني.\n\n' +

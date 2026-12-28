@@ -15,7 +15,7 @@
 import type { Db } from '../../../db/src/db.js';
 import type { MailLang, TemplateMailer } from './template-send.js';
 
-export const BILLING_KINDS = ['trial_7d', 'trial_1d', 'trial_readonly', 'trial_lock_7d', 'renewal_10', 'renewal_3', 'overdue_3', 'grace_end'] as const;
+export const BILLING_KINDS = ['trial_7d', 'trial_1d', 'trial_readonly', 'trial_lock_7d', 'trial_off_1d', 'trial_off', 'renewal_10', 'renewal_3', 'overdue_3', 'grace_end'] as const;
 export type BillingKind = (typeof BILLING_KINDS)[number];
 
 /** The Brevo template (file name without .html) of each kind. */
@@ -25,6 +25,9 @@ export const BILLING_TEMPLATE: Record<BillingKind, string> = {
   trial_readonly: 'trial-readonly',
   // 1457: not sent by this job's mailer: queued as a lifecycle event (n8n picks this template), see lifecycleOn
   trial_lock_7d: 'trial-lock-7d',
+  // 1632: the trials that lock at their end (no read-only days): the last full day, then the day it is locked
+  trial_off_1d: 'trial-off-1d',
+  trial_off: 'trial-off',
   renewal_10: 'renewal-reminder',
   renewal_3: 'renewal-reminder',
   overdue_3: 'payment-overdue',
@@ -146,6 +149,9 @@ export function billingParams(row: DueRow, day: string): Record<string, string |
       return { ...base, LAST_FULL_DAY: frDay(addDays(tend, -1)), READONLY_FROM: frDay(tend) };
     case 'trial_1d':
       return { ...base, READONLY_FROM: frDay(tend) };
+    case 'trial_off_1d':
+    case 'trial_off':
+      return { ...base, LOCK_DATE: frDay(tend) };
     case 'trial_readonly':
     case 'trial_lock_7d':
       return { ...base, READONLY_LAST_DAY: frDay(addDays(tend, 29)), LOCK_DATE: frDay(addDays(tend, 30)) };

@@ -4,6 +4,7 @@
 //   - app._casablanca_day uses the Casablanca zone, not UTC (a date when Morocco was UTC+1; tz-data note below)
 //   - app._plan_access: read-only on the trial deadline, blocked on the grace deadline;
 //     active always full; locked always blocked
+//   - 1632: a trial that ends on or after app._trial_lock_from() is locked at its end, no read-only days
 //   - app.plan_status: days_left 7 / 1 / 0 (end moved by the admin), access per state, dates for the
 //     owner only, company wall (A expired, B untouched)
 //   - no app role can update plan_state / trial_ends_on, read or write company_plan_events, or run
@@ -147,6 +148,55 @@ describe('0060 access rule', () => {
     await setPlan(C, 'locked', 400);
     expect(await status(C)).toMatchObject({ state: 'locked', access: 'blocked', days_left: null });
     expect((await status(C, 'worker')).access).toBe('blocked');
+  });
+
+  it('1632: the migration fixes the date at Casablanca-today + 8: a sign-up of today keeps the old rule, one of tomorrow is locked at its end', async () => {
+    const r = await t.asAdmin((q) =>
+      q<{ gap: number; today_ends: boolean; tomorrow_ends: boolean }>(
+        `SELECT app._trial_lock_from() - app._casablanca_day(now()) AS gap,
+                app._trial_locks_at_end(app._casablanca_day(now()) + 7) AS today_ends, app._trial_locks_at_end(app._casablanca_day(now()) + 8) AS tomorrow_ends`,
+      ),
+    );
+    expect(r[0]).toEqual({ gap: 8, today_ends: false, tomorrow_ends: true });
+  });
+
+  it('1632: a new trial is full to its last day, then blocked at once; a paying company keeps its grace and read-only days', async () => {
+    const r = await t.asAdmin((q) =>
+      q<{ n: number; trial: string; paid: string; status: string }>(
+        `SELECT n, app._plan_access('trial', d, d + n, NULL) AS trial, app._plan_access('active', d, d + n, d) AS paid,
+                app._subscription_phase('trial', d, d + n, NULL, NULL, false) AS status
+           FROM (SELECT app._trial_lock_from() AS d) x, unnest(ARRAY[-7, -1, 0, 1, 29, 30, 31]) AS n ORDER BY n`,
+      ),
+    );
+    expect(r.map((x) => [x.n, x.trial, x.paid])).toEqual([
+      [-7, 'full', 'full'],
+      [-1, 'full', 'full'],
+      [0, 'blocked', 'full'],
+      [1, 'blocked', 'read_only'],
+      [29, 'blocked', 'read_only'],
+      [30, 'blocked', 'read_only'],
+      [31, 'blocked', 'blocked'],
+    ]);
+  });
+
+  it('1632: plan_status of a real company under the new rule: day 7 locked, data kept, a payment opens it again', async () => {
+    const C = await seedCompany(t, 'Essai 1632');
+    const lockFrom = (day: string) =>
+      t.asAdmin((q) => q(`CREATE OR REPLACE FUNCTION app._trial_lock_from() RETURNS date LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$ SELECT '${day}'::date $$`));
+    const before = (await t.asAdmin((q) => q<{ d: string }>(`SELECT app._trial_lock_from()::text AS d`)))[0]!.d;
+    await lockFrom('2000-01-01');
+    try {
+      await setPlan(C, 'trial', 1);
+      expect(await status(C)).toMatchObject({ access: 'full', days_left: 1 });
+      await setPlan(C, 'trial', 0);
+      expect(await status(C)).toMatchObject({ access: 'blocked', days_left: 0 });
+      expect((await status(C, 'worker')).access).toBe('blocked');
+      expect((await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM memberships WHERE company_id = $1`, [C.companyId])))[0]!.n).toBeGreaterThan(0);
+      await setPlan(C, 'active', null);
+      expect((await status(C)).access).toBe('full');
+    } finally {
+      await lockFrom(before);
+    }
   });
 
   it('company wall: A expired, B untouched', async () => {

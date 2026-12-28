@@ -118,8 +118,8 @@ describe('access timeline: paid -> grace 1..10 -> read-only -> blocked', () => {
   });
 
   it('read-only and blocked are the same windows as a trial that ended (30 days)', async () => {
-    // a trial whose end date is E: E is the first read-only day, E + 29 the last, E + 30 blocked (1350)
-    const E = '2027-04-11';
+    // a trial from before 1632 whose end date is E: E is the first read-only day, E + 29 the last, E + 30 blocked (1350)
+    const E = '2026-04-11';
     for (const n of [0, 1, 29]) expect(await access('trial', E, await addDays(E, n), null)).toBe('read_only');
     expect(await access('trial', E, await addDays(E, 30), null)).toBe('blocked');
     // the paid company: first read-only day G + 1, last G + 30, blocked G + 31 -> the same shape

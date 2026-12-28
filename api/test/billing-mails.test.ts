@@ -26,6 +26,9 @@ const SITE = 'https://mosaid.ma';
 const sql = <T extends object>(text: string, params: unknown[] = []) => t.db.query<T>(text, params);
 const today = async () => (await sql<{ d: string }>(`SELECT app._casablanca_day(now())::text AS d`))[0]!.d;
 
+const lockFrom = (day: string) =>
+  t.db.query(`CREATE OR REPLACE FUNCTION app._trial_lock_from() RETURNS date LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$ SELECT '${day}'::date $$`);
+
 let seq = 0;
 async function company(o: { state?: 'trial' | 'active'; trialEnd?: string; paidUntil?: string; tier?: string; lang?: 'ar'; test?: boolean; mail?: boolean; name?: string } = {}): Promise<SeededCompany> {
   seq += 1;
@@ -58,6 +61,8 @@ let B: SeededCompany;
 
 beforeAll(async () => {
   t = await createTestDb();
+  // 1632: the job is tested with the trials from before the release (trial_7d, read-only days); the new kinds have their own test
+  await lockFrom('infinity');
   pool = poolFor(t, 2);
   A = await seedCompany(t, 'Factures API A SARL');
   B = await seedCompany(t, 'Factures API B SARL');
@@ -214,6 +219,29 @@ describe('the job', () => {
     expect(await logRows(off.companyId)).toEqual([{ kind: 'trial_7d', state: 'sent', attempts: 1 }]);
   });
 
+  it('1632: a trial that locks at its end: the job sends trial-off on the day it is locked, once; the Brevo id is built in', async () => {
+    const d = await today();
+    const co = await company({ trialEnd: d });
+    await lockFrom('2000-01-01');
+    try {
+      const m = recordingTemplateMailer({ templates: ['trial-off'] });
+      const mine = () => m.sent.filter((x) => x.to === ownerOf(co));
+      await runBillingMails({ db: t.db, mailer: m }, { dryRun: false });
+      await runBillingMails({ db: t.db, mailer: m }, { dryRun: false });
+      expect(mine()).toHaveLength(1);
+      expect(mine()[0]).toMatchObject({ template: 'trial-off', params: { LOCK_DATE: d.split('-').reverse().join('/') } });
+      expect(await logRows(co.companyId)).toEqual([{ kind: 'trial_off', state: 'sent', attempts: 1 }]);
+    } finally {
+      await lockFrom('infinity');
+    }
+    const p: ProviderConfig = { url: 'https://mail.test/x', key: 'k', authHeader: 'api-key', authValue: '{key}', from: 'a@mosaid.test', format: 'json' } as ProviderConfig;
+    const mail = { to: 'a@mosaid.test', name: 'A', params: {} };
+    expect(templateBody(p, undefined, { ...mail, template: 'trial-off-1d', lang: 'ar' })).toMatchObject({ templateId: 67 });
+    expect(templateBody(p, undefined, { ...mail, template: 'trial-off', lang: 'fr' })).toMatchObject({ templateId: 68 });
+    expect(templateBody({ ...p, templates: { 'trial-off-fr': 99 } }, undefined, { ...mail, template: 'trial-off', lang: 'fr' })).toMatchObject({ templateId: 99 });
+    expect(templateBody(p, undefined, { ...mail, template: 'trial-readonly', lang: 'fr' })).toBeNull();
+  });
+
   it('dry run: counted, nothing claimed or sent (also for a coming day); a day without dry run is refused', async () => {
     const d = await today();
     const co = await company({ trialEnd: addDays(d, 20) });
@@ -300,6 +328,7 @@ describe('pure pieces', () => {
   it('every kind builds the params its template reads (the RIB and the bank only when set; the days left are real days)', () => {
     expect(billingParams(row('trial_1d'), '2027-03-30')).toEqual({ NOM: 'Salma', ENTREPRISE: 'A & B <x> SARL', READONLY_FROM: '31/03/2027' });
     expect(billingParams(row('trial_readonly'), '2027-03-31')).toMatchObject({ READONLY_LAST_DAY: '29/04/2027', LOCK_DATE: '30/04/2027' });
+    for (const k of ['trial_off_1d', 'trial_off'] as const) expect(billingParams(row(k), '2027-03-31')).toEqual({ NOM: 'Salma', ENTREPRISE: 'A & B <x> SARL', LOCK_DATE: '31/03/2027' });
     const r = billingParams(row('renewal_3'), '2027-03-29');
     expect(r).toMatchObject({ DAYS_LEFT: 2, MONTANT_TTC: '2 876,40 MAD', PAID_UNTIL: '31/03/2027', BENEFICIAIRE: 'RISMA Technologies SASU' });
     expect(r).not.toHaveProperty('RIB');

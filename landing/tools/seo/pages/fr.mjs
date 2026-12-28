@@ -56,7 +56,7 @@ export default enrichBuy(enrichMoney([
       ['Quel est le meilleur ERP pour PME au Maroc ?', 'Il n’y a pas de réponse unique. Le bon choix est celui qui traite vos opérations principales sans développement particulier, que votre équipe comprend et dont le prix complet reste prévisible. Testez-le sur vos propres pièces avant de décider.'],
       ['Quel est le coût d’un ERP pour PME ?', 'Le coût dépend des fonctions et de la taille de l’équipe. Mosaid propose Basic à 299 DH HT, Pro à 799 DH HT et Marchés à 1 600 DH HT par mois. La TVA de 20 % s’ajoute à la facture.'],
       ['Mosaid convient-il comme ERP pour TPE et PME ?', 'Basic couvre 1 à 2 utilisateurs. Pro couvre 3 à 8 utilisateurs et ajoute la comptabilité CGNC, la paie, les chantiers et la fabrication. Marchés inclut les marchés publics et un nombre illimité d’utilisateurs.'],
-      ['Puis-je essayer cette solution ERP au Maroc avant de payer ?', 'Oui. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Sans abonnement, l’accès passe ensuite en lecture seule pendant trente jours. Vos données sont conservées.'],
+      ['Puis-je essayer cette solution ERP au Maroc avant de payer ?', 'Oui. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Sans abonnement, l’accès est ensuite fermé. Vos données sont conservées.'],
     ],
   },
   {
@@ -455,7 +455,7 @@ export default enrichBuy(enrichMoney([
         id: 'sauvegardes', h2: 'Isolement, sauvegardes nocturnes et essai', toc: 'Sauvegardes et essai',
         body: `<p>Chaque entreprise travaille dans un espace séparé : les données d’une société ne sont jamais visibles par une autre. La sauvegarde des données d’entreprise est effectuée chaque nuit.</p>
 <p>Mosaid s’utilise dans le navigateur, sur ordinateur comme sur téléphone, sans application à installer et sans copies dispersées sur des clés USB ou des fichiers personnels. Sur la <a href="./">page d’accueil</a> et l’ensemble du site public mosaid.ma, nous ne déposons aucun cookie de mesure sans votre accord. Si vous créez votre compte avec « Créer mon compte », vos nom, e-mail et téléphone servent uniquement à ouvrir votre essai, et une inscription non confirmée est supprimée automatiquement après 7 jours (ou plus tôt sur simple demande à contact@mosaid.ma). Le détail est dans les <a href="legal.html#confidentialite">mentions légales</a>.</p>
-<p>L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Sans abonnement, le compte passe ensuite en lecture seule pendant trente jours, puis l’accès est verrouillé. Les formules et conditions figurent sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
+<p>L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Sans abonnement, l’accès est ensuite fermé et vos données sont conservées. Les formules et conditions figurent sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
       {
         id: 'transparence', h2: 'Transparence sur l’hébergement et l’IA', toc: 'Transparence',
@@ -467,7 +467,7 @@ export default enrichBuy(enrichMoney([
     faq: [
       ['Qui peut valider un paiement ou une facture dans Mosaid ?', 'Seules les personnes disposant du rôle autorisé peuvent valider une opération sensible, après saisie de leur code PIN à 6 chiffres. Chaque validation est enregistrée avec le nom de l’utilisateur et l’horodatage.'],
       ['Les factures sont-elles lues automatiquement par l’IA par défaut ?', 'Non. La lecture automatique des factures fournisseurs et bons de livraison par l’IA est en pilote et n’est pas activée par défaut. Par défaut, vous saisissez la facture à la main et joignez la photo ou le PDF pour vérification.'],
-      ['Que deviennent nos données à la fin des 7 jours d’essai ?', 'Sans abonnement, le compte passe en lecture seule pendant trente jours. L’accès est ensuite verrouillé et les données sont conservées.'],
+      ['Que deviennent nos données à la fin des 7 jours d’essai ?', 'Sans abonnement, l’accès est fermé à la fin des 7 jours. Vos données sont conservées et vous les retrouvez dès votre abonnement.'],
     ],
   },
   {
@@ -581,7 +581,7 @@ export default enrichBuy(enrichMoney([
       {
         id: 'limites-cheques', h2: 'Limites actuelles et formule', toc: 'Limites et formule',
         body: `<p>Mosaid ne se connecte pas directement à votre banque : le suivi bancaire repose sur l’import de votre relevé CSV ou Excel. L’escompte de LCN, l’endossement d’un effet reçu vers un fournisseur et les virements internationaux ne font pas partie de l’offre actuelle.</p>
-<p>Le portefeuille de chèques et LCN fait partie des formules <strong>Pro</strong> (799 DH HT/mois) et <strong>Marchés</strong> (1 600 DH HT/mois), avec 7 jours d’essai et 200 Crédits IA inclus, puis trente jours en lecture seule. Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
+<p>Le portefeuille de chèques et LCN fait partie des formules <strong>Pro</strong> (799 DH HT/mois) et <strong>Marchés</strong> (1 600 DH HT/mois), avec 7 jours d’essai et 200 Crédits IA inclus. Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
     ],
     faq: [
