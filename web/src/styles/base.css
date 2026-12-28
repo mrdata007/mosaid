@@ -112,6 +112,14 @@ a {
   }
 }
 
+/* A name typed or shown in a box reads in its own direction (a long Latin one in an Arabic page keeps its beginning, an
+   Arabic one in a French page its order), on the page's side. Only while the box holds text, so a placeholder keeps the
+   page's order; never a number box (inputmode) or one that sets its own direction. */
+:where(input:is([type="text"], [type="search"], :not([type])), textarea):where(:not([dir], [inputmode], :placeholder-shown, [data-num] *, [data-money] *)) {
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
+}
+
 /* Icons that point (chevrons, arrows) turn round in right-to-left. */
 /* Arabic has no italic face: the browser only tilts the letters, and they read badly (DESIGN 3.4) */
 [dir="rtl"] { font-synthesis-style: none; }
