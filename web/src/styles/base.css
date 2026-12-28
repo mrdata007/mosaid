@@ -120,6 +120,9 @@ a {
   text-align: -webkit-match-parent; text-align: match-parent;
 }
 
+/* A date or a code cell set left to right still stands on the table's side, under its heading (Arabic). */
+html td[dir="ltr"]:where(:not([data-num], [data-money], [data-whole], [data-tabular], [class*="num"])) { text-align: -webkit-match-parent; text-align: match-parent; }
+
 /* Icons that point (chevrons, arrows) turn round in right-to-left. */
 /* Arabic has no italic face: the browser only tilts the letters, and they read badly (DESIGN 3.4) */
 [dir="rtl"] { font-synthesis-style: none; }
