@@ -144,7 +144,7 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
     border: none;
     border-block-end: var(--bureau-border);
     vertical-align: middle;
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
     color: var(--mo-text);
   }
   .mo-books-grid .o-list th {

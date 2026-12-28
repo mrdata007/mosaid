@@ -533,9 +533,11 @@
 }
 
 /* A cell that is one name only is cut at the name's own end, also a Latin name on the Arabic screen (cut.test.ts).
-   Cells with a picture, a button or figures keep the page's direction: it would change their order. */
+   Cells with a picture, a button or figures keep the page's direction: it would change their order, and put a
+   figure aligned at the end on the wrong side of its heading. A figure is marked (the attributes, .o-mp-num) or
+   isolated left to right. */
 /* As specific as `.o-list td` above and after it: any weaker, and that rule's `start` moves a Latin name to the left. */
-.o-list td:where(:not([data-num], [data-whole], [data-tabular])):where(:not(:has(*)), :has(> bdi:only-child), :has(> span:only-child > bdi:only-child), :has(> .o-cell__links:only-child > :only-child)) {
+.o-list td:where(:not([data-num], [data-money], [data-whole], [data-tabular], [dir], .o-mp-num)):where(:not(:has(*)), :has(> bdi:only-child:not([dir="ltr"])), :has(> span:only-child > bdi:only-child:not([dir="ltr"])), :has(> .o-cell__links:only-child > :only-child)) {
   unicode-bidi: plaintext;
   text-align: -webkit-match-parent; text-align: match-parent;
 
