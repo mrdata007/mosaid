@@ -161,6 +161,7 @@
     "titleKept": "(titre inchangé)"
   },
   "editor": {
+    "unsaved": "Une modification n'est pas enregistrée. Corrigez-la ou réessayez.",
     "crumb": "Calcul",
     "steps": "Étapes du calcul",
     "previous": "Précédent",

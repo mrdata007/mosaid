@@ -89,7 +89,9 @@
 /* missing price: a real red dot (thumb-sized) with its word */
 .o-calc-missing { display: inline-flex; align-items: center; gap: 6px; color: var(--o-color-danger, #b42318); font-weight: 700; }
 .o-calc-dot { inline-size: 12px; block-size: 12px; border-radius: 50%; background: var(--o-color-danger, #b42318); flex: none; }
-.o-calc-input--missing { border-color: var(--o-color-danger, #b42318); box-shadow: 0 0 0 1px var(--o-color-danger, #b42318); }
+.o-calc-input--missing,
+/* typed, and the server did not take it */
+.o-calc .o-field__input[data-unsaved] { border-color: var(--o-color-danger, #b42318); box-shadow: 0 0 0 1px var(--o-color-danger, #b42318); }
 
 /* ---- home ---- */
 /* Owner 2026-12-15 (« rectangles not aligned »): every block of the front door on one start edge, one rhythm between

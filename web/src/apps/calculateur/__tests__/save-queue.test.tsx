@@ -121,24 +121,48 @@ describe('saves of one calculation, one after the other', () => {
     expect(callOp.mock.calls[1]![1]).toMatchObject({ id: 'e1', revision: 5 });
   });
 
-  it('« Faire le devis » with a save that fails on its way: no quote from the older figures, the refusal stays; pressed again, it goes', async () => {
+  it('« Faire le devis » with a save that fails: said beside the button, the cursor on the field, and no quote until it is saved', async () => {
     const first = later<{ revision: number }>();
-    callOp.mockImplementation((op: { name: string }) => (op.name === calcSave.name ? first.p : Promise.resolve({ quoteId: 'q1' })));
+    let save: () => Promise<unknown> = () => first.p;
+    callOp.mockImplementation((op: { name: string }) => (op.name === calcSave.name ? save() : Promise.resolve({ quoteId: 'q1' })));
     reads.set(calcQuotePreview.name, { lines: [], htCentimes: 156_000, vatCentimes: 31_200, ttcCentimes: 187_200, targetHtCentimes: null, exact: true, belowMinimumMargin: false, checks: [], blockers: [] });
     show(estimate());
+    const sent = () => callOp.mock.calls.map((c) => (c[0] as { name: string }).name);
     const qty = within(weldRow()).getByRole('textbox', { name: 'Quantité' });
     await userEvent.clear(qty);
     await userEvent.type(qty, '10');
     const make = screen.getByRole('button', { name: 'Faire le devis' });
     await userEvent.click(make);
     first.reject(new ApiFailure(0, 'network'));
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    await waitFor(() => expect(make).toBeEnabled());
-    expect(callOp.mock.calls.map((c) => (c[0] as { name: string }).name)).toEqual([calcSave.name]);
+    const unsaved = "Une modification n'est pas enregistrée. Corrigez-la ou réessayez.";
+    expect(await screen.findByText(unsaved, { exact: false })).toBeTruthy();
+    expect(qty).toHaveFocus();
     expect(qty).toHaveValue('10');
+    expect(sent()).toEqual([calcSave.name]);
+    // pressed again: leaving the field sends it again; still refused, still no quote
+    save = () => Promise.reject(new ApiFailure(0, 'network'));
     await userEvent.click(make);
-    await waitFor(() => expect(callOp).toHaveBeenCalledTimes(2));
-    expect(callOp.mock.calls[1]![0]).toBe(calcToQuote);
+    await waitFor(() => expect(qty).toHaveFocus());
+    expect(sent()).toEqual([calcSave.name, calcSave.name]);
+    expect(screen.getByText(unsaved, { exact: false })).toBeTruthy();
+    // the save goes through: the quote is made from it
+    save = () => Promise.resolve({ revision: 5 });
+    await userEvent.click(make);
+    await waitFor(() => expect(sent()).toContain(calcToQuote.name));
+    expect(callOp.mock.calls.at(-1)![1]).toMatchObject({ revision: 5 });
+  });
+
+  it('« Faire le devis » after a number that cannot be read: nothing is sent', async () => {
+    callOp.mockResolvedValue({ quoteId: 'q1' });
+    reads.set(calcQuotePreview.name, { lines: [], htCentimes: 156_000, vatCentimes: 31_200, ttcCentimes: 187_200, targetHtCentimes: null, exact: true, belowMinimumMargin: false, checks: [], blockers: [] });
+    show(estimate());
+    const qty = within(weldRow()).getByRole('textbox', { name: 'Quantité' });
+    await userEvent.clear(qty);
+    await userEvent.type(qty, 'dix');
+    await userEvent.click(screen.getByRole('button', { name: 'Faire le devis' }));
+    expect(await screen.findByText("Une modification n'est pas enregistrée.", { exact: false })).toBeTruthy();
+    expect(callOp).not.toHaveBeenCalled();
+    expect(qty).toHaveFocus();
   });
 
   it('quantity then price typed quickly: both saved, in order, the price starts from the revision the quantity answered', async () => {
