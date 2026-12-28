@@ -66,7 +66,7 @@
     "confirmEmail": "Envoyer cet e-mail",
     "emailUnavailable": "Envoi indisponible. Vérifiez le solde, les adresses, le consentement du client et la configuration de l’expéditeur.",
     "sent": "E-mail accepté par le service d’envoi. Relance enregistrée.",
-    "failed": "E-mail refusé par le service d’envoi. Aucune relance enregistrée.",
+    "failed": "E-mail refusé par le service d’envoi. Aucune relance enregistrée. Vérifiez l'adresse, puis réessayez.",
     "unknown": "Envoi non confirmé. Vérifiez le journal des e-mails avant toute nouvelle relance.",
     "channel": {
       "call": "Appel",
@@ -472,7 +472,7 @@
     },
     "error": {
       "refused": "Autorisez le micro pour parler à Mosaid IA.",
-      "missing": "Aucun micro trouvé sur cet appareil.",
+      "missing": "Aucun micro trouvé sur cet appareil. Branchez-en un, puis réessayez.",
       "unavailable": "Mosaid IA ne peut pas parler pour le moment. Réessayez."
     },
     "settingOn": "Activé. Le bouton micro est sur l'Accueil. Il reste {{month}} ce mois-ci et {{day}} aujourd'hui.",

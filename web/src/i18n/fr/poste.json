@@ -68,9 +68,9 @@
   },
   "refusal": {
     "network": "Pas de réseau. Appuyez à nouveau.",
-    "forbidden": "Ce téléphone n'a pas l'autorisation pour cette action.",
-    "not_found": "Ce travail ou cette personne n'est plus disponible.",
-    "run_closed": "Ce travail a été clôturé par le bureau.",
+    "forbidden": "Ce téléphone n'a pas l'autorisation pour cette action. Demandez au bureau.",
+    "not_found": "Ce travail ou cette personne n'est plus disponible. Demandez au bureau.",
+    "run_closed": "Ce travail a été clôturé par le bureau. Demandez au bureau.",
     "invalid_input": "Quantité refusée. Vérifiez le nombre.",
     "invalid_event": "Déjà envoyé avec d'autres valeurs. Rechargez la page.",
     "other": "Une erreur est survenue. Réessayez."

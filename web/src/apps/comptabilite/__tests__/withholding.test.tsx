@@ -283,7 +283,7 @@ describe('the VAT to withhold on a payment', () => {
   it('says it when the calculation could not be read', async () => {
     const { user } = renderAt(billPath(SERVICE_BILL), { overrides: [{ op: fiscalWithholdingAdvice, answer: () => ({ status: 400, body: { code: 'invalid_input' } }) }] });
     const dialog = await openPayment(user);
-    expect(await within(dialog).findByText('Impossible de vérifier s’il y a de la TVA à retenir.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Impossible de vérifier s’il y a de la TVA à retenir. Réessayez.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' })).toBeEnabled();
   });
 

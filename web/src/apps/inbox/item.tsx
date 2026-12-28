@@ -230,8 +230,8 @@ function ReadFields({ item }: { item: Item }) {
           <tbody>
             {f.lines.map((l, i) => (
               <tr key={i} className="o-list__row">
-                <td className="o-list__cell" dir="auto">
-                  {l.description ?? none}
+                <td className="o-list__cell">
+                  <bdi>{l.description ?? none}</bdi>
                 </td>
                 <td className="o-list__cell" data-num="">
                   {l.qty === undefined ? '' : formatQty(l.qty)}

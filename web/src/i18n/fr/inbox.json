@@ -114,7 +114,7 @@
     "tooMany": "10 pages maximum par document.",
     "fileTooLarge": "Trop lourd (plus de 5 Mo).",
     "fileInvalid": "Type non accepté (photo JPEG, PNG, WebP ou PDF).",
-    "fileFailed": "Non envoyé."
+    "fileFailed": "Non envoyé. Réessayez."
   },
   "reader": {
     "upload": {
@@ -136,17 +136,17 @@
   },
   "errors": {
     "network": "Pas de connexion : rien n'est perdu, réessayez.",
-    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
-    "not_found": "Ce document n'existe plus ou vous n'y avez pas accès.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action. Demandez au propriétaire.",
+    "not_found": "Introuvable : supprimé, ou vous n'y avez pas accès. Rechargez la page.",
     "not_ready": "En cours de lecture, réessayez dans un instant.",
     "already_decided": "Ce document a déjà été traité : la page est mise à jour.",
-    "too_large": "Fichier trop lourd : 5 Mo maximum.",
+    "too_large": "Fichier trop lourd : 5 Mo maximum. Choisissez un fichier plus petit.",
     "invalid_file": "Fichier refusé : seules les photos (JPEG, PNG, WebP) et les PDF sont acceptés.",
     "quota_exceeded": "Limite d'envoi du jour atteinte. Réessayez demain ou demandez au responsable.",
     "invalid_event": "Cette action a déjà été envoyée avec d'autres valeurs : rechargez la page et vérifiez.",
-    "invalid_input": "Les données sont incomplètes.",
+    "invalid_input": "Les données sont incomplètes. Complétez-les.",
     "read_only": "Le compte de la société est en lecture seule.",
-    "unsupported": "Cet appareil ne peut pas envoyer de fichiers.",
+    "unsupported": "Cet appareil ne peut pas envoyer de fichiers. Utilisez un autre appareil.",
     "hr_gate_blocked": "Document bloqué par le contrôle RH : validez ou libérez-le d'abord.",
     "other": "Une erreur est survenue. Réessayez."
   },
@@ -352,7 +352,7 @@
     "errTooLarge": "Fichier trop lourd (5 Mo maximum).",
     "errInvalidFile": "Format non accepté (photo JPEG, PNG, WebP ou PDF uniquement).",
     "errInvalidPhone": "Numéro de téléphone non valide. Écrivez un numéro marocain (06 12 34 56 78) ou un numéro international avec son indicatif (+33 1 23 45 67 89), ou laissez le champ vide.",
-    "errInfected": "Ce fichier a été refusé par l'analyse de sécurité.",
+    "errInfected": "Ce fichier a été refusé par l'analyse de sécurité. Envoyez un autre fichier.",
     "errRateLimit": "Trop d'envois en peu de temps. Patientez une minute.",
     "errQuota": "La limite quotidienne de ce lien est atteinte.",
     "errGeneric": "Envoi impossible pour le moment. Réessayez."
@@ -396,15 +396,15 @@
       "done": "Document classé."
     },
     "errors": {
-      "already_decided": "Cette proposition a déjà été traitée.",
-      "insufficient_stock": "Stock insuffisant dans le magasin de départ : rien n'a bougé.",
+      "already_decided": "Cette proposition a déjà été traitée. Rechargez la page.",
+      "insufficient_stock": "Stock insuffisant dans le magasin de départ : rien n'a bougé. Vérifiez le stock, puis recommencez.",
       "batch_required": "Choisissez un lot pour ce produit : rien n'a bougé.",
-      "duplicate_partner": "Une fiche avec cet ICE existe déjà : rien n'a été créé.",
-      "not_found": "Cette proposition n'est plus disponible.",
-      "forbidden": "Votre rôle ne permet pas de traiter cette proposition.",
+      "duplicate_partner": "Une fiche avec cet ICE existe déjà : rien n'a été créé. Utilisez la fiche existante.",
+      "not_found": "Cette proposition n'est plus disponible. Rechargez la page.",
+      "forbidden": "Votre rôle ne permet pas de traiter cette proposition. Demandez au propriétaire.",
       "read_only": "Le compte de la société est en lecture seule.",
       "network": "Mosaid ne répond pas. Réessayez.",
-      "other": "Mosaid a refusé : rien n'a été fait."
+      "other": "Mosaid a refusé : rien n'a été fait. Rechargez la page et vérifiez."
     }
   }
 }

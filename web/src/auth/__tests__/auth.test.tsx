@@ -311,7 +311,7 @@ describe('login', () => {
     for (let i = 0; i < 5; i++) {
       await typePin(user, /^Code PIN/, PIN);
       await user.click(screen.getByRole('button', { name: 'Se connecter' }));
-      if (i < 4) await screen.findByText('Code PIN incorrect.');
+      if (i < 4) await screen.findByText('Code PIN incorrect. Réessayez.');
     }
     expect(await screen.findByRole('heading', { name: "Trop d'essais" })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Réessayez dans 15 minutes');
@@ -471,7 +471,7 @@ describe('shared device', () => {
     for (let i = 0; i < 5; i++) {
       await typePin(user, /Code PIN/, PIN);
       await user.click(screen.getByRole('button', { name: 'Se connecter' }));
-      if (i < 4) expect(await screen.findByText('Code PIN incorrect.')).toBeInTheDocument();
+      if (i < 4) expect(await screen.findByText('Code PIN incorrect. Réessayez.')).toBeInTheDocument();
     }
     expect(await screen.findByText(/Votre accès est bloqué/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Code PIN/)).not.toBeInTheDocument();

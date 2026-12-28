@@ -47,7 +47,7 @@ export async function withCrmEvent<T>(key: string, write: (eventId: string) => P
 }
 
 /** Codes said in plain words (crm:errors.*); anything else: the generic sentence. */
-export const CRM_CODES = ['network', 'forbidden', 'not_found', 'invalid_transition', 'already_decided', 'customer_required', 'code_taken', 'invalid_event', 'invalid_input'] as const;
+export const CRM_CODES = ['network', 'forbidden', 'not_found', 'invalid_transition', 'already_decided', 'customer_required', 'code_taken', 'invalid_event', 'invalid_input', 'duplicate_partner', 'invalid_ice'] as const;
 export type CrmCode = (typeof CRM_CODES)[number] | 'other';
 
 export function crmCode(e: unknown): CrmCode {

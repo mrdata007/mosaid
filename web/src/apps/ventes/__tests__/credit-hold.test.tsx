@@ -218,7 +218,7 @@ describe('credit hold on screen (fixtures)', () => {
     await user.click(within(d).getByRole('button', { name: 'Bloquer' }));
     await screen.findByLabelText(/^Code PIN/);
     await user.click(screen.getAllByRole('button', { name: 'Annuler' }).at(-1)!);
-    expect(await within(d).findByText('Code PIN non confirmé : rien n’a été changé.')).toBeInTheDocument();
+    expect(await within(d).findByText('Code PIN non confirmé : rien n’a été changé. Recommencez et saisissez le code.')).toBeInTheDocument();
     expect(credit.holds.has(ATLAS)).toBe(false);
   });
 

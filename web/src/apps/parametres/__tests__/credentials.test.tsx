@@ -198,7 +198,7 @@ describe('0193 access sheet: QA fixes', () => {
     const field = await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)');
     await user.type(field, '111222');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));
-    expect(await within(screen.getByRole('dialog')).findByText('Code PIN incorrect.')).toBeInTheDocument();
+    expect(await within(screen.getByRole('dialog')).findByText('Code PIN incorrect. Réessayez.')).toBeInTheDocument();
     const again = within(screen.getByRole('dialog')).getByLabelText('Code PIN (6 chiffres)');
     expect(again).toHaveValue('');
     expect(again).toHaveFocus();

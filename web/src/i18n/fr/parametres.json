@@ -114,8 +114,8 @@
     "requested": "Demande de transfert envoyée.",
     "cancelled": "Demande de transfert annulée.",
     "errors": {
-      "owner_transfer_pending": "Un transfert de propriété est déjà en attente.",
-      "owner_transfer_expired": "Cette demande de transfert a expiré.",
+      "owner_transfer_pending": "Un transfert de propriété est déjà en attente. Annulez-le ou attendez la réponse.",
+      "owner_transfer_expired": "Cette demande de transfert a expiré. Faites une nouvelle demande.",
       "nominee_no_pin": "Cette personne n'a pas encore de code PIN : elle doit d'abord activer son compte.",
       "nominee_pin_reset": "Le code PIN de cette personne a été réinitialisé il y a moins de 7 jours. Attendez 7 jours avant un transfert.",
       "nominee_no_recovery": "Cette personne doit d'abord ajouter un e-mail vérifié à son compte : un propriétaire doit pouvoir récupérer son accès.",
@@ -218,7 +218,7 @@
     "constructionPackError": "Le réglage n'a pas été changé. Réessayez.",
     "payrollEnabled": "Activer la paie",
     "payrollLedgerNote": "Les personnes ayant accès au grand livre voient le total des salaires. Si votre entreprise compte un seul salarié, ce total révèle son salaire.",
-    "payrollError": "Le réglage de la paie n’a pas pu être enregistré.",
+    "payrollError": "Le réglage de la paie n’a pas pu être enregistré. Réessayez.",
     "payrollTitle": "Paie",
     "payrollPlanOnly": "Disponible avec Pro",
     "payrollPlanHelp": "La paie est comprise dans les formules Pro et Marchés.",
@@ -228,7 +228,7 @@
     "teamChatError": "Le réglage de Messages n'a pas pu être enregistré. Réessayez.",
     "cashForecastEnabled": "Activer la trésorerie prévisionnelle",
     "cashForecastHelp": "Affiche la prévision de trésorerie (30, 60 ou 90 jours) et les charges fixes dans la Comptabilité et sur l'Accueil.",
-    "cashForecastError": "Le réglage de la trésorerie prévisionnelle n'a pas pu être enregistré.",
+    "cashForecastError": "Le réglage de la trésorerie prévisionnelle n'a pas pu être enregistré. Réessayez.",
     "customerPortalTitle": "Espace client",
     "customerPortalEnabled": "Activer l'espace client",
     "customerPortalHelp": "Lecture et téléchargement uniquement. Votre code PIN est demandé.",
@@ -236,7 +236,7 @@
     "customerPortalAddress": "Adresse de votre espace client : {{url}}",
     "customerPortalPlanOnly": "Disponible avec Pro et Marchés",
     "customerPortalPlanHelp": "L'espace client est compris dans les formules Pro et Marchés.",
-    "customerPortalError": "Le réglage de l'espace client n'a pas pu être enregistré.",
+    "customerPortalError": "Le réglage de l'espace client n'a pas pu être enregistré. Réessayez.",
     "planSection": "Formule et limites",
     "planCurrent": "Formule {{tier}}",
     "planTier": {
@@ -352,11 +352,11 @@
       "credentials": "Générer des identifiants"
     },
     "errors": {
-      "forbidden": "Vous ne pouvez pas donner ce rôle.",
+      "forbidden": "Vous ne pouvez pas donner ce rôle. Choisissez un autre rôle.",
       "draftOnly": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "lastOwner": "Il faut toujours au moins un propriétaire actif.",
       "owner_role_not_assignable": "Un seul propriétaire est autorisé : utilisez le transfert de propriété.",
-      "roleInactive": "Ce rôle est archivé.",
+      "roleInactive": "Ce rôle est archivé. Choisissez un autre rôle.",
       "ownerTransferPending": "Un transfert de propriété est en attente pour cette personne : annulez-le d'abord (Paramètres généraux).",
       "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support peut la modifier.",
       "unlockNowLimit": "Déjà 3 déblocages pour cette personne en 24 heures : attendez la fin du blocage.",
@@ -405,12 +405,12 @@
     "too_large": "La photo dépasse 5 Mo.",
     "unsupported": "Ce navigateur ne peut pas envoyer de photo.",
     "refused": {
-      "phone_taken": "Ce numéro est déjà celui d'une autre personne.",
+      "phone_taken": "Ce numéro est déjà celui d'une autre personne. Saisissez un autre numéro.",
       "login_limit_reached": "Limite de connexions de votre formule atteinte : désactivez un compte ou changez de formule.",
-      "forbidden_role": "Vous ne pouvez pas donner ce rôle.",
+      "forbidden_role": "Vous ne pouvez pas donner ce rôle. Choisissez un autre rôle.",
       "owner_role_not_assignable": "Un seul propriétaire est autorisé : utilisez le transfert de propriété.",
       "draft_only_role": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
-      "role_inactive": "Ce rôle est archivé."
+      "role_inactive": "Ce rôle est archivé. Choisissez un autre rôle."
     },
     "next": {
       "title": "Enregistré. Comment donner l'accès à {{name}} ?",
@@ -562,8 +562,8 @@
     },
     "errors": {
       "ownerOnly": "Seul le propriétaire modifie les rôles.",
-      "nameTaken": "Un autre rôle porte déjà ce nom.",
-      "ownerRole": "Le rôle Propriétaire ne peut pas être modifié.",
+      "nameTaken": "Un autre rôle porte déjà ce nom. Saisissez un autre nom.",
+      "ownerRole": "Le rôle Propriétaire ne peut pas être modifié. Choisissez un autre rôle.",
       "inUse": "Ce rôle est encore donné à quelqu'un : changez d'abord son rôle."
     },
     "grid": {
@@ -577,9 +577,9 @@
       "calcPriceNote": "Prix de vente et devis. Les coûts et les marges demandent aussi « Voir les coûts ».",
       "refused": {
         "forbidden_role": "Seul le propriétaire modifie les rôles.",
-        "owner_role_locked": "Le rôle Propriétaire ne peut pas être modifié.",
+        "owner_role_locked": "Le rôle Propriétaire ne peut pas être modifié. Choisissez un autre rôle.",
         "draft_only_role": "Un téléphone d'atelier ne prend que des droits de brouillon.",
-        "unknown_permission": "Un de ces droits n'est pas pris en charge dans cette version."
+        "unknown_permission": "Un de ces droits n'est pas pris en charge dans cette version. Rechargez la page."
       }
     }
   },
@@ -649,7 +649,7 @@
     },
     "errors": {
       "invalidIce": "L'ICE doit compter exactement 15 chiffres et ne pas être un chiffre répété.",
-      "invalidAmount": "Le capital n'est pas un montant accepté.",
+      "invalidAmount": "Le capital n'est pas un montant accepté. Corrigez-le.",
       "invalidEvent": "Une information n'a pas la forme attendue (par exemple un RC sans la ville du tribunal). Vérifiez les champs.",
       "forbidden": "Vous n'avez pas le droit de modifier la société."
     },

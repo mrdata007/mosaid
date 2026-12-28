@@ -119,10 +119,10 @@
   "refusal": {
     "self": "Action refusée : vous avez vous-même demandé cette vérification (ou saisi la facture). Une autre personne doit statuer.",
     "already_decided": "Cette demande a déjà été traitée. Voici son état actuel.",
-    "not_found": "Cette demande n'existe plus.",
-    "forbidden": "Vous n'avez pas l'autorisation de traiter cette vérification.",
+    "not_found": "Cette demande n'existe plus. Rechargez la page.",
+    "forbidden": "Vous n'avez pas l'autorisation de traiter cette vérification. Demandez au propriétaire.",
     "network": "Pas de réponse du serveur. Votre décision n'est peut-être pas enregistrée : réessayez.",
-    "invalid_input": "Le motif est trop long (500 caractères maximum).",
+    "invalid_input": "Le motif est trop long (500 caractères maximum). Raccourcissez-le.",
     "stale": "Ce dossier a été modifié depuis son ouverture : rechargez la page et vérifiez à nouveau.",
     "other": "La décision n'a pas pu être enregistrée. Rechargez la page puis vérifiez l'état de la demande."
   },

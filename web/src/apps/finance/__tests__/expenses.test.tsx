@@ -402,7 +402,7 @@ describe('Dépenses: confirm', () => {
     await user.type(await ui.findByLabelText('Compte comptable'), '61431');
     await user.selectOptions(ui.getByLabelText(RECOVERABLE), 'Non');
     await send();
-    expect(await ui.findByRole('alert')).toHaveTextContent("La caisse ne contient pas assez d'espèces pour ce paiement.");
+    expect(await ui.findByRole('alert')).toHaveTextContent("La caisse ne contient pas assez d'espèces. Approvisionnez la caisse, puis recommencez.");
     // the account chosen a moment ago is kept: not asked again
     await waitFor(() => expect(ui.queryByLabelText('Compte comptable')).toBeNull());
     await user.selectOptions(ui.getByLabelText('Payée avec'), 'La banque');

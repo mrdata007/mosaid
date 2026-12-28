@@ -500,7 +500,7 @@ function PostDialog({ run, row, eventFor, onClose }: { run: Run; row: RunRow; ev
         <p>{t('post.text', { count: row.included })}</p>
         <BigMoney centimes={row.netToPayCentimes} label={t('totals.net_to_pay')} />
         <p className="o-pa-help">{t('post.pin')}</p>
-        <RefusalLine code={write.refusal} />
+        <RefusalLine validating code={write.refusal} />
       </div>
     </Dialog>
   );

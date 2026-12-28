@@ -245,7 +245,7 @@
     },
     "refErrors": {
       "tooLong": "100 caractères maximum.",
-      "empty_document": "Rien à enregistrer.",
+      "empty_document": "Rien à enregistrer. Saisissez d'abord la référence.",
       "invalid_transition": "La commande est verrouillée ou annulée : sa référence ne peut plus être modifiée. Rechargez la page.",
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
       "not_found": "Commande introuvable. Rechargez la page."
@@ -304,7 +304,7 @@
       "draft": "Enregistrer en brouillon",
       "open": "Ouvrir la réception",
       "cancel": "Fermer",
-      "invalidQty": "Une quantité n'est pas un nombre.",
+      "invalidQty": "Une quantité n'est pas un nombre. Corrigez-la.",
       "nothing": "Saisissez au moins une quantité.",
       "keptDraft": "La réception est gardée en brouillon : validez-la depuis son écran.",
       "posted": "Réception validée : le stock est mis à jour",

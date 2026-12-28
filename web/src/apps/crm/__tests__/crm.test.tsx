@@ -657,14 +657,14 @@ describe('CR-10 form', () => {
     await user.clear(email);
     await user.type(email, 'karim-exemple.ma');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(field).findByText('Adresse e-mail invalide (ex. nom@societe.ma).')).toBeInTheDocument();
+    expect(await within(field).findByText('Adresse e-mail invalide (ex. nom@societe.ma). Corrigez-la.')).toBeInTheDocument();
     expect(screen.getByText('Corrigez le champ signalé : E-mail.')).toBeInTheDocument();
     expect(screen.queryByText('Une erreur est survenue. Réessayez.')).toBeNull();
     expect(calls('opportunities.update')).toHaveLength(0);
     const again = within(field).getByRole('textbox', { name: 'E-mail' });
     await user.clear(again);
     await user.type(again, 'karim@exemple.ma');
-    expect(within(field).queryByText('Adresse e-mail invalide (ex. nom@societe.ma).')).toBeNull();
+    expect(within(field).queryByText('Adresse e-mail invalide (ex. nom@societe.ma). Corrigez-la.')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('opportunities.update')).toHaveLength(1));
     expect((calls('opportunities.update')[0]!.input as { fields: { email: string } }).fields.email).toBe('karim@exemple.ma');
@@ -770,7 +770,7 @@ describe('configuration', () => {
     const dialog = screen.getByRole('dialog', { name: 'Nouveau motif' });
     await user.type(within(dialog).getByLabelText('Motif'), 'trop cher');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(dialog).findByText('Ce nom existe déjà.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Ce nom existe déjà. Saisissez un autre nom.')).toBeInTheDocument();
   });
 
   it('Étapes: move a stage down sends every stage once in the new order', async () => {

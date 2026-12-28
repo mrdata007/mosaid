@@ -219,7 +219,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
           </p>
         )}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} mismatch={mismatch} onWhole={() => setQuestion({})} />
+        <RefusalLine payment refusal={w.refusal} mismatch={mismatch} onWhole={() => setQuestion({})} />
       </div>
     </Dialog>
   );

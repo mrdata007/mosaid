@@ -154,7 +154,7 @@ describe('the other refusals of these screens', () => {
 
   it.each([
     // the reason, then what happened to the mail
-    [409, 'project_closed', {}, /clôturé ou annulé : rien ne peut plus y être ajouté\. Rien n'a été envoyé\.$/],
+    [409, 'project_closed', {}, /clôturé ou annulé : rien ne peut plus y être ajouté\. Rouvrez-le d'abord\. Rien n'a été envoyé\.$/],
     // numbered and marked as sent before the PDF was refused: that is what the person must know
     [409, 'too_large', { markedSent: true }, /Le devis est maintenant numéroté et marqué envoyé/],
     [409, 'too_large', { markedSent: false }, /Le PDF est trop lourd pour un e-mail\. Rien n'a été envoyé/],

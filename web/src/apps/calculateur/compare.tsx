@@ -25,7 +25,7 @@ import { formatLongDate, isolatePercents } from '../../i18n/format';
 import { ErrorState, Loading } from '../../views/states/states';
 import { bpOf, newLine, qtyShow, signedBpOf, signedPctText } from './logic';
 import { CALC_PATH } from './page';
-import { cat, money, Refusal, SP, StatusChip, useCalcWrite, WARN } from './ui';
+import { cat, money, Refusal, refusalCode, SP, StatusChip, useCalcWrite, WARN } from './ui';
 
 type Category = (typeof CALC_COST_CATEGORIES)[number];
 const ARROW = ' → ';
@@ -445,7 +445,7 @@ export function WhatIfPanel({ e }: { e: CalcEstimate }) {
       {bad && <p className="o-calc-note" data-tone="danger">{t('whatif.bad')}</p>}
       {changes.length > 0 && (
         <>
-          {q.isError && <ErrorState error={q.error} message={t('whatif.failed')} onRetry={() => void q.refetch()} />}
+          {q.isError && <ErrorState error={q.error} message={t(refusalCode(q.error) === 'invalid_event' ? 'errors.whatif_no_cost' : 'whatif.failed')} onRetry={() => void q.refetch()} />}
           {q.data && (
             <div className="o-calc-diffview" data-stale={q.isPlaceholderData || undefined} key={key}>
               <DiffTotals d={q.data} labelA={t('compare.current')} labelB={t('compare.withChanges')} />
@@ -475,7 +475,8 @@ export function WhatIfPanel({ e }: { e: CalcEstimate }) {
               {t('whatif.reset')}
             </button>
           </div>
-          <Refusal code={write.refusal} />
+          {/* a change that touches no cost line is refused (invalid_event): said as such */}
+          <Refusal code={write.refusal === 'invalid_event' ? 'whatif_no_cost' : write.refusal} />
         </>
       )}
     </section>

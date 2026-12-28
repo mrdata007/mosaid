@@ -4,7 +4,7 @@ import { useId, type ReactNode } from 'react';
 import { Shape } from '../../mosaid/Shape';
 import { useLabel } from '../../shell/context';
 import type { LabelKey } from '../registry';
-import { siteCode } from './events';
+import { siteCode, type SiteCode } from './events';
 import { barPercent, ck, formatBp, REQUEST_SHAPE, REQUEST_TONE, statusKey, type SiteRequestStatus } from './logic';
 
 /** Physical progress (chantiers.progress): a bar and the figure; nothing when the server has none. */
@@ -33,13 +33,13 @@ export function RequestBadge({ status }: { status: SiteRequestStatus }) {
   );
 }
 
-/** A refusal said in plain words (chantiers:errors.*). */
-export function Refusal({ error }: { error: unknown }) {
+/** A refusal said in plain words (chantiers:errors.*). own: the window's own key for a code. */
+export function Refusal({ error, own }: { error: unknown; own?: Partial<Record<SiteCode, string>> }) {
   const label = useLabel();
   if (error === null || error === undefined) return null;
   return (
     <p className="o-cw-refusal" role="alert">
-      {label(ck(`errors.${siteCode(error)}`))}
+      {label(ck(`errors.${own?.[siteCode(error)] ?? siteCode(error)}`))}
     </p>
   );
 }

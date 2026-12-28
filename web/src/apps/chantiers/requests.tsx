@@ -455,7 +455,7 @@ function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }
           {label(ck('order.invalid'))}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} own={{ invalid_transition: 'request_decided' }} />
     </Dialog>
   );
 }
@@ -588,7 +588,7 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
           </button>
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} own={{ invalid_transition: 'request_decided', insufficient_stock: 'transfer_short' }} />
     </Dialog>
   );
 }
@@ -619,7 +619,7 @@ function RefuseDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void 
           {label('views:form.required')}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} own={{ invalid_transition: 'request_decided' }} />
     </Dialog>
   );
 }

@@ -94,15 +94,15 @@
       "other": "raison inconnue"
     },
     "errors": {
-      "ai_disabled": "Mosaid IA n'est pas activée pour votre société pour cette aide.",
+      "ai_disabled": "Mosaid IA n'est pas activée pour votre société pour cette aide. Le propriétaire peut l'activer dans Paramètres.",
       "ai_budget_exceeded": "La limite IA du mois est atteinte. Réessayez le mois prochain.",
       "ai_unavailable": "Mosaid IA n'est pas disponible pour le moment. Réessayez plus tard.",
-      "pack_off": "Cette aide demande l'option Construction.",
-      "plan_upgrade_required": "Cette aide demande la formule Marchés.",
+      "pack_off": "Cette aide demande l'option Construction. Pour changer de formule : contact@mosaid.ma.",
+      "plan_upgrade_required": "Cette aide demande la formule Marchés. Pour changer de formule : contact@mosaid.ma.",
       "ai_data_not_accepted": "Le gérant doit d'abord accepter les conditions de Mosaid IA.",
-      "forbidden_role": "Vous n'avez pas ce droit.",
+      "forbidden_role": "Vous n'avez pas ce droit. Demandez au propriétaire.",
       "not_found": "Cet élément n'existe pas. Rechargez la page.",
-      "invalid_input": "Vérifiez ce que vous avez saisi.",
+      "invalid_input": "Vérifiez ce que vous avez saisi. Corrigez, puis recommencez.",
       "stale": "Quelqu'un a modifié ce calcul, réessayez.",
       "calc_frozen": "Ce calcul est figé. Faites une nouvelle version.",
       "generic": "Une erreur est survenue. Réessayez.",
@@ -356,10 +356,10 @@
     "too_deep": "Trop de parenthèses. Retirez-en.",
     "syntax": "Formule mal écrite : corrigez-la.",
     "syntax_empty": "La formule est vide : écrivez-la ou effacez le champ.",
-    "syntax_end": "Formule incomplète : il manque une valeur à la fin.",
-    "syntax_bracket": "Formule incomplète : une parenthèse n'est pas fermée.",
+    "syntax_end": "Formule incomplète : il manque une valeur à la fin. Ajoutez-la.",
+    "syntax_bracket": "Formule incomplète : une parenthèse n'est pas fermée. Fermez-la.",
     "syntax_char": "Formule mal écrite : retirez le caractère « {{detail}} ».",
-    "syntax_word": "Formule mal écrite : « {{detail}} » n'est pas à sa place.",
+    "syntax_word": "Formule mal écrite : « {{detail}} » n'est pas à sa place. Corrigez-la.",
     "syntax_qty": "Quantité illisible : « {{detail}} ». Saisissez un nombre.",
     "syntax_waste": "Le pourcentage de perte doit être entre 0 et 100.",
     "missing_ref": "Choisissez une ligne du tableau de référence : une valeur manque.",
@@ -369,7 +369,7 @@
     "div_zero": "Division par zéro. Corrigez la formule.",
     "too_big": "Quantité trop grande. Réduisez les valeurs.",
     "bad_step": "Pas d'arrondi invalide. Corrigez-le.",
-    "negative": "Quantité négative : à corriger.",
+    "negative": "Quantité négative : corrigez-la.",
     "missing_qty": "Quantité à saisir.",
     "missing_input": "Valeur à saisir : {{detail}}.",
     "loop": "Boucle entre lignes : {{detail}}. Corrigez l'une de ces lignes.",
@@ -400,7 +400,7 @@
     "calc_budget_not_empty": "Ce projet contient déjà des lignes de budget ou des lots. Choisissez un projet en brouillon au budget vide et sans lot.",
     "calc_unallocated_cost": "Des coûts ne sont rattachés à aucun prix du bordereau. Mettez-les dans un prix ou en pourcentage dans chaque prix.",
     "calc_group_sections": "Regroupez d’abord les sections du calcul en 60 lots maximum.",
-    "calc_unit_unknown": "L’unité de cette ligne ne correspond pas à une unité du produit.",
+    "calc_unit_unknown": "L’unité de cette ligne ne correspond pas à une unité du produit. Choisissez une unité du produit.",
     "calc_purchase_incomplete": "Renseignez le produit, le fournisseur, le prix HT et la TVA des lignes à acheter.",
     "calc_project_required": "Associez d’abord un projet à cette affaire.",
     "no_estimate": "Aucun coût de fabrication exploitable. Mettez d'abord les prix manquants.",
@@ -417,7 +417,7 @@
     "calc_basis_ttc": "Votre stock est valorisé TTC : le prix de la Base de prix est HT et ne peut pas être repris. Saisissez votre propre prix TTC.",
     "calc_list_vat_missing": "Votre stock est valorisé TTC et cette ligne de la liste n'a pas de taux de TVA : ajoutez-le dans la liste, ou saisissez votre prix TTC.",
     "calc_customer_changed": "Le client a changé depuis le devis : faites une nouvelle version.",
-    "forbidden_role": "Vous n'avez pas ce droit.",
+    "forbidden_role": "Vous n'avez pas ce droit. Demandez au propriétaire.",
     "not_found": "Introuvable. Rechargez la page.",
     "invalid_amount": "Montant ou taux hors limites. Saisissez une autre valeur.",
     "too_many": "Trop de lignes ou de sections dans ce calcul. Retirez des lignes ou des sections.",
@@ -429,11 +429,14 @@
     "generic": "Une erreur est survenue. Réessayez.",
     "load": "Chargement impossible.",
     "loadReload": "Chargement impossible. Rechargez la page.",
-    "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum.",
-    "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût.",
+    "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum. Demandez-lui.",
+    "invalid_event": "Demande refusée. Rechargez la page et vérifiez avant de recommencer.",
     "loadPart": "Cette partie n'a pas pu être chargée.",
     "loadPartReload": "Cette partie n'a pas pu être chargée. Rechargez la page.",
-    "invalid_quantity": "Une quantité ou une unité du bordereau est invalide. Corrigez-la."
+    "invalid_quantity": "Une quantité ou une unité n'est pas valide. Corrigez-la.",
+    "whatif_no_cost": "Rien à changer : aucune ligne de cette catégorie n'a de coût. Choisissez une autre catégorie.",
+    "duplicate_partner": "Un client a déjà cet ICE ou ce nom : choisissez-le dans la liste.",
+    "invalid_ice": "Cet ICE n'est pas accepté. Saisissez les 15 chiffres."
   },
   "rates": {
     "card": "Mes tarifs",
@@ -462,7 +465,8 @@
     },
     "unit": "Unité",
     "bad": "Saisissez un nom et un montant.",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "saved": "Tarif enregistré."
   },
   "unvalued": {
     "help": "Corrigez leur coût dans Inventaire.",
@@ -627,7 +631,7 @@
     "unitCost": "Coût unitaire",
     "percent": "Taux",
     "perUnitNote": "Section « par unité » : son coût et son prix sont répartis entre les catégories au prorata du coût unitaire de ses lignes.",
-    "loadError": "La comparaison n'a pas pu être effectuée.",
+    "loadError": "La comparaison n'a pas pu être effectuée. Réessayez.",
     "same": "Les deux versions donnent les mêmes chiffres."
   },
   "whatif": {
@@ -643,7 +647,7 @@
     "reasonLabel": "Raison de la version",
     "suggestReason": "Et si… {{list}}",
     "createVersion": "Créer une version avec ces changements",
-    "failed": "Le calcul « Et si… » n'a pas pu être effectué."
+    "failed": "Le calcul « Et si… » n'a pas pu être effectué. Réessayez."
   },
   "risk": {
     "title": "Aléas / risque",

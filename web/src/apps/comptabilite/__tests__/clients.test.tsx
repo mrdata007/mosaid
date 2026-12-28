@@ -581,7 +581,7 @@ describe('Nouveau paiement (N4): from the partner, over several invoices or kept
     await user.type(await within(dialog).findByLabelText(`Montant à affecter ${two[0]!.number}`), '80');
     await user.type(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`), '40');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
-    await within(dialog).findByText('Les montants répartis dépassent le paiement.');
+    await within(dialog).findByText('Les montants répartis dépassent le paiement. Baissez-les.');
     expect(calls('payments.record')).toHaveLength(0);
     await user.clear(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`));
     await user.type(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`), '20');

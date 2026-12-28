@@ -185,12 +185,12 @@ export function WarningList({ warnings, scope = 'person' }: { warnings: readonly
   );
 }
 
-export function RefusalLine({ code, detail }: { code: RefusalCode | null; detail?: string }) {
+export function RefusalLine({ code, detail, validating }: { code: RefusalCode | null; detail?: string; /** the validation window: a pay run that is not checked */ validating?: boolean }) {
   const { t } = useTranslation('paie');
   if (!code) return null;
   return (
     <p className="o-pa-note" data-tone="danger" role="alert">
-      {detail ? t(`errors.${code}`, { detail }) : t(`errors.${code}`)}
+      {validating && code === 'invalid_transition' ? t('errors.not_checked') : detail ? t(`errors.${code}`, { detail }) : t(`errors.${code}`)}
     </p>
   );
 }

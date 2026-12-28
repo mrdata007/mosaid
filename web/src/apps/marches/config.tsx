@@ -38,6 +38,7 @@ import { BidPriceHelpSwitch } from './bid-price';
 import { PublicBuyers } from './buyers';
 import { addWords, CRITERIA, draftOf, profileInput, regionTerm, WEIGHTS, type ProfileDraft, type ProfileError, type TermDraft } from './reco-logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
+import { TEMPLATE } from './refusals';
 
 import './config.css';
 import { tenderPaperLabel } from '../../i18n/seed-label';
@@ -338,7 +339,7 @@ function TemplateDialog({ t, nature, onClose }: { t: Template | null; nature: st
         <CheckIcon />
         {label(mk('templates.active'))}
       </label>
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TEMPLATE} />
     </Dialog>
   );
 }

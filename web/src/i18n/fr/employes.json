@@ -257,9 +257,9 @@
       "dependentsInvalid": "Saisissez un nombre entre 0 et 20.",
       "ribInvalid": "RIB non valide : il faut 24 chiffres avec la bonne clé.",
       "invalid": "Une valeur n'est pas valide. Vérifiez la saisie.",
-      "forbidden": "Vous n'avez pas le droit de voir ou de modifier la paie.",
-      "notFound": "Cet employé n'existe plus.",
-      "pinRequired": "Le code PIN est nécessaire pour changer le RIB.",
+      "forbidden": "Vous n'avez pas le droit de voir ou de modifier la paie. Demandez au propriétaire.",
+      "notFound": "Cet employé n'existe plus. Rechargez la page.",
+      "pinRequired": "Le code PIN est nécessaire pour changer le RIB. Recommencez et saisissez-le.",
       "network": "Pas de réponse du serveur. Vos saisies sont conservées : cliquez à nouveau sur Enregistrer.",
       "other": "Enregistrement refusé. Rechargez la page et réessayez."
     }
