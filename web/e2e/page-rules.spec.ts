@@ -9,7 +9,7 @@ for (const lang of ['fr', 'ar']) {
   test(`Messages: the title is where the other titles are (${lang})`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'computer margins');
     await mockApi(page);
-    const at = async (path: string) => {
+    const at = async (path: string): Promise<[number, number]> => {
       await page.goto(path + title(lang));
       const h = page.locator('h1:visible').first();
       await expect(h).toBeVisible();
