@@ -447,6 +447,8 @@ html[data-customer]:lang(ar) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 .design-heading :is(time, span) {
   font-size: 14px;
@@ -459,6 +461,8 @@ html[data-customer]:lang(ar) {
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 1.25;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 .design-header .o-navbar__systray {
   margin-inline-start: auto;
@@ -502,6 +506,7 @@ html[data-customer]:lang(ar) {
   text-overflow: ellipsis;
   /* sweep A: a Latin name in an Arabic page is cut at its end, not at its first letters */
   unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 /* Desktop overflow sweep (2026-12-10): a long user name never pushes the top bar past the window. The name is cut with an
    ellipsis, the systray may shrink and the search box gives way first. */
@@ -951,7 +956,7 @@ html[data-customer]:lang(ar) {
 }
 .design-records :is(td, th) {
   padding: 10px 17px;
-  text-align: start;
+  text-align: -webkit-match-parent; text-align: match-parent;
   border-block-start: 1px solid var(--design-rule);
 }
 .design-records th[scope="row"] { padding: 0; }

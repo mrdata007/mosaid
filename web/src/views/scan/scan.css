@@ -46,6 +46,8 @@ html.o-scan-open {
   font-weight: var(--o-font-weight-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-scan__icon-btn {

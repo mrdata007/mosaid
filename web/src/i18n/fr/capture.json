@@ -209,7 +209,7 @@
         "unreadable": "Le document est difficilement lisible. Vérifiez la pièce originale dans la Boîte de réception.",
         "capture_review": "Relisez les champs extraits avant de créer le brouillon de facture fournisseur."
       },
-      "reasonFallback": "Vérification demandée ({{code}})."
+      "reasonFallback": "Vérification demandée."
     },
     "actions": {
       "approve": "Approuver",
@@ -243,7 +243,7 @@
     "openCapture": "Ouvrir Capture",
     "savedOn": "Capture est activée pour votre société.",
     "savedOff": "Capture est désactivée pour votre société.",
-    "error": "Impossible de modifier ce réglage pour le moment.",
+    "error": "Impossible de modifier ce réglage pour le moment. Réessayez plus tard.",
     "accuracy": {
       "title": "Suivi de précision Mosaid IA",
       "subtitle": "Compare les propositions initiales de Mosaid IA aux pièces validées ou rejetées par votre équipe.",
@@ -266,17 +266,17 @@
     }
   },
   "errors": {
-    "captureOff": "Capture est désactivée pour votre société.",
+    "captureOff": "Capture est désactivée pour votre société. Le propriétaire peut l'activer dans Paramètres.",
     "quotaExceeded": "Vous avez atteint la limite temporaire d'envois. Réessayez un peu plus tard.",
     "alreadyDecided": "Ce document a déjà été traité. La liste a été actualisée.",
     "notReady": "Ce document est encore en cours de lecture. Patientez quelques instants avant de valider.",
     "forbidden": "Vous n'avez pas l'autorisation d'effectuer cette action.",
-    "forbiddenRole": "Votre rôle ne permet pas d'effectuer cette action.",
+    "forbiddenRole": "Votre rôle ne permet pas d'effectuer cette action. Demandez au propriétaire.",
     "invalidInput": "Certains champs ne sont pas valides. Vérifiez votre saisie et réessayez.",
     "network": "Connexion interrompue. Vos modifications sont conservées — vous pouvez réessayer.",
     "heicUnsupported": "Le format HEIC / HEIF n'est pas pris en charge. Exportez la photo en JPEG, PNG ou WebP (ou PDF).",
     "invalidFile": "Format non pris en charge. Utilisez une image (JPEG, PNG, WebP) ou un PDF.",
-    "tooLarge": "Ce fichier dépasse encore la taille maximale de 5 Mo après réduction.",
+    "tooLarge": "Ce fichier dépasse encore la taille maximale de 5 Mo après réduction. Envoyez un fichier plus petit.",
     "noFile": "Ajoutez au moins une photo ou un PDF avant d'envoyer.",
     "tooManyFiles": "Vous pouvez envoyer jusqu'à 10 fichiers par capture.",
     "invalidAmount": "Vérifiez les montants saisis (chiffres uniquement, TTC obligatoire).",
@@ -291,7 +291,7 @@
     "mosaidNumberLabel": "Numéro WhatsApp Mosaid :",
     "phoneLabel": "Numéro WhatsApp (format international)",
     "phonePlaceholder": "+212612345678",
-    "phoneHint": "Format E.164 commençant par + et l'indicatif pays (ex. : +212612345678).",
+    "phoneHint": "Numéro international, avec + et l'indicatif du pays (ex. : +212612345678).",
     "generateBtn": "Générer un code de liaison",
     "generating": "Création du code…",
     "codeTitle": "Votre code unique (valable 15 minutes)",
@@ -321,7 +321,7 @@
       "alreadyVerified": "Ce numéro est déjà vérifié. Supprimez-le d'abord si vous souhaitez le relier à nouveau.",
       "forbidden": "Vous n'avez pas l'autorisation de lier un numéro WhatsApp.",
       "network": "Connexion interrompue. Veuillez réessayer.",
-      "generic": "Impossible d'effectuer cette action pour le moment."
+      "generic": "Impossible d'effectuer cette action pour le moment. Réessayez plus tard."
     }
   }
 }

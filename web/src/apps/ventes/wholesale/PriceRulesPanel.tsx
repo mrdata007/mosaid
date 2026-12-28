@@ -267,7 +267,7 @@ function RuleDialog({ listId, rule, onClose }: { listId: string; rule: Rule | nu
         setTried(false);
       }
     } catch (e) {
-      setError(wholesaleError(e));
+      setError(wholesaleError(e, 'rule_invalid'));
     } finally {
       setBusy(false);
     }

@@ -2,6 +2,7 @@
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { getI18n, useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
+import { Link } from 'react-router';
 import { isMissingFile, reloadPage, useAutoRetry } from '../../lib/recovery';
 import type views from '../../i18n/fr/views.json';
 import { Shape } from '../../mosaid/Shape';
@@ -110,8 +111,10 @@ export function useFailureReason(error: unknown): string | null {
  * `onRetry` reads again, it never writes: a failure that can pass by itself (no connection, a server that restarts) calls it
  * without a click until the page comes (lib/recovery.ts), and the turning loop says so.
  */
-export function ErrorState({ error, onRetry, message, shape = refusalKey(error) ? 'warn' : 'danger', hideForbiddenRetry = false, reveal = false }: {
+export function ErrorState({ error, onRetry, message, shape = refusalKey(error) ? 'warn' : 'danger', hideForbiddenRetry = false, reveal = false, back }: {
   error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn'; hideForbiddenRetry?: boolean; reveal?: boolean;
+  /** The list the record was opened from: offered instead of "Réessayer" when the record does not exist. */
+  back?: string;
 }) {
   const { t } = useTranslation();
   const reason = useFailureReason(error);
@@ -124,13 +127,15 @@ export function ErrorState({ error, onRetry, message, shape = refusalKey(error) 
     if (reveal) box.current?.scrollIntoView?.({ block: 'nearest' });
   }, [reveal, error]);
   const requestId = error instanceof ApiFailure ? error.requestId : undefined;
+  const missing = back !== undefined && error instanceof ApiFailure && error.status === 404;
   return (
     <div className="o-state o-state--error" role="alert" ref={box}>
       <Shape s={auto ? 'info' : shape} className={auto ? 'o-state__shape o-loop' : 'o-state__shape'} />
       <p className="o-state__title">{message ?? reason ?? t(file ? 'states.fileMissing' : 'errors.generic')}</p>
       {auto && <p className="o-state__help">{t('states.autoRetry')}</p>}
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
-      {again && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
+      {missing && <Link className="o-btn o-btn--secondary" to={back}>{t('creation.back', { ns: 'views' })}</Link>}
+      {again && !missing && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
         <button type="button" className="o-btn o-btn--secondary" onClick={again}>
           {t('states.retry')}
         </button>

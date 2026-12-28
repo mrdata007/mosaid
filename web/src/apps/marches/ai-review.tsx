@@ -43,7 +43,7 @@ export function AiProposalPage() {
   let body;
   if (id === null) body = <Empty help={label(mk('ai.review.notFound'))} />;
   else if (q.isPending || (q.data && t.isPending)) body = <Loading rows={6} />;
-  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (q.isError) body = <ErrorState back={TENDERS} error={q.error} onRetry={() => void q.refetch()} />;
   else if (t.isError) body = <ErrorState error={t.error} onRetry={() => void t.refetch()} />;
   else if (!t.data) body = <Empty help={label(mk('ai.review.notFound'))} />;
   else body = <ProposalBody key={q.data.id} p={q.data} tender={t.data} />;

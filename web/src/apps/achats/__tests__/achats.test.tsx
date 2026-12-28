@@ -151,7 +151,7 @@ describe('supplier mail actions', () => {
       expect(calls(url)).toHaveLength(0);
       await user.clear(to);
       await user.click(screen.getByRole('button', { name: 'Envoyer' }));
-      expect(screen.getByText("Cette adresse e-mail n'est pas valide.")).toBeVisible();
+      expect(screen.getByText("Cette adresse e-mail n'est pas valide. Corrigez-la.")).toBeVisible();
       expect(calls(url)).toHaveLength(0);
       await user.type(to, 'edited@example.test');
       if (rfq) await user.click(screen.getByLabelText('Enregistrer cette adresse sur la fiche fournisseur'));

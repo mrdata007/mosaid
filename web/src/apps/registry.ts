@@ -58,7 +58,7 @@ export interface MenuNode {
 }
 
 /** Shell-only capabilities from a company-scoped read, never assignable permission codes. */
-export type FinanceCapability = 'finance:enabled' | 'finance:weekly' | 'finance:receivables' | 'finance:exposure' | 'finance:cash';
+export type FinanceCapability = 'finance:enabled' | 'finance:weekly' | 'finance:receivables' | 'finance:exposure' | 'finance:cash' | 'finance:taxSocial';
 export type AppCapability = FinanceCapability | 'capture-enabled';
 
 export interface ActionDef {

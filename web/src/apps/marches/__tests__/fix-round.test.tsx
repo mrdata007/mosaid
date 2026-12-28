@@ -285,7 +285,7 @@ describe('S2-5 refusals in plain words', () => {
     await user.type(screen.getByLabelText("Date d'émission"), '15/12/2026');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('guarantees.save')).toHaveLength(1));
-    expect(await screen.findByText("La date d'émission ne peut pas être dans le futur.")).toBeInTheDocument();
+    expect(await screen.findByText("La date d'émission ne peut pas être dans le futur. Corrigez-la.")).toBeInTheDocument();
     expect(screen.queryByText('Une erreur est survenue. Réessayez.')).toBeNull();
     expect(screen.getByLabelText('Banque')).toHaveValue('Banque Démo');
     expect(screen.getByLabelText('Référence')).toHaveValue('CP-2026-0099');

@@ -187,7 +187,7 @@
     "namePlaceholder": "par ex. Cuisine sur mesure",
     "contactPlaceholder": "par ex. Société Démo",
     "revenuePlaceholder": "0,00",
-    "moveRefused": "Déplacement refusé : la carte reprend sa place.",
+    "moveRefused": "Déplacement refusé : la carte reprend sa place. Rechargez la page.",
     "emptyTitle": "Créez votre première opportunité",
     "emptyHelp": "Suivez vos prospects du premier contact jusqu'au devis.",
     "dragHint": "Glissez une carte vers une autre étape pour la déplacer.",
@@ -265,18 +265,20 @@
   "redirect": "Ouverture dans Ventes…",
   "errors": {
     "network": "Le serveur ne répond pas. Réessayez : rien ne sera enregistré deux fois.",
-    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
-    "not_found": "Cette opportunité n'existe plus ou vous n'y avez pas accès.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action. Demandez au propriétaire.",
+    "not_found": "Introuvable : supprimé, ou vous n'y avez pas accès. Rechargez la page.",
     "invalid_transition": "Impossible dans cet état : une opportunité perdue doit d'abord être restaurée.",
-    "already_decided": "Cette opportunité a déjà été marquée gagnée ou perdue.",
+    "already_decided": "Cette opportunité a déjà été marquée gagnée ou perdue. Rechargez la page.",
     "customer_required": "Un devis nécessite un client : créez-le d'abord.",
-    "code_taken": "Ce nom existe déjà.",
+    "code_taken": "Ce nom existe déjà. Saisissez un autre nom.",
     "invalid_event": "Cette action a déjà été envoyée avec d'autres valeurs : rechargez la page et vérifiez.",
-    "invalid_input": "Une valeur n'est pas valide.",
-    "other": "Une erreur est survenue. Réessayez."
+    "invalid_input": "Une valeur n'est pas valide. Corrigez-la.",
+    "other": "Une erreur est survenue. Réessayez.",
+    "duplicate_partner": "Un client a déjà cet ICE ou ce nom : choisissez-le dans la liste.",
+    "invalid_ice": "Cet ICE n'est pas accepté. Saisissez les 15 chiffres."
   },
   "fieldErrors": {
-    "email": "Adresse e-mail invalide (ex. nom@societe.ma).",
+    "email": "Adresse e-mail invalide (ex. nom@societe.ma). Corrigez-la.",
     "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78).",
     "other": "Valeur refusée : corrigez ce champ.",
     "summary": "Corrigez le champ signalé : {{fields}}."

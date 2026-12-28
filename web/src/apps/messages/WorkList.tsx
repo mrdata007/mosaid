@@ -20,7 +20,7 @@ function Line({ row, now }: { row: TeamChatWorkRowValue; now: number }) {
   const inside = (
     <>
       <span className="mo-msg-face" data-group="" aria-hidden="true">{row.named ? '@' : <PencilIcon />}</span>
-      <span className="mo-msg-row__name">{type}{row.label && <> <bdi>{row.label}</bdi></>}</span>
+      <span className="mo-msg-row__name" data-record=""><span>{type}</span>{row.label && <> <bdi>{row.label}</bdi></>}</span>
       <time className="mo-msg-row__time" dateTime={row.lastAt} dir="ltr">{listTime(row.lastAt, new Date(now))}</time>
       <span className="mo-msg-row__last" dir="auto">{t('list.from', { name: row.authorName, text: row.body })}</span>
       <Count n={row.unread} />

@@ -7,12 +7,6 @@
       "other": "Demandez au propriétaire du compte de les activer.",
       "link": "Ouvrir le réglage"
     },
-    "packScope": {
-      "title": "Cet écran ne s’ouvre que lorsque les chantiers sont activés.",
-      "owner": "Il concerne toute l’entreprise : activez les chantiers dans les paramètres pour l’ouvrir. Rien n’a été supprimé.",
-      "other": "Demandez au propriétaire du compte de les activer.",
-      "link": "Ouvrir le réglage"
-    },
     "payroll": {
       "title": "La paie est désactivée pour votre entreprise.",
       "owner": "Activez-la dans les paramètres pour ouvrir cet écran.",
@@ -65,7 +59,7 @@
     "totals_mismatch": "Le total ne correspond pas au détail : vérifiez les montants.",
     "no_conversion": "Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »).",
     "price_basis_changed": "Le mode HT ou TTC de la société a changé. Rien n'a été enregistré : rechargez la page, puis saisissez à nouveau les prix.",
-    "project_closed": "Le projet ou le chantier est clôturé ou annulé : rien ne peut plus y être ajouté.",
+    "project_closed": "Le projet ou le chantier est clôturé ou annulé : rien ne peut plus y être ajouté. Rouvrez-le d'abord.",
     "value_changed": "Les données ont changé entre-temps : rechargez la page, puis recommencez.",
     "already_decided": "Cet enregistrement a déjà été traité (validé, refusé ou annulé) : rechargez la page pour voir son état actuel.",
     "invalid_transition": "Cette action n'est pas possible dans l'état actuel : rechargez la page.",
@@ -172,7 +166,7 @@
     "selectedRich_one": "<n>{{count}}</n> sélectionné",
     "selectedRich_other": "<n>{{count}}</n> sélectionnés",
     "clearSelection": "Désélectionner",
-    "printFailed": "Le document n'a pas pu être préparé.",
+    "printFailed": "Le document n'a pas pu être préparé. Réessayez.",
     "selectAllTotal": "Tout sélectionner ({{total}})",
     "columnTooNarrow": "Masquée : écran trop étroit",
     "optionalColumns": "Colonnes optionnelles",
@@ -235,7 +229,7 @@
     "saved": "Enregistré",
     "newTitle": "Nouveau",
     "required": "Ce champ est obligatoire.",
-    "invalidNumber": "Nombre invalide",
+    "invalidNumber": "Nombre invalide : saisissez des chiffres.",
     "defaultWarehouse": "Seul un entrepôt peut être choisi comme emplacement par défaut.",
     "invalidDate": "Date invalide (jj/mm/aaaa)",
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
@@ -256,7 +250,7 @@
     "catalog": "Catalogue",
     "deleteLine": "Supprimer la ligne",
     "notSaved": "—",
-    "pdfFailed": "Le document n'a pas pu être préparé.",
+    "pdfFailed": "Le document n'a pas pu être préparé. Réessayez.",
     "actionDone": "C'est fait",
     "record": "{{index}} / {{count}}",
     "tabs": "Onglets",
@@ -698,7 +692,7 @@
     },
     "refusal": {
       "already_decided": "Rien n'a changé : une facture a déjà son numéro officiel, le premier numéro ne change plus.",
-      "pin_required": "Code PIN non saisi : rien n'a changé."
+      "pin_required": "Code PIN non saisi : rien n'a changé. Recommencez et saisissez-le."
     },
     "after": {
       "title": "Et le numéro de vos prochaines factures ?",
@@ -956,28 +950,28 @@
       "import_column_pruned": "Cette colonne n'a pas été conservée après le test : renvoyez le fichier pour l'utiliser.",
       "quota_exceeded": "Limite atteinte : 20 fichiers par jour et 3 imports en cours maximum. Terminez ou annulez un import (Imports récents).",
       "forbidden_role": "Vous n'avez pas le droit d'importer ici.",
-      "pack_off": "Le module Chantiers et Marchés est désactivé.",
-      "plan_module_locked": "Ce module n'est pas inclus dans votre formule actuelle.",
-      "account_read_only": "Compte en lecture seule : l'import est impossible.",
-      "account_blocked": "Compte bloqué : l'import est impossible.",
+      "pack_off": "Le module Chantiers et Marchés est désactivé. Activez-le dans Paramètres généraux.",
+      "plan_module_locked": "Ce module n'est pas inclus dans votre formule actuelle. Pour changer de formule : contact@mosaid.ma.",
+      "account_read_only": "Compte en lecture seule : l'import est impossible. Écrivez à contact@mosaid.ma.",
+      "account_blocked": "Compte bloqué : l'import est impossible. Écrivez à contact@mosaid.ma.",
       "stale": "Les colonnes ont changé entre-temps. Relancez le test.",
       "invalid_transition": "Cet import a changé entre-temps. Rechargez la page.",
-      "not_found": "Import introuvable.",
-      "too_large": "Fichier trop volumineux (5 Mo maximum).",
+      "not_found": "Import introuvable. Relancez l'import.",
+      "too_large": "Fichier trop volumineux (5 Mo maximum). Divisez le fichier.",
       "invalid_input": "Valeurs refusées : vérifiez les colonnes et les options.",
-      "totals_mismatch": "Le total du fichier ne correspond pas au total attendu : rien n'a été importé.",
+      "totals_mismatch": "Le total du fichier ne correspond pas au total attendu : rien n'a été importé. Vérifiez le fichier.",
       "file": {
-        "too_large": "Fichier trop volumineux (5 Mo maximum).",
+        "too_large": "Fichier trop volumineux (5 Mo maximum). Divisez le fichier.",
         "old_xls": "Ancien format .xls : ouvrez-le dans Excel et enregistrez-le en .xlsx.",
-        "unsupported_type": "Ce n'est pas un fichier Excel (.xlsx) ni CSV.",
-        "unsafe_file": "Fichier refusé par sécurité (macros, chiffrement ou contenu suspect).",
+        "unsupported_type": "Ce n'est pas un fichier Excel (.xlsx) ni CSV. Choisissez un fichier .xlsx ou CSV.",
+        "unsafe_file": "Fichier refusé par sécurité (macros, chiffrement ou contenu suspect). Enregistrez-le sans macros ni mot de passe.",
         "too_many_rows": "Trop de lignes pour un seul fichier : divisez-le.",
-        "too_many_columns": "Trop de colonnes (60 maximum).",
-        "cell_too_long": "Une cellule est trop longue.",
+        "too_many_columns": "Trop de colonnes (60 maximum). Retirez des colonnes.",
+        "cell_too_long": "Une cellule est trop longue. Raccourcissez-la.",
         "parse_timeout": "Le fichier a mis trop de temps à être lu. Simplifiez-le ou divisez-le.",
         "parser_busy": "Le serveur lit déjà d'autres fichiers. Réessayez dans un instant.",
-        "empty_file": "Le fichier est vide.",
-        "bad_encoding": "Encodage du CSV illisible : enregistrez-le en UTF-8."
+        "empty_file": "Le fichier est vide. Choisissez un autre fichier.",
+        "bad_encoding": "Les accents du fichier sont illisibles : dans Excel, enregistrez-le au format « CSV UTF-8 »."
       }
     }
   },

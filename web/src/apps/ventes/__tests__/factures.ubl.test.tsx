@@ -156,7 +156,7 @@ describe('Télécharger XML (UBL 2.1)', () => {
   it('422 for another reason: a plain sentence, no code', async () => {
     const { user } = renderAt(FORM_INVOICES.posted, { status: 422, body: { code: 'einvoice_holdback_unsupported' } });
     await user.click(await screen.findByRole('button', BUTTON));
-    expect(await screen.findByText('Cette facture contient une retenue qui ne peut pas être écrite en XML UBL 2.1.')).toBeInTheDocument();
+    expect(await screen.findByText('Cette facture contient une retenue qui ne peut pas être écrite en XML UBL 2.1. Utilisez le PDF.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/einvoice_/);
   });
 

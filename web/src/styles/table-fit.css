@@ -180,7 +180,7 @@
   .mo-tfit > .mo-tstack > tbody > tr > td:has(:is(input, select, textarea)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
 
   /* a column this row does not use (e.g. no lot for an item without lots) */
@@ -191,7 +191,7 @@
   /* the cell without a label names the row: the card's title */
   .mo-tfit > .mo-tstack > tbody > tr > td:not([data-label]) {
     display: block;
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
     color: var(--o-color-text-strong);
     font-weight: var(--o-font-weight-strong);
   }

@@ -33,6 +33,8 @@ export const FINANCE: AppDef = {
     rapprochement: { titleKey: 'accueil:bankGaps.title', needs: ['bank.view', 'ledger.view'], capability: 'finance:cash', notSiteScoped: true, views: [] },
     // 2026-12-18: the 13-week view and its simulation are the cash forecast: Pro and Marchés only (hidden on Atelier)
     tresorerie: { titleKey: 'accueil:cashWeeks.title', needs: [], capability: 'finance:cash', plan: 'pro', forecast: true, views: [] },
-    fiscalite: { titleKey: 'accueil:taxSocial.title', needs: ['vat.view', 'sites.view_all'], capability: 'finance:cash', notSiteScoped: true, views: [] },
+    // Company-wide figures: the server says who reads them (finance:taxSocial). Never `sites.view_all` here: it leaves
+    // me.permissions with the construction pack, and this page is not a construction page.
+    fiscalite: { titleKey: 'accueil:taxSocial.title', needs: ['vat.view'], capability: 'finance:taxSocial', views: [] },
   },
 };

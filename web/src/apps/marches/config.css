@@ -368,7 +368,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
       padding: var(--mo-s-4) var(--mo-s-3);
       inline-size: auto;
       max-inline-size: none;
-      text-align: start;
+      text-align: -webkit-match-parent; text-align: match-parent;
       white-space: normal;
       overflow-wrap: anywhere;
       overflow: visible;

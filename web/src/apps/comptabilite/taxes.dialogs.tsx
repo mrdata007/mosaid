@@ -12,7 +12,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import { formatNumber } from '../../i18n/format';
+import { formatNumber, isolated } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { SelectionDialogProps } from '../../views/list/types';
@@ -24,11 +24,8 @@ type Rate = OpOutput<typeof vatRates>[number];
 const k = (s: string) => `compta:parametres.taxes.${s}` as LabelKey;
 export const LABEL_MAX = 60;
 
-/** 2000 -> "20 %", 550 -> "5,5 %", wrapped in LRI under RTL so digits and % stay in reading order. */
-export const pct = (bp: number) => {
-  const value = `${formatNumber(bp / 100, { maximumFractionDigits: 2 })} %`;
-  return i18n.dir() === 'rtl' ? `\u2066${value}\u2069` : value;
-};
+/** 2000 -> "20 %", 550 -> "5,5 %", isolated on a right-to-left page so digits and % stay in reading order. */
+export const pct = (bp: number) => isolated(`${formatNumber(bp / 100, { maximumFractionDigits: 2 })} %`);
 
 /** "20", "5,5", "5.50", "7 %" -> basis points (2000, 550, 550, 700); null when not a rate 0..100 with 2 decimals at most. */
 export function parseRatePercent(text: string): number | null {

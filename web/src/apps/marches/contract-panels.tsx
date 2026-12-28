@@ -3,7 +3,7 @@
 // Cautions, Réceptions, Paiements. Each tab reads its own op only while it is open; each write goes through
 // useWrite (busy guard, the refusal said in plain words, everything read again) with a clientEventId when it
 // creates a record (events.ts). No figure is computed here.
-import { isolated } from '../../i18n/format';
+import { isolated, isolatedLabel } from '../../i18n/format';
 import {
   amendmentsApprove,
   amendmentsList,
@@ -37,6 +37,7 @@ import { grants } from '../permissions';
 import { ALLOWED_RATES_2026, isRetiredRate } from '../vat-rates-2026';
 import { rateText } from './logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
+import { CONTRACT_WINDOWS } from './refusals';
 
 const canWrite = (r: Contract) => r.canManage && r.status !== 'solde' && r.status !== 'resilie';
 export const D_BASE = '/a/marches/decomptes';
@@ -287,7 +288,7 @@ function ServiceOrderDialog({ rec, onClose }: { rec: Contract; onClose: () => vo
         </>
       )}
       <Row labelKey={mk('so.note')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" maxLength={2000} value={f.note} onChange={(e) => set('note')(e.target.value)} />}</Row>
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.serviceOrder} />
     </Dialog>
   );
 }
@@ -391,7 +392,7 @@ export function NewAttachementDialog({ contractId, onClose }: { contractId: stri
       <FieldError show={bad.from} k={mk('dates.invalid')} />
       <Row labelKey={mk('att.periodTo')}>{(id) => <DateField id={id} value={to} invalid={bad.to} onChange={(v) => (setTo(v), setBad({}))} />}</Row>
       <FieldError show={bad.to} k={mk('dates.invalid')} />
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.newAttachement} />
     </Dialog>
   );
 }
@@ -543,7 +544,7 @@ export function NewDecompteDialog({ contractId, clientKind, attachementId = null
       </Row>
       <FieldError show={bad} k={mk('dates.invalid')} />
       {/* review of PR #61 (S2): a marché carrying a rate outside 2026 says what to do */}
-      <Refusal error={w.error} keys={{ invalid_transition: mk('dec.notNow'), terms_incomplete: mk('errors.terms_incomplete'), vat_rate_retired: mk('errors.decompteVatRetired') }} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.newDecompte} />
     </Dialog>
   );
 }
@@ -566,7 +567,7 @@ export function AmendmentsPanel({ rec }: { rec: Contract }) {
         )}
       </Head>
       <p className="o-mp-muted">{label(mk('amd.help'))}</p>
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.amendment} />
       {q.isPending ? (
         <Loading rows={2} />
       ) : q.isError ? (
@@ -624,7 +625,7 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
   const w = useWrite();
   const vatQ = useOp(vatRates, {});
   const rateOptions = vatQ.data
-    ? vatQ.data.filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ?? isolated(rateText(r.rateBp)) }))
+    ? vatQ.data.filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ? isolatedLabel(r.label) : isolated(rateText(r.rateBp)) }))
     : [...ALLOWED_RATES_2026].reverse().map((bp) => ({ value: bp, label: isolated(rateText(bp)) }));
   const [eventKey] = useState(() => `amd.new:${crypto.randomUUID()}`);
   const [f, setF] = useState({ reason: '', ht: '', rate: '', days: '0', status: 'projet' });
@@ -697,7 +698,7 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
       ) : (
         f.rate === '' && <p className="o-mp-hint">{mt('amd.vatHint', { rate: rateText(rec.terms.revisionVatRateBp) })}</p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.amendment} />
     </Dialog>
   );
 }
@@ -813,7 +814,7 @@ function ContractGuaranteeDialog({ rec, onClose }: { rec: Contract; onClose: () 
       <Row labelKey={mk('guarantees.bank')}>{(id) => <input id={id} className="o-field__input" maxLength={120} value={f.bank} onChange={(e) => set('bank')(e.target.value)} />}</Row>
       <Row labelKey={mk('guarantees.reference')}>{(id) => <input id={id} className="o-field__input" maxLength={120} value={f.reference} onChange={(e) => set('reference')(e.target.value)} />}</Row>
       <Row labelKey={mk('guarantees.amountReason')}>{(id) => <input id={id} className="o-field__input" maxLength={500} value={f.reason} onChange={(e) => set('reason')(e.target.value)} />}</Row>
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.guarantee} />
     </Dialog>
   );
 }
@@ -906,7 +907,7 @@ function ReceptionDialog({ rec, kind, onClose }: { rec: Contract; kind: 'proviso
       <Row labelKey={mk('rec.receivedOn')}>{(id) => <DateField id={id} value={on} invalid={bad} onChange={(v) => (setOn(v), setBad(false))} />}</Row>
       <FieldError show={bad} k={mk('dates.invalid')} />
       <Row labelKey={mk('rec.reservations')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" maxLength={2000} value={reservations} onChange={(e) => setReservations(e.target.value)} />}</Row>
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.reception} />
     </Dialog>
   );
 }

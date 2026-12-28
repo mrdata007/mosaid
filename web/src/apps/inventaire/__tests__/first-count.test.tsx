@@ -188,7 +188,7 @@ describe('first count screens', () => {
     await r.user.clear(cost);
     await r.user.type(cost, '3,015');
     await r.user.tab();
-    expect(await screen.findByText('Montant non valide (2 décimales maximum).')).toBeInTheDocument();
+    expect(await screen.findByText('Montant non valide (2 décimales maximum). Corrigez-le.')).toBeInTheDocument();
     expect(r.calls('stock_counts.save_lines').filter((c) => JSON.stringify(c.input).includes('unitCostCentimes'))).toHaveLength(0);
   });
 

@@ -200,7 +200,7 @@ describe('Créer une livraison (dialog)', () => {
     await user.clear(box);
     await user.type(box, '3');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
-    await within(dialog).findByText('Une quantité dépasse ce qui reste à livrer.');
+    await within(dialog).findByText('Une quantité dépasse ce qui reste à livrer. Réduisez-la.');
     expect(calls(deliveriesCreate.name)).toHaveLength(0);
   });
 

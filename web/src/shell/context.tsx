@@ -178,7 +178,7 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   const eligible = !showStubs() && (plan?.isOwner || (
     granted.has('cash.view') && granted.has('payments.view') && granted.has('supplier_payments.view')
   ));
-  const access = useOp(moneyDirectorAccess, {}, { enabled: eligible, retry: false });
+  const access = useOp(moneyDirectorAccess, { includeTaxSocial: true }, { enabled: eligible, retry: false });
   if (eligible && !access.isPaused && !access.isError && access.data?.enabled) {
     for (const [name, on] of Object.entries(access.data)) if (on) extra.push('finance:' + name);
   }

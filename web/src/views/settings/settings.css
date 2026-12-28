@@ -173,6 +173,9 @@
   opacity: var(--o-settings-desc-opacity);
 }
 
+/* a grey note is a colour of its own: the faded ink of the reference reads at 4,06 on a white card (4,5 asked) */
+[data-customer] .o-settings__desc { opacity: 1; color: var(--mo-muted); }
+
 /* 0727: an input box with options (radio per choice) and the plain warnings under a box. */
 .o-settings__choices {
   display: flex;

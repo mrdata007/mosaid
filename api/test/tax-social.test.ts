@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { moneyTaxSocial } from '@erp/contract';
+import { mePermissions, moneyDirectorAccess, moneyTaxSocial } from '@erp/contract';
 import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { seedInvoicing, approveInvoiceText, postInvoice, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { REGISTRY } from '../src/registry/index.js';
@@ -40,6 +40,42 @@ it('keeps the switch and role boundary, refuses AI and does not invent a default
   await expect(read(c.as('owner'), true)).rejects.toThrow('forbidden_role');
   expect(moneyTaxSocial.input.safeParse({ companyId: c.co.companyId }).success).toBe(false);
   expect((await report(await fixture())).vat).toBeNull();
+});
+
+it('opens for the same people with the construction pack on or off, and says so to the web', async () => {
+  const c = await fixture();
+  const role = c.co.roleIds.finance;
+  const setPack = (on: boolean) => db.asAdmin(q => q('UPDATE companies SET construction_pack=$2 WHERE id=$1', [c.co.companyId, on]));
+  const ask = async (name: string, who: UserCtx, input: object = {}) => {
+    const op = REGISTRY.get(name)!;
+    return db.asUser(who, async q => op.op.output.parse(op.map!(await q<Record<string, unknown>>(op.sql, op.params(input as never)))));
+  };
+  const access = async (who: UserCtx) => (await ask(moneyDirectorAccess.name, who, { includeTaxSocial: true }) as { taxSocial?: boolean }).taxSocial;
+  const both = async (who: UserCtx) => [await access(who), (await read(who)).state];
+  for (const pack of [true, false]) {
+    await setPack(pack);
+    expect(await both(c.as('owner'))).toEqual([true, 'ready']);
+    // The finance template does not see every chantier: refused the company-wide figures, pack or not.
+    expect(await both(c.as('finance'))).toEqual([false, 'restricted']);
+    expect(await access(c.as('worker'))).toBe(false);
+    await expect(read(c.as('worker'))).rejects.toThrow('forbidden_role');
+  }
+  // Why the web cannot decide alone: with the pack off the owner's own list leaves the code out.
+  expect(await ask(mePermissions.name, c.as('owner'))).not.toContain('sites.view_all');
+
+  await db.asAdmin(q => q(`INSERT INTO role_permissions(company_id,role_id,permission_code)
+    SELECT $1,$2,x FROM unnest(ARRAY['sites.view','sites.view_all']) x`, [c.co.companyId, role]));
+  for (const pack of [true, false]) {
+    await setPack(pack);
+    expect(await both(c.as('finance'))).toEqual([true, 'ready']);
+  }
+  await db.asAdmin(q => q("DELETE FROM role_permissions WHERE role_id=$1 AND permission_code='vat.view'", [role]));
+  expect(await access(c.as('finance'))).toBe(false);
+  await expect(read(c.as('finance'))).rejects.toThrow('forbidden_role');
+  // The company's Finance switch, and a tab opened before the field existed (strict answer, unchanged).
+  await db.asAdmin(q => q('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [c.co.companyId]));
+  expect(await both(c.as('owner'))).toEqual([false, 'off']);
+  expect(await ask(moneyDirectorAccess.name, c.as('owner'))).not.toHaveProperty('taxSocial');
 });
 
 it('uses the confirmed quarter and ignores the reminder day and empty zero summaries', async () => {

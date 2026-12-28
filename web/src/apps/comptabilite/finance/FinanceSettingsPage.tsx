@@ -134,7 +134,7 @@ export function FinanceSettingsPage() {
         <p className="mo-fin-asof">{t('financeAgent.settings.switchHelp')}</p>
         <div className="mo-fin-btn-group">
           {!d.enabled ? (
-            <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void toggle(true)}>
+            <button type="button" className={d.paused ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} disabled={busy} onClick={() => void toggle(true)}>
               {t('financeAgent.settings.enable')}
             </button>
           ) : (

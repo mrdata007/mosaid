@@ -489,7 +489,7 @@ describe('chantier form', () => {
     const dialog = await screen.findByRole('dialog', { name: /Utilisé/ });
     await user.type(within(dialog).getByLabelText('Quantité utilisée'), '999');
     await user.click(within(dialog).getByRole('button', { name: 'Utilisé' }));
-    expect(await within(dialog).findByText('Stock insuffisant.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Stock insuffisant. Vérifiez le stock, puis recommencez.')).toBeInTheDocument();
   });
 
   it('direct mode: the received-and-used rows; the chief (no stock.post) gets no Utilisé button', async () => {
@@ -536,7 +536,7 @@ describe('Annuler la réception (direct mode)', () => {
     const dialog = await screen.findByRole('dialog', { name: /Annuler la réception : Ciment/ });
     await user.type(within(dialog).getByLabelText("Motif de l'annulation"), 'erreur');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
-    expect(await within(dialog).findByText('Ce matériel a déjà été utilisé, compté ou transféré après la réception : annulation impossible.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Ce matériel a déjà été utilisé, compté ou transféré après la réception : annulation impossible. Corrigez le stock par un comptage.')).toBeInTheDocument();
   });
 
   it('no button without both rights (stock.correct and purchases.post)', async () => {

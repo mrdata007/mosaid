@@ -33,6 +33,7 @@ import { BuyerPicker, buyerId, NO_BUYER, type BuyerChoice } from './buyer';
 import { withTenderEvent } from './events';
 import type { Tender } from './logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
+import { CONTRACT_WINDOWS } from './refusals';
 
 type CRow = RowOf<typeof contractsList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -280,7 +281,7 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
           </select>
         )}
       </Row>
-      <Refusal error={error} keys={{ invalid_event: mk('errors.invalid_event_contract') }} />
+      <Refusal error={error} keys={CONTRACT_WINDOWS.create} />
     </Dialog>
   );
 }
@@ -487,7 +488,7 @@ function ResilierDialog({ rec, onClose }: { rec: Contract; onClose: () => void }
           {label('views:form.required')}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.terminate} />
     </Dialog>
   );
 }

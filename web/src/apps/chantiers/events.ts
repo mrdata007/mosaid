@@ -83,6 +83,8 @@ export const SITE_CODES = [
   'stock_moved_after',
   'already_decided',
   'document_linked',
+  'period_locked',
+  'year_closed',
 ] as const;
 export type SiteCode = (typeof SITE_CODES)[number] | 'other';
 

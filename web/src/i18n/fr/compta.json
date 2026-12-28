@@ -39,15 +39,15 @@
     "vat_review_changed": "Les chiffres ou les déductions ont changé. Rien n’a été enregistré. Vérifiez à nouveau la déclaration avant de confirmer.",
     "period_locked": "Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré.",
     "year_closed": "Cet exercice est clôturé : choisissez une date dans un exercice ouvert. Rien n'a été enregistré.",
-    "unbalanced_entry": "L'écriture n'est pas équilibrée (débit différent du crédit). Rien n'a été enregistré.",
+    "unbalanced_entry": "L'écriture n'est pas équilibrée (débit différent du crédit). Rien n'a été enregistré. Corrigez les montants.",
     "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
-    "account_in_use": "Ce compte a déjà des écritures, des sous-comptes ou une règle comptable : il ne peut pas être modifié ainsi.",
+    "account_in_use": "Ce compte a déjà des écritures, des sous-comptes ou une règle comptable : il ne peut pas être modifié ainsi. Créez plutôt un autre compte.",
     "ledger_mismatch": "Les contrôles de la comptabilité montrent un écart : corrigez-le avant de verrouiller, de clôturer ou d'activer (l'essai à blanc montre les écarts). Rien n'a été enregistré.",
     "ledger_cli_required": "L'activation est trop longue pour cette fenêtre (plus de 15 secondes). Rien n'a été enregistré : demandez-nous de la lancer pour vous.",
-    "ledger_not_live": "La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause.",
+    "ledger_not_live": "La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause. Voyez avec le propriétaire.",
     "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
     "test_company_ledger_disabled": "C’est une société de test : la comptabilité générale ne peut pas y être activée, même en simulation. Utilisez une vraie société.",
-    "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré.",
+    "basis_conflict": "La base de coût (TTC) ne va pas avec la TVA : une société qui facture la TVA doit être en base HT. Rien n'a été enregistré. Choisissez la base HT.",
     "control_account": "Ce compte (stock, caisse, chèques ou effets en portefeuille) ne reçoit pas d'écriture manuelle : il suit les documents. Choisissez un autre compte.",
     "expense_category_account_required": "Demandez à votre comptable d’associer la catégorie de cette dépense à un compte CGNC actif, puis confirmez la dépense.",
     "supplier_discount_activation_blocked": "Un avoir fournisseur enregistré avant l’activation n’a pas de provenance comptable exploitable. Demandez au comptable de vérifier la facture et la ligne d’origine."
@@ -703,7 +703,7 @@
       "amount": "Montant"
     },
     "protestCost": "frais {{amount}}",
-    "settlementVoid": "ce paiement a été rejeté ou annulé",
+    "settlementVoid": "ce paiement est revenu impayé ou a été annulé",
     "endorsementReturned": "retourné le {{date}}"
   },
   "bills": {
@@ -804,12 +804,12 @@
     "returnLinks": {
       "title": "Associer les lignes à la facture d’origine",
       "save": "Enregistrer",
-      "loadError": "Impossible de charger la facture d’origine.",
+      "loadError": "Impossible de charger la facture d’origine. Fermez la fenêtre et rouvrez-la.",
       "automatic": "Association automatique",
       "noMatch": "Aucune ligne avec le même produit et le même taux de TVA",
       "saveError": "Impossible d’enregistrer les liens. Rechargez l’avoir et vérifiez les lignes sélectionnées.",
       "required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
-      "invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même produit et le même taux de TVA.",
+      "invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même produit et le même taux de TVA. Choisissez la bonne ligne.",
       "unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir.",
       "reasonTitle": "Motif de l’avoir",
       "reasonReturn": "Retour",
@@ -859,7 +859,7 @@
       "draftHint": "Un autre brouillon de ce fournisseur porte déjà ce numéro ({{bill}}) : vérifiez qu'il ne s'agit pas de la même facture."
     },
     "errors": {
-      "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
+      "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état. Rechargez la page.",
       "invalid_event": "La facture a été modifiée : rechargez la page puis confirmez.",
       "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer.",
       "maybeSaved": "Cette facture a peut-être déjà été enregistrée : vérifiez la liste des factures fournisseurs avant de recommencer.",
@@ -897,7 +897,7 @@
       "save": "Enregistrer",
       "back": "Annuler",
       "saveError": "Liens non enregistrés : rechargez la pièce et réessayez.",
-      "invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, produit ou quantité)."
+      "invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, produit ou quantité). Choisissez un autre retour."
     },
     "checkReason": {
       "no_supplier": "le fournisseur n'est pas choisi",
@@ -986,7 +986,7 @@
       },
       "bounced": {
         "title": "Paiement impayé",
-        "body": "La banque a rejeté ce paiement. Les factures qu'il payait redeviennent dues.",
+        "body": "Ce paiement est revenu impayé de la banque. Les factures qu'il payait redeviennent dues.",
         "confirm": "Marquer comme impayé"
       },
       "cancelled": {
@@ -1010,7 +1010,7 @@
       "invalid": {
         "partner": "Choisissez d'abord le client ou le fournisseur.",
         "allocation": "Un montant réparti n'est pas valide (par exemple 1 250,00).",
-        "allocTooMuch": "Les montants répartis dépassent le paiement."
+        "allocTooMuch": "Les montants répartis dépassent le paiement. Baissez-les."
       }
     },
     "allocate": {
@@ -1033,7 +1033,7 @@
       "in": "Votre client peut retenir {{withheld}} de TVA. Vous recevez {{net}}, pour {{gross}} réglés sur la facture.",
       "advice": "Conseil : {{text}}",
       "apply": "Appliquer",
-      "failed": "Impossible de vérifier s’il y a de la TVA à retenir.",
+      "failed": "Impossible de vérifier s’il y a de la TVA à retenir. Réessayez.",
       "refused": {
         "supplier": "TVA à retenir sur cette facture : utilisez « Appliquer », ou corrigez la nature de la facture si elle est fausse.",
         "endorse": "TVA à retenir sur cette facture : endossez sans choisir de facture. Puis ouvrez le paiement créé et affectez-le à la facture.",
@@ -1085,41 +1085,41 @@
     "refusal": {
       "network": "Pas de réponse du serveur. Réessayez : rien ne sera enregistré deux fois.",
       "check_required": "Cette facture doit d'abord être vérifiée par le Vérificateur : demandez la vérification sur la facture.",
-      "empty_document": "Cette facture n'a aucune ligne : rien à confirmer.",
+      "empty_document": "Ce document n'a aucune ligne : ajoutez-en une avant de confirmer.",
       "supplier_return_link_required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
-      "supplier_return_link_invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même produit et le même taux de TVA.",
+      "supplier_return_link_invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même produit et le même taux de TVA. Choisissez la bonne ligne.",
       "supplier_return_posting_unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir.",
-      "batch_required": "Un produit de cette facture est suivi par lots : le lot doit être indiqué avant de recevoir le stock.",
-      "pin": "Code PIN non saisi : rien n'a été enregistré.",
-      "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
-      "seller_cash_art_193": "Article 193 : cette facture atteint 20 000 DH. Un règlement en espèces exige un justificatif prévu par la loi.",
-      "backdated_settlement": "Un règlement ultérieur a déjà utilisé le plafond de cette période.",
+      "batch_required": "Un produit de cette facture est suivi par lots : le lot doit être indiqué avant de recevoir le stock. Saisissez le lot de ce produit.",
+      "pin": "Code PIN non saisi : rien n'a été enregistré. Recommencez et saisissez le code.",
+      "forbidden": "Vous n'avez pas l'autorisation pour cette action. Demandez au propriétaire.",
+      "seller_cash_art_193": "Article 193 : cette facture atteint 20 000 DH. Un règlement en espèces exige un justificatif prévu par la loi. Ajoutez-le, ou choisissez un autre moyen de paiement.",
+      "backdated_settlement": "Un règlement ultérieur a déjà utilisé le plafond de cette période. Choisissez une date plus récente.",
       "last_closed_turnover_ht_required": "Renseignez le chiffre d’affaires HT du dernier exercice clos pour calculer la retenue.",
       "ras_certificate_required": "Indiquez la référence de l’attestation de retenue à la source.",
-      "net_settlement_mismatch": "Le montant versé doit correspondre au TTC réglé diminué de la retenue calculée.",
-      "over_allocated": "Montant trop élevé : il dépasse le montant dû ou ce qui reste du paiement.",
-      "partner_mismatch": "Ce paiement et ce document ne concernent pas le même client ou fournisseur.",
-      "invalid_transition": "Ce paiement ne peut plus être modifié ainsi (son statut a déjà changé).",
-      "invalid_date": "Date refusée : elle ne peut être ni dans le futur, ni avant la dernière modification.",
+      "net_settlement_mismatch": "Le montant versé doit correspondre au TTC réglé diminué de la retenue calculée. Corrigez le montant.",
+      "over_allocated": "Montant trop élevé : il dépasse le montant dû ou ce qui reste du paiement. Baissez le montant.",
+      "partner_mismatch": "Ces deux pièces ne concernent pas le même client ou fournisseur. Choisissez la bonne.",
+      "invalid_transition": "Ce changement n'est plus possible : l'état a déjà changé. Rechargez la page.",
+      "invalid_date": "Date refusée : elle ne peut être ni dans le futur, ni avant la dernière modification. Corrigez-la.",
       "cheque_future_date": "Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.",
       "invalid_event": "Cette opération a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
       "already_decided": "Déjà fait : la page affiche l'état actuel.",
       "draft_changed": "Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.",
-      "not_found": "Document introuvable.",
+      "not_found": "Introuvable : supprimé, ou vous n'y avez plus accès. Rechargez la page.",
       "cash_default_required": "Plusieurs caisses sont actives. Demandez au propriétaire de définir la caisse par défaut dans Comptabilité.",
-      "insufficient_cash": "La caisse ne contient pas assez d'espèces pour ce paiement.",
-      "invalid_amount": "Montant refusé.",
+      "insufficient_cash": "La caisse ne contient pas assez d'espèces. Approvisionnez la caisse, puis recommencez.",
+      "invalid_amount": "Montant refusé. Corrigez le montant saisi.",
       "other": "Réponse inattendue du serveur. Réessayez (rien ne sera enregistré deux fois) ou rechargez pour vérifier.",
       "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs.",
       "supplier_discount_original_required": "Associez cet avoir à sa facture d’origine et indiquez la ligne concernée.",
       "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
       "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour ».",
-      "duplicate_document": "Ce numéro existe déjà. Rien n'a été enregistré.",
-      "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (payé, rejeté ou annulé) dans le module Chèques.",
+      "duplicate_document": "Ce numéro existe déjà. Rien n'a été enregistré. Saisissez un autre numéro.",
+      "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (payé, impayé ou annulé) dans le module Chèques.",
       "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques.",
       "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré.",
       "expense_category_account_required": "Cette catégorie n'a pas de compte comptable actif : choisissez son compte, ou une autre catégorie. La dépense n'est pas confirmée.",
-      "project_closed": "Le projet lié à cette dépense est clôturé : rouvrez-le, puis confirmez. Rien n'a été enregistré.",
+      "project_closed": "Le projet lié à cette opération est clôturé : rouvrez-le, puis recommencez. Rien n'a été enregistré.",
       "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
       "period_locked": "Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré.",
       "year_closed": "Cet exercice est clôturé : choisissez une date dans un exercice ouvert. Rien n'a été enregistré.",
@@ -1128,7 +1128,8 @@
       "refund_before_credit": "À cette date, le client n’avait pas encore ce crédit : choisissez une date plus récente. Rien n’a été enregistré.",
       "refund_linked": "Cet argent a été rendu au client : annulez d’abord le remboursement. Rien n’a été enregistré.",
       "refund_matched": "Ce remboursement est rapproché d’une ligne de relevé bancaire : annulez d’abord ce rapprochement. Rien n’a été enregistré.",
-      "bank_matched": "Cette opération est rapprochée d’une ligne de relevé bancaire : ouvrez d’abord « Rapprocher » et annulez ce lien. Rien n’a été modifié."
+      "bank_matched": "Cette opération est rapprochée d’une ligne de relevé bancaire : ouvrez d’abord « Rapprocher » et annulez ce lien. Rien n’a été modifié.",
+      "payment_amount": "Montant refusé. Saisissez un montant supérieur à 0 et au plus égal au montant dû."
     },
     "endorse": {
       "title": "Endosser à un fournisseur",
@@ -1177,12 +1178,12 @@
     "refusal": {
       "file_in_use": "Ce fichier est déjà la pièce d'un autre document (facture, réception, paiement ou note de frais). Choisissez le bon fichier.",
       "already_decided": "Une pièce est déjà jointe à cette facture : elle ne peut plus être modifiée.",
-      "invalid_file": "Ce fichier n'est pas un PDF ni une image lisible.",
-      "too_large": "Fichier trop lourd : 5 Mo maximum.",
+      "invalid_file": "Ce fichier n'est pas un PDF ni une image lisible. Choisissez un PDF ou une photo.",
+      "too_large": "Fichier trop lourd : 5 Mo maximum. Choisissez un fichier plus petit.",
       "network": "Pas de réponse du serveur. Réessayez : le fichier ne sera pas enregistré deux fois.",
       "forbidden": "Vous n'avez pas le droit de joindre une pièce.",
-      "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
-      "other": "Le fichier n'a pas pu être joint."
+      "unsupported": "Cet appareil ne peut pas envoyer de fichier. Utilisez un autre appareil.",
+      "other": "Le fichier n'a pas pu être joint. Réessayez."
     }
   },
   "parametres": {
@@ -1214,9 +1215,9 @@
     "errors": {
       "format_locked": "Le format ne peut plus être modifié : la facturation officielle est activée ou une facture est déjà numérotée.",
       "invalid_event": "Format refusé : il faut {kind_prefix}, {year} et {number} (ou {number:0000}), sans autre accolade, 64 caractères maximum.",
-      "mentions_unverified": "La facturation officielle ne peut pas être activée : une mention obligatoire de la société n'est pas encore vérifiée.",
+      "mentions_unverified": "La facturation officielle ne peut pas être activée : une mention obligatoire de la société n'est pas encore vérifiée. Faites-la vérifier d'abord.",
       "forbidden_role": "Seul le propriétaire peut modifier ce réglage.",
-      "pin_required": "Code PIN non saisi : rien n'a été modifié.",
+      "pin_required": "Code PIN non saisi : rien n'a été modifié. Recommencez et saisissez le code.",
       "oneAtATime": "Rien n'a été modifié : enregistrez un réglage à la fois, chacun avec votre code PIN.",
       "basis_locked": "La base ne peut plus être modifiée : la société a déjà un mouvement de stock. Rien n'a été modifié.",
       "ledger_live_basis": "La base ne peut plus être modifiée : la comptabilité générale a été activée. Rien n'a été modifié."
@@ -1272,7 +1273,7 @@
         "label": "Nom refusé : 60 caractères maximum, sans caractère spécial invisible.",
         "amount": "Taux refusé : il doit être entre 0 et 100 %.",
         "forbidden": "Vous n'avez pas le droit de modifier les taxes.",
-        "pin": "Code PIN non saisi : rien n'a été modifié.",
+        "pin": "Code PIN non saisi : rien n'a été modifié. Recommencez et saisissez le code.",
         "network": "Pas de réponse du serveur. Rechargez la page pour vérifier, puis réessayez.",
         "other": "Rien n'a été modifié. Rechargez la page et réessayez."
       }
@@ -1380,7 +1381,7 @@
         "already_decided": "La société est déjà en hors taxes.",
         "ledger_live_basis": "Impossible : la comptabilité générale a été activée. Contactez l'équipe Mosaid.",
         "forbidden_role": "Seul le propriétaire peut effectuer ce passage.",
-        "pin_required": "Code PIN non saisi : rien n'a été modifié.",
+        "pin_required": "Code PIN non saisi : rien n'a été modifié. Recommencez et saisissez le code.",
         "invalid_event": "Cette opération a peut-être déjà été enregistrée : rechargez la page et vérifiez.",
         "other": "Le passage en hors taxes a échoué. Rechargez la page et réessayez."
       }
@@ -1653,7 +1654,7 @@
     },
     "errors": {
       "instrument_unavailable": "Un chèque n'est plus disponible (déjà sur une autre remise, ou son statut a changé). Rechargez la remise.",
-      "invalid_transition": "Cette remise n'est plus un brouillon.",
+      "invalid_transition": "Cette remise n'est plus un brouillon. Rechargez la page.",
       "empty_document": "Ajoutez au moins un chèque ou une LCN avant de valider.",
       "invalid_date": "Date refusée : elle ne peut être ni dans le futur, ni avant la dernière modification d'un chèque.",
       "already_decided": "Déjà fait : la page affiche l'état actuel."
@@ -1887,7 +1888,7 @@
     "amount": "Montant",
     "link": "Lier",
     "clear": "Encaisser ou débiter",
-    "bounce": "Constater le rejet",
+    "bounce": "Constater l’impayé",
     "expense": "Dépense",
     "cash_movement": "Mouvement de caisse",
     "payment": "Paiement",
@@ -1912,17 +1913,17 @@
     "finalCentime": "Confirmer le dernier centime et solder le chèque ou l’effet (encaissé s’il est reçu, payé s’il est émis)",
     "undoWarning": "L’annulation retire seulement ce lien. Le statut du paiement reste inchangé et les affectations libérées le restent.",
     "undoClearWarning": "L’annulation remet le chèque ou l’effet à son statut d’avant et annule l’écriture. Un bordereau revient en entier.",
-    "refused_period_locked": "Ce mois est verrouillé. Rien n’a été modifié.",
-    "refused_document_linked": "La TVA de ce mois est déjà déclarée. Rien n’a été modifié.",
+    "refused_period_locked": "Ce mois est verrouillé. Rien n’a été modifié. Choisissez un mois ouvert.",
+    "refused_document_linked": "La TVA de ce mois est déjà déclarée. Rien n’a été modifié. Voyez avec le comptable.",
     "refused_instrument_bounced": "Un chèque de cette ligne est revenu impayé depuis : le rapprochement reste. Si la ligne est fausse, demandez au comptable de corriger par une écriture. Rien n’a été modifié.",
     "refused_refund_linked": "L’argent de ce chèque a été rendu au client : annulez d’abord le remboursement. Rien n’a été modifié.",
     "pendingAccountant": "À traiter par le comptable",
     "manualOverride": "rapprochement manuel",
     "confirmSlip": "Confirmer l’encaissement du bordereau",
-    "confirmBounce": "Confirmer le rejet du chèque ou de l’effet",
+    "confirmBounce": "Confirmer que le chèque ou l’effet est impayé",
     "cancelEffect": "Annuler",
     "instrumentsCleared": "Ces chèques ou effets passeront au statut encaissé (reçus) ou payé (émis).",
-    "instrumentBounced": "Ce chèque ou effet sera rejeté :",
+    "instrumentBounced": "Ce chèque ou effet sera marqué impayé :",
     "reopened": "Les montants suivants seront de nouveau dus sur ces factures :",
     "noReopen": "Aucune facture ne sera rouverte.",
     "unavailable": "Paiement indisponible.",
@@ -1935,7 +1936,7 @@
     "moreIssues_one": "… et {{count}} autre erreur.",
     "moreIssues_other": "… et {{count}} autres erreurs.",
     "fileType": "Ce fichier n’est pas un CSV, un Excel (.xlsx) ou un PDF lisible.",
-    "fileRefused": "Ce fichier n’a pas pu être lu. Aucune ligne n’en est reprise.",
+    "fileRefused": "Ce fichier n’a pas pu être lu. Aucune ligne n’en est reprise. Choisissez un autre fichier.",
     "fileFix": "Corrigez le fichier, puis choisissez-le à nouveau.",
     "fileByHand": "Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.",
     "fileIssue": {
@@ -2054,7 +2055,7 @@
       "invalidLength": "Les deux numéros doivent avoir le même nombre de chiffres (7 pour un chèque).",
       "invalidRange": "Le dernier feuillet doit être après le premier.",
       "tooMany": "Un carnet compte au plus 500 feuillets.",
-      "numberTaken": "Un de ces numéros existe déjà dans un autre carnet de ce compte."
+      "numberTaken": "Un de ces numéros existe déjà dans un autre carnet de ce compte. Corrigez les numéros."
     }
   },
   "bankAccounts": {
@@ -2253,10 +2254,10 @@
       "switchInfo": "Prépare la lettre hebdomadaire (modèle fixe, 0 DH d’IA) et les alertes nocturnes."
     },
     "errors": {
-      "finance_agent_off": "L’agent financier n’est pas disponible pour cette société.",
-      "self_decision": "Vous ne pouvez pas clôturer une alerte sur une pièce que vous avez créée ou validée.",
+      "finance_agent_off": "L’agent financier n’est pas disponible pour cette société. Demandez au propriétaire.",
+      "self_decision": "Vous ne pouvez pas clôturer une alerte sur une pièce que vous avez créée ou validée. Demandez à une autre personne.",
       "reason_required": "Une note explicative est obligatoire.",
-      "quota_exceeded": "Une lettre a déjà été préparée manuellement aujourd’hui.",
+      "quota_exceeded": "Une lettre a déjà été préparée manuellement aujourd’hui. Réessayez demain.",
       "generic": "Action impossible. Réessayez."
     }
   },
@@ -2426,7 +2427,7 @@
     },
     "errors": {
       "notReady": "Aucune facture en retard à relancer (payée, en cours de paiement ou en pause).",
-      "quotaExceeded": "Plafond quotidien d’envois atteint.",
+      "quotaExceeded": "Plafond quotidien d’envois atteint. Réessayez demain.",
       "mailUnavailable": "L’envoi d’e-mails n’est pas encore disponible. Contactez Mosaid.",
       "mailSendFailed": "L’envoi de l’e-mail a échoué. Réessayez plus tard.",
       "invalidDate": "La date de fin de pause ne peut pas être dans le passé.",
@@ -2465,7 +2466,7 @@
       "in_circulation": "Remis (en circulation)",
       "not_handed": "Non remis",
       "cashed": "Payé",
-      "rejected": "Rejeté",
+      "rejected": "Impayé",
       "cancelled": "Annulé"
     },
     "kind": {
@@ -2515,7 +2516,7 @@
     "select": "Choisir",
     "ribOk": "RIB complet",
     "ribMissing": "RIB manquant",
-    "ribInvalid": "RIB invalide (24 chiffres, clé incluse)",
+    "ribInvalid": "RIB invalide (24 chiffres, clé incluse). Corrigez-le.",
     "ribField": "RIB du fournisseur",
     "ribSave": "Enregistrer le RIB",
     "city": "Ville",
@@ -2559,7 +2560,7 @@
       "already_in_letter": "Un de ces paiements est déjà dans l’ordre {{detail}}.",
       "rib_changed": "Le RIB du compte {{detail}} a changé depuis l’aperçu : rouvrez l’aperçu.",
       "rib_missing": "Le RIB de {{detail}} est manquant : saisissez-le d’abord.",
-      "rib_invalid": "Le RIB de {{detail}} n’est pas valide (24 chiffres, clé incluse).",
+      "rib_invalid": "Le RIB de {{detail}} n’est pas valide (24 chiffres, clé incluse). Corrigez-le.",
       "reason_required": "Dites pourquoi vous réimprimez (3 caractères au moins).",
       "invalid_input": "Vérifiez les champs : un RIB compte 24 chiffres.",
       "forbidden": "Vous n’avez pas le droit de faire cette lettre.",

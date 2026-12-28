@@ -45,8 +45,9 @@ export function NewGroupDialog({ onClose, onOpened }: { onClose: () => void; onO
     >
       <label className="mo-msg-label" htmlFor={nameId}>{t('new.groupName')}</label>
       <input id={nameId} className="o-field__input" dir="auto" maxLength={80} value={title} aria-invalid={missing === 'new.needName' || undefined} onChange={(e) => setTitle(e.target.value)} />
+      {missing === 'new.needName' && <p className="o-field__error" role="alert">{t(missing)}</p>}
       <p className="mo-msg-label">{t('new.groupPeople')}{chosen.length > 0 && ` (${t('new.chosen', { count: chosen.length })})`}</p>
-      {missing && <p className="o-field__error" role="alert">{t(missing)}</p>}
+      {missing === 'new.needPeople' && <p className="o-field__error" role="alert">{t(missing)}</p>}
       {create.isError && <ErrorState error={create.error} />}
       <PeoplePicker chosen={chosen} onPick={(p) => setChosen(toggle(chosen, p))} />
     </Dialog>

@@ -391,7 +391,7 @@ html[data-customer] .o-list[data-phone-cards] thead .o-list__mobile-sort {
     border: 0;
     line-height: 1.5;
     direction: inherit;
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
     font-variant-numeric: tabular-nums;
   }
   table[data-mobile-rows] tbody tr > td[data-rank]:empty { display: none; }

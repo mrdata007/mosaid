@@ -2,7 +2,7 @@
 // Zero AI calls, zero side effects, zero bid price auto-fill.
 import type { OpInput, OpOutput, tenderHistoryAddPublic, tendersBidPriceHelp } from '@erp/contract';
 import { dateText, parseDateText, parseMoney, normalizeNumberText } from '../../views/form/parse';
-import { formatNumber2 } from '../../i18n/format';
+import { formatNumber2, isolated } from '../../i18n/format';
 
 export type BidPriceHelp = OpOutput<typeof tendersBidPriceHelp>;
 export type BidPriceBand = NonNullable<BidPriceHelp['band']>;
@@ -67,14 +67,14 @@ export function signedPctText(pct: number): string {
   const abs = Math.abs(rounded);
   const num = Number.isInteger(abs) ? String(abs) : String(abs).replace('.', ',');
   const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
-  return `${sign}${num} %`;
+  return isolated(`${sign}${num} %`);
 }
 
 /** Unsigned percentage of estimate for LTR runs: e.g. 88.5 -> "88,5 %". */
 export function ratioPctText(pct: number): string {
   const rounded = Math.round(pct * 10) / 10 || 0;
   const num = Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',');
-  return `${num} %`;
+  return isolated(`${num} %`);
 }
 
 // ---- Manual public award result form (1213 tender_history.add_public) ----

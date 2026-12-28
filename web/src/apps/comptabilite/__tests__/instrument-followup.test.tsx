@@ -176,7 +176,7 @@ describe('Chèques et effets émis', () => {
     const table = within(await screen.findByTestId('issued-table'));
     expect(table.getAllByRole('row')).toHaveLength(7);
     expect(table.getAllByText('Remis (en circulation)')).toHaveLength(2);
-    for (const name of ['Remis (en circulation)', 'Non remis', 'Payé', 'Rejeté', 'Annulé']) expect(table.getAllByText(name).length).toBeGreaterThan(0);
+    for (const name of ['Remis (en circulation)', 'Non remis', 'Payé', 'Impayé', 'Annulé']) expect(table.getAllByText(name).length).toBeGreaterThan(0);
     const circulation = within(screen.getByTestId('issued-total-circulation'));
     expect(circulation.getByText('2 pièces')).toBeVisible();
     expect(within(screen.getByTestId('issued-total-dueSoon')).getByText('1 pièce')).toBeVisible();

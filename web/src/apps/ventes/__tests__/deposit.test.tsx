@@ -278,10 +278,10 @@ describe('Créer une facture: the Acompte choices', () => {
     expect(percent).toBeChecked();
     const field = within(dialog).getByRole('textbox', { name: 'Pourcentage' });
     // the database's figures: order TTC and the room (17 039,99, inclusive)
-    expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('17 040,00');
+    expect(within(dialog).getByText(/Total TTC de la commande/)).toHaveTextContent('17 040,00');
     // 1571 (tryout): a short label for the largest deposit accepted, never "… disponible"
-    expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('Acompte maximum : 17 039,99');
-    expect(within(dialog).getByText(/Montant TTC de la commande/)).not.toHaveTextContent(/disponible/);
+    expect(within(dialog).getByText(/Total TTC de la commande/)).toHaveTextContent('Acompte maximum : 17 039,99');
+    expect(within(dialog).getByText(/Total TTC de la commande/)).not.toHaveTextContent(/disponible/);
     const create = within(dialog).getByRole('button', { name: "Créer la facture d'acompte" });
     // empty, then out of bounds: said, nothing sent
     await user.click(create);
@@ -531,9 +531,9 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     // a long flow (deposit, post, Avoir): more room than the default under a loaded machine
   }, 60_000);
 
-  it('Arabic terms as the PDF: Net à payer = الصافي للأداء, Montant TTC = المبلغ شامل الضريبة (TTC)', () => {
+  it('Arabic terms: Net à payer = الصافي للأداء, as the PDF; the total before deposits is Total TTC (glossary)', () => {
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
-    expect(ar.factureForm.totals.gross).toBe('المبلغ مع الضريبة');
+    expect(ar.factureForm.totals.gross).toBe('المجموع مع الضريبة');
     expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ مع الضريبة');
     expect(ar.factureForm.restoredTitle).toBe('التسبيقات المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');

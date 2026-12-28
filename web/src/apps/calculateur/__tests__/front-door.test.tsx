@@ -194,7 +194,7 @@ describe('front door: when Mosaid IA cannot help', () => {
   it('the month limit (ai_budget_exceeded): one polite line, manual primary, remembered for the session; the box stays usable (the next click is the real check)', async () => {
     show();
     await runAnswering(409, { code: 'ai_budget_exceeded' });
-    expect((await screen.findByRole('status')).textContent).toBe('La limite IA du mois est atteinte.');
+    expect((await screen.findByRole('status')).textContent).toBe('La limite IA du mois est atteinte. Réessayez le mois prochain.');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(box()!.disabled).toBe(false);
     expect(box()!.value).toBe('Mur de clôture 40 m');
@@ -204,39 +204,39 @@ describe('front door: when Mosaid IA cannot help', () => {
     // next visit in the same session (same cache): starts in that state, without a click, box still usable
     cleanup();
     show();
-    expect(screen.getByRole('status').textContent).toBe('La limite IA du mois est atteinte.');
+    expect(screen.getByRole('status').textContent).toBe('La limite IA du mois est atteinte. Réessayez le mois prochain.');
     expect(box()!.disabled).toBe(false);
     expect(primary(manual())).toBe(true);
     // the limit was raised since: the next click succeeds and clears the memory
     post.mockResolvedValue({ status: 200, body: { runId: '33333333-3333-4333-8333-333333333333', status: 'propose', draftId: '44444444-4444-4444-8444-444444444444', errorCode: null, replay: false } });
     await userEvent.type(box()!, 'Mur');
     await userEvent.click(go());
-    await waitFor(() => expect(screen.queryByText('La limite IA du mois est atteinte.')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('La limite IA du mois est atteinte. Réessayez le mois prochain.')).toBeNull());
     expect(primary(manual())).toBe(false);
     expect(primary(go())).toBe(true);
     // a new session (the cache is cleared on sign-out / company change) starts clean too
     await runAnswering(409, { code: 'ai_budget_exceeded' });
-    await screen.findByText('La limite IA du mois est atteinte.');
+    await screen.findByText('La limite IA du mois est atteinte. Réessayez le mois prochain.');
     cleanup();
     client.clear();
     show();
-    expect(screen.queryByText('La limite IA du mois est atteinte.')).toBeNull();
+    expect(screen.queryByText('La limite IA du mois est atteinte. Réessayez le mois prochain.')).toBeNull();
     expect(primary(manual())).toBe(false);
   });
 
   it('no model on the server (ai_unavailable): one line, manual primary for the session; a later successful run clears it', async () => {
     show();
     await runAnswering(503, { code: 'ai_unavailable' });
-    expect((await screen.findByRole('status')).textContent).toBe("Mosaid IA n'est pas disponible pour le moment.");
+    expect((await screen.findByRole('status')).textContent).toBe("Mosaid IA n'est pas disponible pour le moment. Réessayez plus tard.");
     expect(primary(manual())).toBe(true);
     expect(box()!.disabled).toBe(false);
     cleanup();
     show();
-    expect(screen.getByRole('status').textContent).toBe("Mosaid IA n'est pas disponible pour le moment.");
+    expect(screen.getByRole('status').textContent).toBe("Mosaid IA n'est pas disponible pour le moment. Réessayez plus tard.");
     post.mockResolvedValue({ status: 200, body: { runId: '33333333-3333-4333-8333-333333333333', status: 'propose', draftId: '44444444-4444-4444-8444-444444444444', errorCode: null, replay: false } });
     await userEvent.type(box()!, 'Mur');
     await userEvent.click(go());
-    await waitFor(() => expect(screen.queryByText("Mosaid IA n'est pas disponible pour le moment.")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Mosaid IA n'est pas disponible pour le moment. Réessayez plus tard.")).toBeNull());
     expect(primary(manual())).toBe(false);
     expect(box()!.value).toBe('');
   });

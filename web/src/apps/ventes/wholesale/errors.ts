@@ -19,8 +19,9 @@ const SAID = [
 type Said = (typeof SAID)[number];
 
 /** The sentence of a refusal of a wholesale write; 403 = "not allowed" (e.g. your own limit). */
-export function wholesaleError(e: unknown): string {
+export function wholesaleError(e: unknown, invalid?: 'rule_invalid'): string {
   if (e instanceof ApiFailure) {
+    if (invalid && e.code === 'invalid_event') return i18n.t(`wholesale.errors.${invalid}`, { ns: 'ventes' });
     if ((SAID as readonly string[]).includes(e.code)) return i18n.t(`wholesale.errors.${e.code as Said}`, { ns: 'ventes' });
     if (e.status === 403) return i18n.t('wholesale.errors.forbidden', { ns: 'ventes' });
   }

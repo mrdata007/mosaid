@@ -431,7 +431,7 @@ export function RollCallPage() {
   let body;
   if (isPending) body = <Loading rows={6} />;
   else if (error) body = <ErrorState error={error} onRetry={refetch} />;
-  else if (!siteId && params.has('site')) body = <Empty title={t('roll.noSite')} />;
+  else if (!siteId && params.has('site')) body = <Empty title={t('roll.noSite')} secondary={{ label: t('creation.back', { ns: 'views' }), onClick: () => navigate('/a/pointage/appel') }} />;
   else if (!siteId) body = canCreateSite
     ? <Empty title={t('roll.noSites')} help={t('roll.noSitesCreate')} action={{ label: t('roll.createSite'), onClick: () => navigate('/a/chantiers/chantiers?new=1') }} />
     : <Empty title={t('roll.noSites')} help={t('roll.noSitesHelp')} />;

@@ -553,7 +553,7 @@ export function PostedRunSettlements({ run }: { run: Run }) {
   const batches = batchesQ.data ?? [];
 
   return (
-    <div className="o-pa-step">
+    <div className="o-pa-step-body">
       {canPay && (
         <div className="o-pa-actions">
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setShowTransfer(true)}>

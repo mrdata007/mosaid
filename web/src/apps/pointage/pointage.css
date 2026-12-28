@@ -172,6 +172,8 @@
   font-weight: var(--o-font-weight-bold);
   color: var(--o-color-text-strong);
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-pt-face__trade {

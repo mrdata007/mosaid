@@ -222,7 +222,7 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
       block-size: auto;
       white-space: normal;
       overflow-wrap: anywhere;
-      text-align: start;
+      text-align: -webkit-match-parent; text-align: match-parent;
       border: none;
     }
 

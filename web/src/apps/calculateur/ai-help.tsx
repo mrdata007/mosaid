@@ -267,7 +267,7 @@ export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children
       )}
       {drafts.isError && (
         <p className="o-calc-note" role="alert" data-tone="error">
-          {t('errors.load')}
+          {t('errors.loadReload')}
         </p>
       )}
     </section>
@@ -402,7 +402,7 @@ function Runner({
             </select>
           </label>
           <p className="o-calc-ai__none">{t('ai.bordereau.help')}</p>
-          {tenders.isError && <p role="alert">{t('errors.load')}</p>}
+          {tenders.isError && <p role="alert">{t('errors.loadReload')}</p>}
           {tenders.data && tenders.data.rows.length === 0 && <p className="o-calc-ai__none">{t('ai.bordereau.none')}</p>}
           <label className="o-calc-ai__field">
             <span>{t('ai.bordereau.from')}</span>
@@ -423,7 +423,7 @@ function Runner({
               ))}
             </select>
           </label>
-          {docs.isError && <p role="alert">{t('errors.load')}</p>}
+          {docs.isError && <p role="alert">{t('errors.loadReload')}</p>}
           {docs.data && pictures.length === 0 && <p className="o-calc-ai__none">{t('ai.prices.none')}</p>}
         </>
       )}

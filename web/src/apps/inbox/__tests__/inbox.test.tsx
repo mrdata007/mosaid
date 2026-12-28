@@ -334,7 +334,7 @@ describe('item form', () => {
 
   it('an item that is gone says so', async () => {
     renderAt(`${BASE}?item=00000000-0000-4000-8000-0000000e9999`);
-    expect(await screen.findByText("Ce document n'existe plus ou vous n'y avez pas accès.")).toBeInTheDocument();
+    expect(await screen.findByText("Introuvable : supprimé, ou vous n'y avez pas accès. Rechargez la page.")).toBeInTheDocument();
   });
 });
 

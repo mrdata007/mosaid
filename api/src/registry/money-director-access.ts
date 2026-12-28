@@ -2,8 +2,12 @@ import { moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows } from 
 import { registerOp } from '../op-registry.js';
 
 export const directorAccessEntry = registerOp(moneyDirectorAccess, {
-  sql: 'SELECT app.money_director_access() AS v',
-  params: () => [],
+  // taxSocial: the access rules of app.money_tax_social() (1547); that function still decides on every read.
+  sql: `SELECT a.v || CASE WHEN $1::boolean THEN jsonb_build_object('taxSocial',
+                 (a.v->>'cash')::boolean AND app.has_permission('vat.view') AND 'sites_all' = ANY(app.project_access()))
+               ELSE '{}'::jsonb END AS v
+          FROM (SELECT app.money_director_access() AS v) a`,
+  params: i => [i.includeTaxSocial === true],
   guard: 'member_no_shop',
   map: rows => rows[0]?.v as never,
 });

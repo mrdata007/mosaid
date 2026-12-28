@@ -131,7 +131,7 @@
     },
     "errors": {
       "productGone": "Ce produit n'est plus actif : choisissez-en un autre.",
-      "projectClosed": "Ce projet est clôturé ou annulé : il n'accepte plus d'ordres de fabrication.",
+      "projectClosed": "Ce projet est clôturé ou annulé : il n'accepte plus d'ordres de fabrication. Choisissez un autre projet.",
       "invalidQty": "La quantité doit être supérieure à zéro."
     },
     "banner": {
@@ -207,17 +207,17 @@
   },
   "errors": {
     "network": "Pas de réponse du serveur. Rien n'a été perdu : réessayez.",
-    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action. Demandez au propriétaire.",
     "not_found": "Cet élément n'existe plus. Rechargez la page.",
-    "run_not_closable": "Impossible de clôturer : une étape est encore en cours, un temps est à vérifier, une consommation attend sa validation ou l'ordre est déjà clôturé.",
-    "invalid_quantity": "La quantité n'est pas valide.",
+    "run_not_closable": "Impossible de clôturer : une étape est encore en cours, un temps est à vérifier, une consommation attend sa validation ou l'ordre est déjà clôturé. Terminez ces points, puis réessayez.",
+    "invalid_quantity": "La quantité n'est pas valide. Corrigez-la.",
     "batch_required": "Ce produit est suivi par lot : indiquez le numéro de lot.",
     "invalid_movement": "Le stock ne peut pas recevoir cette production à cet emplacement (pas d'entrepôt par défaut ou valeur négative : corrigez d'abord une consommation).",
-    "project_closed": "Le projet est clôturé ou annulé.",
+    "project_closed": "Le projet est clôturé ou annulé. Rouvrez-le d'abord.",
     "already_decided": "Cette ligne a déjà été traitée. La liste est mise à jour.",
     "invalid_event": "La demande n'est pas valide. Rechargez la page et vérifiez.",
-    "expired_only": "Il ne reste que des lots périmés de ce produit.",
-    "insufficient_stock": "Stock insuffisant pour cette consommation.",
+    "expired_only": "Il ne reste que des lots périmés de ce produit. Réceptionnez un nouveau lot, puis réessayez.",
+    "insufficient_stock": "Stock insuffisant pour cette consommation. Vérifiez le stock, puis recommencez.",
     "other": "L'action n'a pas abouti. Réessayez ou rechargez la page.",
     "run_closed": "Cet ordre n'est plus en cours. Rechargez la page.",
     "invalid_transition": "Cet ordre n'est plus en cours. Rechargez la page.",
@@ -316,7 +316,7 @@
       "batch_required": "Choisissez le lot dans lequel la matière revient."
     },
     "errors": {
-      "invalid_movement": "Aucun mouvement de stock possible à cet emplacement : l'emplacement est archivé, réservé au rebut ou à un chantier, ou le lot ne correspond pas au produit."
+      "invalid_movement": "Aucun mouvement de stock possible à cet emplacement : l'emplacement est archivé, réservé au rebut ou à un chantier, ou le lot ne correspond pas au produit. Choisissez un autre emplacement ou un autre lot."
     },
     "lot": "Lot",
     "lotAuto": "Automatique (le lot qui expire en premier)",
@@ -371,11 +371,11 @@
       "refusal": {
         "name": "Indiquez le nom de l'étape.",
         "file": "Choisissez la photo de l'étape.",
-        "invalid_file": "Ce fichier n'est pas une photo (JPEG, PNG ou WebP).",
-        "too_large": "La photo dépasse 5 Mo.",
+        "invalid_file": "Ce fichier n'est pas une photo (JPEG, PNG ou WebP). Choisissez une photo.",
+        "too_large": "La photo dépasse 5 Mo. Choisissez une photo plus petite.",
         "network": "Pas de réponse du serveur. Réessayez : la même photo ne sera pas envoyée deux fois.",
         "forbidden": "Vous n'avez pas l'autorisation de modifier ce produit.",
-        "unsupported": "L'envoi de photo n'est pas possible ici.",
+        "unsupported": "L'envoi de photo n'est pas possible ici. Utilisez un autre appareil.",
         "invalid_event": "La demande n'est pas valide. Rechargez la page et vérifiez.",
         "not_found": "Ce produit n'existe plus. Rechargez la page.",
         "other": "L'ajout n'a pas abouti. Réessayez."

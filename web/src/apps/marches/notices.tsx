@@ -36,6 +36,7 @@ import { ViewControlPanel } from '../../views/ViewControlPanel';
 import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, NOTHING_WRITTEN, refusalOf, tenderCode, withTenderEvent } from './events';
+import { NEW_TENDER } from './refusals';
 import { buyerText, deadlineTone, localText } from './logic';
 import { BidPriceCard } from './bid-price';
 import { NoticeAiBlock } from './notice-ai';
@@ -99,7 +100,7 @@ export function rangeCentimes(text: string): number | null | 'invalid' {
 export function followErrorKey(e: unknown): LabelKey {
   const r = refusalOf(e);
   if (r === 'notice_unreadable' || r === 'deadline_passed') return nk(`errors.${r}`);
-  return mk(`errors.${tenderCode(e)}`);
+  return NEW_TENDER[r] ?? mk(`errors.${tenderCode(e)}`);
 }
 
 // ---- estimate range / caution ceiling (beside the search) -----------------------------------------------
@@ -434,8 +435,8 @@ function NoticeLots({ n }: { n: Notice }) {
             <tr>
               <th scope="col">{label(nk('lots.no'))}</th>
               <th scope="col">{label(nk('lots.object'))}</th>
-              <th scope="col">{label(nk('lots.estimate'))}</th>
-              <th scope="col">{label(nk('lots.caution'))}</th>
+              <th scope="col" className="o-num">{label(nk('lots.estimate'))}</th>
+              <th scope="col" className="o-num">{label(nk('lots.caution'))}</th>
               <th scope="col">{label(nk('lots.qualification'))}</th>
             </tr>
           </thead>
@@ -443,10 +444,10 @@ function NoticeLots({ n }: { n: Notice }) {
             {n.lots.map((l) => (
               <tr key={l.lotNo} data-lot={l.lotNo}>
                 <td dir="ltr">{l.lotNo}</td>
-                <td dir="auto">{l.object ? stripNoticeHtml(l.object) : dash}</td>
+                <td><bdi>{l.object ? stripNoticeHtml(l.object) : dash}</bdi></td>
                 <td className="o-num">{l.estimateCentimes === null ? dash : <Money centimes={l.estimateCentimes} />}</td>
                 <td className="o-num">{l.cautionCentimes === null ? dash : <Money centimes={l.cautionCentimes} />}</td>
-                <td dir="auto">{[l.qualificationText, l.agrements].filter((x) => x !== null).join(' ; ') || dash}</td>
+                <td><bdi>{[l.qualificationText, l.agrements].filter((x) => x !== null).join(' ; ') || dash}</bdi></td>
               </tr>
             ))}
           </tbody>

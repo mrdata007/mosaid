@@ -197,7 +197,7 @@ describe('Déclaration CNSS', { timeout: 60_000 }, () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'cnss_preetabli_other_affiliate' }), { status: 409, headers: { 'Content-Type': 'application/json' } })));
     const { user } = renderAt('/a/paie/cnss?m=2026-11', { month: ready({ preetabli: null }) });
     await user.upload(await screen.findByLabelText('Charger le préétabli', {}, T), fileOf(preetabliText()));
-    expect(await screen.findByText('Ce préétabli est celui d’un autre numéro d’affiliation que celui de la société.', {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('Ce préétabli est celui d’un autre numéro d’affiliation que celui de la société. Choisissez le fichier de la société.', {}, T)).toBeInTheDocument();
   });
 
   it('view only: no upload', async () => {
