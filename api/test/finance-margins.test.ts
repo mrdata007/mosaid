@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { moneyMargins as op, type MarginScope } from '@erp/contract';
-import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../../db/src/testing.js';
+import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { approveTerms, createContract, priceLines, runDecompte, seedContractsCo, type ContractsCo } from '../../db/test/fixtures/contracts.js';
 import { approveInvoiceText, chairLine, createInvoice, postInvoice, serviceLine } from '../../db/test/fixtures/invoicing.js';
 import { REGISTRY } from '../src/registry/index.js';
@@ -17,7 +15,6 @@ const value = (sql: string, params: unknown[]) => c.val<string>(owner, sql, para
 
 beforeAll(async () => {
   db = await createTestDb();
-  await db.db.exec(await readFile(join(MIGRATIONS_DIR, '1548_finance_margins.sql'), 'utf8'));
   // Fixture décomptes are billed on 15 March. Keep earlier invoices in this
   // disposable company on the same date for the chronological posting rule.
   await admin("CREATE OR REPLACE FUNCTION app.today() RETURNS date LANGUAGE sql STABLE AS $$ SELECT date '2026-03-15' $$", []);
@@ -164,4 +161,66 @@ it('deducts only the actual delivery valuation for a billed stock product', asyn
   expect(await read('product',c.prod.product)).toMatchObject({
     sales:'100000', costs:null, margin:null, issues:expect.arrayContaining(['unmatched']),
   });
+}, 90_000);
+
+// 1633: the list reads the caller's project rights once. It must answer exactly what the two row rules answered in 1548.
+it('lists the sites and contracts the row rules allow: owner, sites.view_all, member, neither', async () => {
+  const mine = await site(), other = await site();
+  await createContract(db,c); // on its own regular project
+  const onSite = await createContract(db,c,{ project_id: other });
+  await admin("INSERT INTO chantier_members(company_id,project_id,user_id,role,added_by) VALUES($1,$2,$3,'chef',$4)",
+    [c.co.companyId, mine, c.co.userIds.finance, owner.userId]);
+  const finance = c.as('finance');
+  const role = c.co.roleIds.finance;
+  await admin("INSERT INTO role_permissions(company_id,role_id,permission_code) VALUES($1,$2,'contracts.view') ON CONFLICT DO NOTHING", [c.co.companyId, role]);
+  const sites = await db.asAdmin(q => q<{ id: string }>('SELECT project_id AS id FROM chantiers'));
+  const contracts = await db.asAdmin(q => q<{ id: string; project_id: string }>('SELECT id, project_id FROM contracts'));
+  const same = async (who: UserCtx) => {
+    const allowed = async (id: string, rule: string) => (await db.asUser(who, q => q<{ v: boolean }>(`SELECT ${rule} AS v`, [id])))[0]!.v;
+    const expected = { site: [] as string[], contract: [] as string[] };
+    for (const s of sites) if (await allowed(s.id, 'app.can_see_project($1) AND app.can_see_site($1)')) expected.site.push(s.id);
+    for (const k of contracts) if (await allowed(k.project_id, 'app.can_see_project($1)')) expected.contract.push(k.id);
+    for (const scope of ['site','contract'] as const) {
+      const got = await read(scope, null, who);
+      if (got.state !== 'list') throw new Error(got.state);
+      expect(got.more).toBe(false);
+      expect(got.items.map(i => i.id).sort()).toEqual(expected[scope].sort());
+    }
+    return expected;
+  };
+  expect((await same(owner)).site.length).toBe(sites.length);
+  const scoped = await same(finance);
+  expect(scoped.site).toEqual([mine]);
+  expect(scoped.contract.length).toBeGreaterThan(0);
+  expect(scoped.contract).not.toContain(onSite);
+  await expect(read('site', other, finance)).rejects.toThrow('not_found');
+  await expect(read('contract', onSite, finance)).rejects.toThrow('not_found');
+  await admin("INSERT INTO role_permissions(company_id,role_id,permission_code) VALUES($1,$2,'sites.view'),($1,$2,'sites.view_all')", [c.co.companyId, role]);
+  expect((await same(finance)).site.length).toBe(sites.length);
+  await admin("DELETE FROM role_permissions WHERE role_id=$1 AND permission_code IN ('sites.view','sites.view_all')", [role]);
+  await admin('DELETE FROM chantier_members WHERE user_id=$1', [c.co.userIds.finance]);
+  expect((await same(finance)).site).toEqual([]);
+}, 90_000);
+
+it('lists 300 sites quickly: the rights are read once, not per site (1633)', async () => {
+  await db.asAdmin(async q => {
+    // Old statistics, as after a big import: tables measured while nearly empty, then filled.
+    for (const table of ['projects','chantiers']) {
+      await q(`ALTER TABLE ${table} SET (autovacuum_enabled = off)`);
+      await q(`ANALYZE ${table}`);
+    }
+    await q(`INSERT INTO projects(company_id,number,year,name,photo_path,created_by)
+      SELECT $1,900000+g,2026,'Vitesse '||g,'placeholder:web',$2 FROM generate_series(1,600) g`, [c.co.companyId, owner.userId]);
+    await q(`INSERT INTO chantiers(project_id,company_id,created_by)
+      SELECT id,company_id,$2 FROM projects WHERE company_id=$1 AND number BETWEEN 900001 AND 900300`, [c.co.companyId, owner.userId]);
+  });
+  for (const who of [owner, c.as('finance')]) {
+    await read('site', null, who); // warm
+    const t0 = performance.now();
+    const got = await read('site', null, who);
+    const ms = performance.now() - t0;
+    expect(got).toMatchObject({ state: 'list', more: who === owner });
+    // measured 20-45 ms with up to 2,000 sites; 1548 took 2.3 s here on its good plan and over 60 s on its bad one
+    expect(ms).toBeLessThan(500);
+  }
 }, 90_000);
