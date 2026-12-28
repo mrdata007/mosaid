@@ -46,6 +46,7 @@ import { CreateProjectDialog, CreateQuoteDialog } from './next';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
 import { ProgressBar } from '../../views/ProgressBar';
 import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
+import { NEW_TENDER, TENDER } from './refusals';
 
 type TenderRow = RowOf<typeof tendersList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -342,7 +343,7 @@ export function TenderBoard() {
       <div className={showStubs() ? 'o-content o-mp-board-content' : 'o-content o-mp-board-content tender-workboard'}>
         <TenderOverview />
         {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
-        <Refusal error={refusal} />
+        <Refusal error={refusal} keys={TENDER} />
         {pending ? <Loading rows={4} /> : empty && !failed ? <Empty title={label(mk('board.emptyTitle'))} help={label(mk(a.state.search.length || a.state.filters?.length ? 'board.emptyFiltered' : canWrite ? 'board.emptyHelp' : 'board.emptyReadOnly'))} /> : null}
         {!pending && <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TenderCard t={t} />} columnLabel={(id) => label(stageKey(id as Stage))} canDrag={canWrite} touchHold={!showStubs()} onMove={move} />}
       </div>
@@ -482,7 +483,7 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
       {err('estimate', 'views:form.invalidAmount')}
       <Row labelKey={mk('fields.caution')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" aria-invalid={bad.caution || undefined} value={f.caution} onChange={(e) => set('caution')(e.target.value)} />}</Row>
       {err('caution', 'views:form.invalidAmount')}
-      <Refusal error={error} />
+      <Refusal error={error} keys={NEW_TENDER} />
     </Dialog>
   );
 }
@@ -611,7 +612,7 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
         run: (c, rec) => c.callOp(tendersRequestCheck, { tenderId: rec.id }),
         doneKey: mk('check.asked'),
         reloadOnDecided: true,
-        errorKeys: { tender_not_ready: mk('errors.check_not_ready'), deadline_passed: mk('errors.deadline_passed') },
+        errorKeys: { tender_not_ready: mk('errors.check_not_ready'), deadline_passed: mk('errors.deadline_passed'), check_required: mk('errors.tender_check') },
       }),
     );
   if (which.includes('file')) out.push(fa('file', { primary: true, dialog: FileDialog }));
@@ -693,7 +694,7 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
     if (Object.keys(fields).length > 0) await client.callOp(tendersUpdate, { tenderId: r.id, fields: fields as OpInput<typeof tendersUpdate>['fields'] });
     return r.id;
   },
-  saveErrorKeys: { invalid_date: mk('errors.invalid_date'), already_decided: mk('errors.already_decided'), duplicate_document: mk('errors.duplicate_document'), invalid_event: mk('errors.invalid_event') },
+  saveErrorKeys: { ...NEW_TENDER, invalid_event: mk('errors.invalid_event') },
   canEdit: (r) => r !== null && r.canManage && (!isReadOnly(r.stage) || r.stage === 'depose'),
   notice: BuyerNotice,
   status: (r) => r?.stage ?? 'repere',
@@ -777,7 +778,7 @@ function NoGoDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
     >
       <p className="o-mp-dialog__text">{label(mk('nogo.body'))}</p>
       <Row labelKey={mk('nogo.note')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}</Row>
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
     </Dialog>
   );
 }
@@ -811,7 +812,7 @@ function CancelDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
           {label('views:form.required')}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
     </Dialog>
   );
 }

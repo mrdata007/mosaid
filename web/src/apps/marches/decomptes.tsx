@@ -25,6 +25,7 @@ import { C_BASE } from './contracts';
 import { ATTACHEMENT_STEPS, attachementButtons, DECOMPTE_STEPS, decompteButtons, decompteNoKey, parseDays, parseLineQty, partyKey, qtyCum, qtyText, type Attachement, type Decompte } from './contract-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
+import { CONTRACT_WINDOWS } from './refusals';
 
 type DRow = RowOf<typeof decomptesList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -198,7 +199,7 @@ export function DecomptePanel({ rec }: { rec: Decompte }) {
           <button type="button" className="o-btn o-btn--primary" disabled={w.busy} onClick={save}>
             {label(mk('decompte.saveQty'))}
           </button>
-          <Refusal error={w.error} />
+          <Refusal error={w.error} keys={CONTRACT_WINDOWS.decompte} />
         </div>
       )}
       {rec.adjustments.some((a) => a.basis === 'manual') && (
@@ -464,7 +465,7 @@ function RecordApprovedDialog({ rec, onClose }: { rec: Decompte; onClose: () => 
           {label('views:form.invalidAmount')}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.approved} />
     </Dialog>
   );
 }
@@ -568,7 +569,7 @@ function ClockDialog({ rec, onClose }: { rec: Decompte; onClose: () => void }) {
           {label(mk('dates.invalid'))}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={CONTRACT_WINDOWS.clock} />
     </Dialog>
   );
 }
@@ -649,7 +650,7 @@ export function AttachementPanel({ rec }: { rec: Attachement }) {
           <button type="button" className="o-btn o-btn--primary" disabled={w.busy} onClick={save}>
             {label(mk('att.saveQty'))}
           </button>
-          <Refusal error={w.error} />
+          <Refusal error={w.error} keys={CONTRACT_WINDOWS.attachement} />
         </div>
       )}
     </div>

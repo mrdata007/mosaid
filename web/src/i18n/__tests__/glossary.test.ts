@@ -43,6 +43,8 @@ const EXCEPT: [RegExp, string[]][] = [
     // « لا يمكن اعتماده »: cannot be relied on, not an approval.
     'calc:errors.calc_basis_ttc',
   ]],
+  // Proposed payments are refused by the person who records them, not sent back by a bank.
+  [/rejet|رفض/i, ['compta:paiementsProposes.note', 'compta:paiementsProposes.noteReadOnly']],
   // The exchange rate is « سعر الصرف », the interest rate « سعر الفائدة ».
   [/سعر/, ['achats:measures.rate']],
 ];
@@ -60,6 +62,12 @@ const FRENCH: [RegExp, string][] = [
   [/courriel/i, 'e-mail'],
   [/solde antérieur/i, "Solde d'ouverture"],
   [/acheteurs? publics?/i, "Maître d'ouvrage"],
+  // The total of an order or of a line.
+  [/montant TTC (de la commande|de chaque ligne|sur chaque ligne)|^montant TTC de la commande/i, 'Total TTC'],
+  // Names of technical standards nobody running a shop knows.
+  [/E\.164|schéma XML|serveurs? MCP|PNG entrelacé/i, 'des mots de tous les jours'],
+  // A cheque, an LCN or a payment the bank sends back is « impayé » (« Motif de rejet » stays).
+  [/(chèques?|LCN|effets?|paiements?)\b[^.]*\brejet(é|ée|és|ées|er|te)\b|\brejets\b|(cas de|du|ce) rejet\b/i, 'Impayé'],
 ];
 /** An Arabic word, with the joined article and prepositions, not inside another word. */
 const word = (stem: string) => new RegExp(`(?<![\\u0621-\\u065f])(?:[وف]?[بكل]?(?:ال|لل)?)(?:${stem})(?![\\u0621-\\u065f])`);
@@ -96,6 +104,10 @@ const ARABIC: [RegExp, string][] = [
   [word('أسطر|أسطرا'), 'سطور'],
   [/(ورقة|بطاقة) (ال)?ولوج|ورقة (ال)?دخول/, 'بطاقة الدخول'],
   [word('يوليو|أغسطس|سبتمبر|نوفمبر|ديسمبر'), 'يوليوز، غشت، شتنبر، نونبر، دجنبر'],
+  // « للتحقق من » is the verb; on its own it is the status « À vérifier ».
+  [/للتحقق(?!\s*من)|قيد التدقيق/, 'للتدقيق'],
+  [/المبلغ مع الضريبة (للطلبية|لكل سطر|في كل سطر)/, 'المجموع مع الضريبة'],
+  [/(شيك|كمبيالة|شيكات|كمبيالات|أداء|الأداء)[^.]*(مرفوض|المرفوضة|رفض)|حال(ة)? الرفض|حالات الرفض/, 'غير مؤدى'],
 ];
 
 const banned = (entries: [string, string][], rules: [RegExp, string][]) => entries
@@ -114,7 +126,8 @@ const NAMED: [string, string, string[]][] = [
     'achats:form.line.description', 'inbox:item.lines.description', 'verification:bill.description', 'compta:bills.line.description']],
   ['Total TTC', 'المجموع مع الضريبة', ['inbox:col.total', 'compta:books.vat.ttc', 'inventaire:picking.lines.total', 'verification:bill.lineTtc']],
   ['Impayé', 'غير مؤدى', ['compta:paiements.status.bounced', 'compta:portefeuille.status.bounced', 'views:chatter.statuses.bounced',
-    'views:chatter.recordStatus.payment.bounced']],
+    'views:chatter.recordStatus.payment.bounced', 'compta:emis.status.rejected']],
+  ['Total TTC', 'المجموع مع الضريبة', ['ventes:factureForm.totals.gross']],
 ];
 
 describe('glossary', () => {

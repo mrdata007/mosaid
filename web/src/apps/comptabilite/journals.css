@@ -334,7 +334,7 @@ html[data-customer] [data-bureau="journal"] .o-formbar {
       block-size: auto;
       padding: 0;
       border: 0;
-      text-align: start;
+      text-align: -webkit-match-parent; text-align: match-parent;
     }
     tbody tr td:first-child { grid-area: 2 / 1; font-weight: normal; color: var(--mo-muted); }
     tbody tr td:nth-child(2) { grid-area: 1 / 1; display: block; overflow-wrap: anywhere; }

@@ -153,6 +153,8 @@ html[data-customer] .o-dialog[data-bureau="dialog"] {
     padding-inline: var(--mo-s-4);
     font-weight: var(--mo-weight-regular);
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
 
   .o-m2o .o-field__input {

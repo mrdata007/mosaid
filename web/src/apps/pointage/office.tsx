@@ -174,7 +174,7 @@ function DeleteCinDialog({ p, onClose }: { p: { id: string; displayName: string 
       <p className="o-pt-warning" data-on>
         {t('office.deleteCinForever')}
       </p>
-      <RefusalLine refusal={d.refusal} />
+      <RefusalLine record refusal={d.refusal} />
     </Dialog>
   );
 }
@@ -536,7 +536,7 @@ function AcceptDialog({ p, onClose }: { p: ProposalRow; onClose: () => void }) {
           </select>,
         )}
         {wagesEdit && field('rate', t('office.rate'), <input id={`${ids}-rate`} className="o-field__input o-pt-input" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />, 'rate')}
-        <RefusalLine refusal={d.refusal} />
+        <RefusalLine record refusal={d.refusal} />
       </div>
     </Dialog>
   );

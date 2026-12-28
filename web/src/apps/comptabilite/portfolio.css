@@ -440,7 +440,7 @@
     display: block;
     padding-block-end: var(--mo-s-2);
     font-weight: var(--o-font-weight-strong);
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
 
   .o-pf-table tbody td:last-child,

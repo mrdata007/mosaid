@@ -48,11 +48,11 @@ export function SheetBadge({ status }: { status: 'brouillon' | 'signe' | 'valide
   );
 }
 
-export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
+export function RefusalLine({ refusal, record }: { refusal: Refusal | null; /** a worker's record, not a day sheet */ record?: boolean }) {
   const { t } = useTranslation('pointage');
   return refusal ? (
     <p className="o-pt-refusal" role="alert">
-      {t(`refusal.${refusal}`)}
+      {t(record && refusal === 'invalid_transition' ? 'refusal.record_changed' : `refusal.${refusal}`)}
     </p>
   ) : null;
 }

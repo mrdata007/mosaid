@@ -2,6 +2,7 @@
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { getI18n, useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
+import { Link } from 'react-router';
 import type views from '../../i18n/fr/views.json';
 import { Shape } from '../../mosaid/Shape';
 import { readOnlyKey, usePlan } from '../../plan/context';
@@ -106,8 +107,10 @@ export function useFailureReason(error: unknown): string | null {
  * refusal to correct has the "watch" triangle, a failure the red square (EPI-014). `reveal` = the answer to a click, drawn
  * away from the button (the top of a long form): it is brought into view when it appears.
  */
-export function ErrorState({ error, onRetry, message, shape = refusalKey(error) ? 'warn' : 'danger', hideForbiddenRetry = false, reveal = false }: {
+export function ErrorState({ error, onRetry, message, shape = refusalKey(error) ? 'warn' : 'danger', hideForbiddenRetry = false, reveal = false, back }: {
   error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn'; hideForbiddenRetry?: boolean; reveal?: boolean;
+  /** The list the record was opened from: offered instead of "Réessayer" when the record does not exist. */
+  back?: string;
 }) {
   const { t } = useTranslation();
   const reason = useFailureReason(error);
@@ -116,12 +119,14 @@ export function ErrorState({ error, onRetry, message, shape = refusalKey(error) 
     if (reveal) box.current?.scrollIntoView?.({ block: 'nearest' });
   }, [reveal, error]);
   const requestId = error instanceof ApiFailure ? error.requestId : undefined;
+  const missing = back !== undefined && error instanceof ApiFailure && error.status === 404;
   return (
     <div className="o-state o-state--error" role="alert" ref={box}>
       <Shape s={shape} className="o-state__shape" />
       <p className="o-state__title">{message ?? reason ?? t('errors.generic')}</p>
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
-      {onRetry && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
+      {missing && <Link className="o-btn o-btn--secondary" to={back}>{t('creation.back', { ns: 'views' })}</Link>}
+      {onRetry && !missing && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
         <button type="button" className="o-btn o-btn--secondary" onClick={onRetry}>
           {t('states.retry')}
         </button>

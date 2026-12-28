@@ -369,11 +369,11 @@ function WorkerBody({ identity }: { identity: Identity }) {
                 <th className="o-list__cell" scope="row">
                   {t(`worker.${r.key}`)}
                 </th>
-                <td className="o-list__cell" dir="auto">
-                  {r.asked ?? t('partner.empty')}
+                <td className="o-list__cell">
+                  <bdi>{r.asked ?? t('partner.empty')}</bdi>
                 </td>
-                <td className="o-list__cell" dir="auto">
-                  {r.now ?? t('partner.empty')}
+                <td className="o-list__cell">
+                  <bdi>{r.now ?? t('partner.empty')}</bdi>
                   {r.asked !== r.now && (
                     <span className="o-verif__differs">
                       <Shape s="warn" />

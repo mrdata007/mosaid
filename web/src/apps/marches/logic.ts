@@ -3,6 +3,7 @@
 // converted (ruling 5: no JS date maths; the J-n chip, its colour and "passed" come from the server). Amounts are the
 // server's (tender_amounts); the web adds nothing up. The pasted bordereau is read here (cells -> fields) and sent
 // whole by tender_lines.import (all or nothing).
+import { isolated } from '../../i18n/format';
 import type { OpOutput } from '@erp/contract';
 import type { tendersGet, tenderLinesList, tenderRequirementsList, guaranteesGet } from '@erp/contract';
 import { parseMoney, parseQty, normalizeNumberText } from '../../views/form/parse';
@@ -273,7 +274,7 @@ export function importFields(l: PastedLine) {
 /** '20 %' from 2000 bp; '5,5 %' from 550. */
 export function rateText(bp: number): string {
   const n = bp / 100;
-  return `${Number.isInteger(n) ? String(n) : String(n).replace('.', ',')} %`;
+  return isolated(`${Number.isInteger(n) ? String(n) : String(n).replace('.', ',')} %`);
 }
 
 /** A whole number typed by a person ("12", " 3 ") within [min, max]; null otherwise (no Number() on free text). */

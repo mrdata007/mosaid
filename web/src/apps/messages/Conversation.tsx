@@ -119,7 +119,7 @@ export function Conversation({ chatId, me, outbox, draft, onDraft, onBack }: { c
     if (el) el.scrollTop = el.scrollHeight;
   }
 
-  if (head.error) return <section className="mo-msg-chat"><ErrorState error={head.error} onRetry={() => void head.refetch()} /></section>;
+  if (head.error) return <section className="mo-msg-chat"><ErrorState back="/a/messages/discussions" error={head.error} onRetry={() => void head.refetch()} /></section>;
   const chat = head.data;
   const name = chat ? chatName({ ...chat, person: chat.people.find((p) => p.userId === chat.personId) ?? null, people: chat.people.filter((p) => p.userId !== me) }) : '';
   const deletable = (m: TeamChatMessageValue) => m.authorId === me && !m.deleted && thread.dataUpdatedAt - new Date(m.at).getTime() < DELETE_MS;
@@ -131,7 +131,7 @@ export function Conversation({ chatId, me, outbox, draft, onDraft, onBack }: { c
           <>
             <Face name={name} group={chat.kind === 'group'} />
             <div className="mo-msg-chat__who">
-              <h2><bdi>{name}</bdi></h2>
+              <h2>{name}</h2>
               {chat.kind === 'group' && <p title={peopleNames(chat.people)}>{t('chat.members', { count: chat.people.length })}</p>}
             </div>
             {chat.kind === 'group' && <button type="button" className="o-btn o-btn--secondary" onClick={() => setDetails(true)}>{t('chat.details')}</button>}

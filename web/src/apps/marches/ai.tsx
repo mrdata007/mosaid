@@ -20,6 +20,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { aiCanRun, failureKey } from './ai-logic';
 import { contentKey, tenderCode, withTenderEvent } from './events';
+import { TENDER } from './refusals';
 import { localText, type Tender } from './logic';
 import { mk, mt } from './ui';
 
@@ -41,7 +42,7 @@ export function AiRefusal({ error, keys = {} }: { error: unknown; keys?: Partial
   const code = tenderCode(error);
   return (
     <p className="o-mp-refusal" role="alert">
-      {label(mk(keys[code] ?? `errors.${code === 'forbidden_role' ? 'forbidden' : code}`))}
+      {label(keys[code] ? mk(keys[code]) : (TENDER[code] ?? mk(`errors.${code === 'forbidden_role' ? 'forbidden' : code}`)))}
     </p>
   );
 }

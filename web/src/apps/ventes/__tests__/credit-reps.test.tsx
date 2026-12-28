@@ -60,7 +60,7 @@ function renderAt(path: string, permissions: string[], opts: { owed?: number; ow
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, user: userEvent.setup(), credit, ws, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, transport, user: userEvent.setup(), credit, ws, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 /** formatMoney's no-break spaces as plain spaces (the sentences are compared as read). */
@@ -461,6 +461,22 @@ describe('reps on screen (fixtures)', () => {
     expect(await screen.findByTestId('rep-price')).toHaveTextContent('120,00');
     expect(screen.getByRole('textbox', { name: `Quantité ${TABLE.name}` })).toHaveValue('2');
     expect(credit.quotes[0]!.lines[0]).toMatchObject({ quoteLineId, qty: 2, discountBp: null, priceSource: 'manual', unitPriceCentimes: 12000 });
+  });
+
+  it('Mes clients: a quantity changed and its price not read yet: neither save nor send can be pressed', async () => {
+    const { user, transport } = renderAt('/a/ventes/mes-clients', REP);
+    await user.click(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeEnabled());
+    const post = transport.post.bind(transport);
+    transport.post = (...args) => (args[0].endsWith('/prices.for_line') ? new Promise(() => {}) : post(...args));
+    const qty = screen.getByRole('textbox', { name: `Quantité ${TABLE.name}` });
+    await user.clear(qty);
+    await user.type(qty, '10');
+    expect(screen.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Envoyer/ })).toBeDisabled();
   });
 
   it.each([',', '.'])('Mes clients: preserves typed %s decimals, refuses 7%% on Save and saves 2.5%% at 97.50 DH', async (separator) => {

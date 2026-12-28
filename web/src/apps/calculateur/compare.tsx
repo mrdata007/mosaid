@@ -25,7 +25,7 @@ import { formatLongDate, isolatePercents } from '../../i18n/format';
 import { ErrorState, Loading } from '../../views/states/states';
 import { bpOf, newLine, qtyShow, signedBpOf, signedPctText } from './logic';
 import { CALC_PATH } from './page';
-import { cat, money, Refusal, SP, StatusChip, useCalcWrite, WARN } from './ui';
+import { cat, money, Refusal, refusalCode, SP, StatusChip, useCalcWrite, WARN } from './ui';
 
 type Category = (typeof CALC_COST_CATEGORIES)[number];
 const ARROW = ' → ';
@@ -303,7 +303,8 @@ function Gaps({ d }: { d: CalcDiff }) {
 // ---- compare two versions -----------------------------------------------------------------------------------------
 
 function CompareView({ a, b }: { a: string; b: string }) {
-  const { t } = useTranslation('calc');
+  const { t, i18n } = useTranslation('calc');
+  const lang = i18n.language;
   const q = useOp(calcCompare, { a, b });
   if (q.isPending) return <Loading rows={3} />;
   if (q.isError) return <ErrorState error={q.error} message={t('compare.loadError')} onRetry={() => void q.refetch()} />;
@@ -312,7 +313,7 @@ function CompareView({ a, b }: { a: string; b: string }) {
   const name = (s: CalcDiff['a']) => t('home.version', { n: s.version ?? 0 });
   return (
     <div className="o-calc-diffview">
-      {d.b.reason && <p className="o-calc-note" data-tone="info">{t('compare.reason', { n: d.b.version ?? 0 })}{SP}<em>{d.b.reason}</em></p>}
+      {d.b.reason && <p className="o-calc-note" data-tone="info">{t('compare.reason', { n: d.b.version ?? 0 })}{SP}<em>{lang === 'ar' ? isolatePercents(d.b.reason) : d.b.reason}</em></p>}
       <DiffTotals d={d} labelA={name(d.a)} labelB={name(d.b)} />
       {same && <p className="o-calc-help">{t('compare.same')}</p>}
       <Gaps d={d} />
@@ -444,7 +445,7 @@ export function WhatIfPanel({ e }: { e: CalcEstimate }) {
       {bad && <p className="o-calc-note" data-tone="danger">{t('whatif.bad')}</p>}
       {changes.length > 0 && (
         <>
-          {q.isError && <ErrorState error={q.error} message={t('whatif.failed')} onRetry={() => void q.refetch()} />}
+          {q.isError && <ErrorState error={q.error} message={t(refusalCode(q.error) === 'invalid_event' ? 'errors.whatif_no_cost' : 'whatif.failed')} onRetry={() => void q.refetch()} />}
           {q.data && (
             <div className="o-calc-diffview" data-stale={q.isPlaceholderData || undefined} key={key}>
               <DiffTotals d={q.data} labelA={t('compare.current')} labelB={t('compare.withChanges')} />
@@ -474,7 +475,8 @@ export function WhatIfPanel({ e }: { e: CalcEstimate }) {
               {t('whatif.reset')}
             </button>
           </div>
-          <Refusal code={write.refusal} />
+          {/* a change that touches no cost line is refused (invalid_event): said as such */}
+          <Refusal code={write.refusal === 'invalid_event' ? 'whatif_no_cost' : write.refusal} />
         </>
       )}
     </section>

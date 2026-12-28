@@ -68,6 +68,9 @@ export const isolateSigned = (text: string): string =>
 /** In a right-to-left page a bare "107,25 DH" among Arabic words is drawn "DH 107,25": it is isolated left-to-right. Percents built in code go through it too. */
 export const isolated = (amount: string): string => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? `\u2066${amount}\u2069` : amount);
 
+/** A label typed or stored with its percent ("TVA 20 %"): on a right-to-left page a Latin one is isolated whole. */
+export const isolatedLabel = (label: string): string => (/\d\s?%/.test(label) ? (/[\u0600-\u06ff]/.test(label) ? isolatePercents(label) : isolated(label)) : label);
+
 export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string {
   if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');
   return isolated(`${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`);

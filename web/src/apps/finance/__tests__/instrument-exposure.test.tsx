@@ -58,7 +58,7 @@ it('shows each proof and the server scenario only for the selected instrument', 
   expect(screen.getByText('200,03 DH')).toBeVisible();
   expect(screen.getByText('676,53 DH')).toBeVisible();
   expect(screen.getByText('600,06 DH')).toBeVisible();
-  await user.click(screen.getByRole('button', { name: /Rejets enregistrés/ }));
+  await user.click(screen.getByRole('button', { name: /Impayés enregistrés/ }));
   await user.click(await screen.findByText('LC-02'));
   expect(screen.getByText(/autre paiement/)).toBeVisible();
   expect(screen.getByText('376,50 DH')).toBeVisible();

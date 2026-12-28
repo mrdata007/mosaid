@@ -32,6 +32,8 @@
   .o-list-view[data-std] > .o-cp .o-breadcrumbs__title {
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
 
   /* the actions button */
@@ -81,6 +83,8 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
 
   .o-list-view[data-std] > .o-cp .o-searchview__input {

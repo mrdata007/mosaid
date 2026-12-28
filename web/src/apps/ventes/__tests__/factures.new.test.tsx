@@ -286,7 +286,7 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, inv, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>) };
+  return { router, inv, transport, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>) };
 }
 
 /** Nouveau -> the dialog with the customer picked and one line typed (description, quantity, price, rate). */
@@ -303,6 +303,113 @@ async function openAndFill(user: ReturnType<typeof userEvent.setup>, l: { qty?: 
   await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 1' }), '2000');
   return dialog;
 }
+
+// the price asked for arrives after the person pressed "Créer": the rule's price of the quantity on screen is saved
+describe('Créer while a price is still on its way', () => {
+  const byQty = fixture(pricesForLine, (i) => ({
+    maxDiscountBp: 10000,
+    lines: i.lines.map((l) => ({ itemId: l.itemId, unitId: l.unitId ?? DEMO_UNITS[0]!.id, qty: l.qty.toFixed(3), priceCentimes: l.qty >= 10 ? 900 : 1500, listPriceCentimes: 1500, discountBp: null, source: 'item' as const, priceRuleId: null, priceListId: null, vatRateBp: 2000, vatModeSkipped: false })),
+  }));
+
+  /** Nouveau with a product at quantity 1 (15,00 proposed); from then on price answers wait for `release`. */
+  async function open(mode: 'slow' | 'fails' = 'slow') {
+    const r = renderAt('/a/ventes/factures', { permissions: [...ALL, 'sale_prices.view'], first: [byQty] });
+    await r.user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nouvelle facture' }));
+    await r.user.type(dialog.getByRole('searchbox', { name: 'Client' }), 'Atelier');
+    await r.user.click(await dialog.findByRole('button', { name: CUSTOMER.name }));
+    await r.user.click(dialog.getByRole('combobox', { name: 'Produit, ligne 1' }));
+    await r.user.keyboard(DEMO_ITEMS[0]!.name.slice(0, 5));
+    await r.user.click(await dialog.findByRole('option', { name: DEMO_ITEMS[0]!.name }));
+    const price = dialog.getByRole('textbox', { name: 'Prix unitaire, ligne 1' });
+    await waitFor(() => expect(price).toHaveValue('15,00'));
+    let release!: () => void;
+    const gate = new Promise<void>((done) => { release = done; });
+    const post = r.transport.post.bind(r.transport);
+    r.transport.post = async (...args) => {
+      const answer = await post(...args);
+      if (!args[0].endsWith('/prices.for_line')) return answer;
+      await gate;
+      return mode === 'fails' ? { status: 409, body: { code: 'conflict' } } : answer;
+    };
+    const qty = dialog.getByRole('textbox', { name: 'Quantité, ligne 1' });
+    const tenUnits = async () => {
+      await r.user.clear(qty);
+      await r.user.type(qty, '10');
+    };
+    const create = dialog.getByRole('button', { name: 'Créer la facture en brouillon' });
+    const sent = () => (r.calls(invoicesCreate.name) as { lines: { qty: number; unitPriceCentimes: number }[] }[]).map((c) => c.lines[0]!);
+    return { ...r, dialog, price, qty, tenUnits, create, release, sent };
+  }
+
+  it('waits and saves the price of the new quantity, even pressed during the pause before asking', async () => {
+    const { user, tenUnits, create, release, sent } = await open();
+    await tenUnits();
+    await user.click(create);
+    expect(sent()).toHaveLength(0);
+    expect(create).toBeDisabled();
+    await user.click(create);
+    release();
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 900 })]));
+  });
+
+  it('a price the person typed is kept', async () => {
+    const { user, price, tenUnits, create, release, sent } = await open();
+    await user.clear(price);
+    await user.type(price, '22');
+    await tenUnits();
+    await user.click(create);
+    release();
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 2200 })]));
+  });
+
+  // "Créer" never saves the older price without a word: it stops once, the next press saves what is on the screen
+  const UNREAD = 'Le prix proposé n’a pas pu être lu. Vérifiez le prix, puis cliquez de nouveau sur « Créer la facture en brouillon ».';
+
+  it('a failed proposal: said once, nothing sent; pressed again, the draft is made with what is on the screen', async () => {
+    const { user, dialog, tenUnits, create, release, sent } = await open('fails');
+    await tenUnits();
+    await user.click(create);
+    release();
+    expect(await dialog.findByText(UNREAD)).toBeInTheDocument();
+    expect(sent()).toHaveLength(0);
+    await user.click(create);
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 1500 })]));
+  });
+
+  it('a proposal that had already failed while typing is said by « Créer » too', async () => {
+    const { user, dialog, tenUnits, create, release, sent } = await open('fails');
+    release();
+    await tenUnits();
+    await new Promise((r) => setTimeout(r, 400));
+    await user.click(create);
+    expect(await dialog.findByText(UNREAD)).toBeInTheDocument();
+    expect(sent()).toHaveLength(0);
+    await user.click(create);
+    await waitFor(() => expect(sent()).toHaveLength(1));
+  });
+
+  it('no answer: after a few seconds it is said, and the next press saves', async () => {
+    const { user, dialog, tenUnits, create, sent } = await open();
+    await tenUnits();
+    await user.click(create);
+    expect(await dialog.findByText(UNREAD, undefined, { timeout: 7000 })).toBeInTheDocument();
+    expect(sent()).toHaveLength(0);
+    await user.click(create);
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ qty: 10, unitPriceCentimes: 1500 })]));
+  }, 15_000);
+
+  it('closed by Back while waiting: no draft is made', async () => {
+    const { user, router, tenUnits, create, release, sent } = await open();
+    await tenUnits();
+    await user.click(create);
+    await router.navigate('/a/ventes/devis');
+    await user.click(await screen.findByRole('button', { name: 'Ne pas enregistrer' }));
+    release();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(sent()).toHaveLength(0);
+  });
+});
 
 describe('Nouveau on Factures clients (dialog)', () => {
   it('keeps a new dashboard invoice in Accounting with the dashboard as its return path', async () => {

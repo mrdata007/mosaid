@@ -165,6 +165,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-inbox-upload__page[data-state='failed'] .o-inbox-upload__state {

@@ -71,7 +71,7 @@
 
 .o-pa-dts-payment[data-status='annule'] {
   text-decoration: line-through;
-  opacity: 0.7;
+  color: var(--mo-muted);
 }
 
 .o-pa-dts-file {

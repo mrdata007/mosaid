@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel, NewLabel } from '../../views/ControlPanel';
@@ -69,7 +70,7 @@ export function EspacesPage() {
   const columns = (
     [
       { id: 'handle', labelKey: k('espaces.columns.handle'), widget: 'handle', value: () => null, stub: true, width: 34 },
-      { id: 'name', labelKey: k('espaces.columns.name'), widget: 'text', value: (r: EspaceRow) => r.folder.parentId ? '\u2003'.repeat(Math.min(r.path.split(' / ').length - 1, 5)) + '↳ ' + r.path : r.path, width: 330 },
+      { id: 'name', labelKey: k('espaces.columns.name'), widget: 'text', value: (r: EspaceRow) => r.folder.parentId ? (i18n.dir() === 'rtl' ? '\u200f' : '') + '\u2003'.repeat(Math.min(r.path.split(' / ').length - 1, 5)) + '↳ ' + r.path : r.path, width: 330 },
       { id: 'active', labelKey: k('espaces.columns.active'), widget: 'text', value: () => null, stub: true, width: 72 },
       { id: 'categories', labelKey: k('espaces.columns.categories'), widget: 'text', value: (r: EspaceRow) => r.categories || label(k('noCategories')), width: 281 },
       { id: 'write', labelKey: k('espaces.columns.write'), widget: 'text', value: () => null, stub: true, width: 237 },

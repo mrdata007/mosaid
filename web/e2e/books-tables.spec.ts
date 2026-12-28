@@ -4,7 +4,7 @@ import { ledgerAccountLines, ledgerAccounts, ledgerPeriods, ledgerSettings, ledg
 import { fixture } from '../src/api/transport';
 import { vatTotals } from '../src/apps/comptabilite/ledger/vat';
 import { mockApi } from './mock-api';
-import { expect, test } from './settled';
+import { expect, test, type Page } from './settled';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const LONG = 'REFCMD20261012ABCDEFGHJKLMNPQRSTUV12';
@@ -23,7 +23,7 @@ const deduction = (orderNo: number, more: object) => ({
   paymentDate: '2026-10-12', invoiceDate: '2026-10-02', flag: null, ...more,
 });
 
-for (const lang of ['fr', 'ar']) test(`books tables fit with whole words (${lang})`, async ({ page }) => {
+async function books(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-19T10:00:00Z'));
   await mockApi(page, { permissions: ['ledger.view', 'vat.view'], first: [
     fixture(ledgerSettings, settings), fixture(ledgerPeriods, []), fixture(ledgerVatHistory, []),
@@ -36,10 +36,42 @@ for (const lang of ['fr', 'ar']) test(`books tables fit with whole words (${lang
     fixture(ledgerVatReview, {
       revision: 'a'.repeat(64), filed: false,
       deductions: [deduction(1, { flag: 'credit_note', supplierName: 'Approvisionnements Industriels du Nord' }), deduction(2, { invoiceNo: LONG }), deduction(3, { status: 'excluded', missing: 'ICE manquant, IF manquant' })],
-      figures: vatTotals.map((line) => ({ side: 'total', line, vatRateBp: 0, baseCentimes: '0', vatCentimes: '125000000', flag: null })),
+      figures: [{ side: 'collected', line: 'taxable', vatRateBp: 2000, baseCentimes: '625000000', vatCentimes: '125000000', flag: null },
+        ...vatTotals.map((line) => ({ side: 'total', line, vatRateBp: 0, baseCentimes: '0', vatCentimes: '125000000', flag: null }))],
     } as never),
   ] });
-  for (const url of ['grand-livre-cgnc?from=2026-10-01&to=2026-10-31&account=44110000', 'balance-cgnc?from=2026-10-01&to=2026-10-31', 'declaration-tva?asOf=2026-11-01']) {
+}
+const PAGES = ['grand-livre-cgnc?from=2026-10-01&to=2026-10-31&account=44110000', 'balance-cgnc?from=2026-10-01&to=2026-10-31', 'declaration-tva?asOf=2026-11-01'];
+
+for (const lang of ['fr', 'ar']) test(`books figures stand under their heading (${lang})`, async ({ page }) => {
+  await books(page);
+  await page.setViewportSize({ width: 1280, height: 844 });
+  for (const url of PAGES) {
+    await page.goto(`/a/comptabilite/${url}&lang=${lang}`);
+    await expect(page.locator('.mo-books-grid td').filter({ hasText: LONG })).toBeVisible();
+    const read = () => page.evaluate(() => [...document.querySelectorAll('.mo-books-grid table')].flatMap((table) => {
+      const text = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect();
+      };
+      const heads = [...table.querySelectorAll('thead th')];
+      return [...table.querySelectorAll('tbody tr')].flatMap((row) => [...row.querySelectorAll('td[data-money]')].flatMap((cell) => {
+        const head = heads[(cell as HTMLTableCellElement).cellIndex]!;
+        if (!cell.textContent) return [];
+        const [h, c] = [text(head), text(cell)];
+        const off = Math.round(Math.min(Math.abs(h.left - c.left), Math.abs(h.right - c.right)));
+        const own = getComputedStyle(cell).unicodeBidi === 'plaintext';
+        return off > 2 || own ? [`${head.textContent}: ${cell.textContent} off ${off} px${own ? ', takes its own direction' : ''}`] : [];
+      }));
+    }));
+    await expect.poll(read, url).toEqual([]);
+  }
+});
+
+for (const lang of ['fr', 'ar']) test(`books tables fit with whole words (${lang})`, async ({ page }) => {
+  await books(page);
+  for (const url of PAGES) {
     await page.goto(`/a/comptabilite/${url}&lang=${lang}`);
     await expect(page.locator('.mo-books-grid td').filter({ hasText: LONG })).toBeVisible();
     for (const width of [375, 700, 768, 1024]) {

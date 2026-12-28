@@ -186,7 +186,7 @@
     border: 0;
     box-shadow: none;
     background: none;
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
     white-space: normal;
     overflow: visible;
     overflow-wrap: anywhere;
@@ -257,7 +257,7 @@
     border: 0;
     box-shadow: none;
     background: none;
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
     white-space: normal;
     overflow: visible;
     overflow-wrap: anywhere;
@@ -550,7 +550,7 @@ html .o-mp-full .o-mp-full__table :is(th, td) {
     padding: 0;
     border: 0;
     background: none;
-    text-align: start;
+    text-align: -webkit-match-parent; text-align: match-parent;
     overflow: visible;
     overflow-wrap: anywhere;
   }

@@ -13,6 +13,8 @@ type Queue = {
   next: Map<number, number>;
   /** Line changes sent by this screen that the screen has not read back yet (by line id). */
   lines: Map<string, Pending>;
+  /** Saves that were refused or lost, counted. */
+  failures: number;
 };
 
 const queues = new Map<string, Queue>();
@@ -21,11 +23,14 @@ let tokens = 0;
 function queueOf(id: string): Queue {
   let q = queues.get(id);
   if (!q) {
-    q = { tail: Promise.resolve(), next: new Map(), lines: new Map() };
+    q = { tail: Promise.resolve(), next: new Map(), lines: new Map(), failures: 0 };
     queues.set(id, q);
   }
   return q;
 }
+
+/** How many saves of this calculation have failed: who must not act on older figures compares two readings. */
+export const failedSaves = (id: string): number => queues.get(id)?.failures ?? 0;
 
 /** The revision to send: the screen's, moved forward through our own saves only. */
 export function ownRevision(id: string, screenRevision: number): number {
@@ -43,7 +48,13 @@ export function queueSave(id: string, screenRevision: number, send: (revision: n
   const q = queueOf(id);
   const job = q.tail.then(async () => {
     const from = ownRevision(id, screenRevision);
-    const to = await send(from);
+    let to: number;
+    try {
+      to = await send(from);
+    } catch (e) {
+      q.failures += 1;
+      throw e;
+    }
     if (to !== from) q.next.set(from, to);
     if (q.next.size > 500) for (const k of [...q.next.keys()].slice(0, 250)) q.next.delete(k);
     return to;

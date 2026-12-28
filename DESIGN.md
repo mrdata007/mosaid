@@ -306,7 +306,7 @@ Component rules:
 - **`DH` and `Mosaid` stay in Latin letters inside Arabic.** They sit in an isolated LTR run (`<Money>`, `<bdi>`, `.mo-money`, `unicode-bidi: isolate`) so the sentence order does not scramble.
 - Arrow or colon between two figures in Arabic scrambles unless each figure is its own isolated run. Put "old, then new" on **separate lines** (done in #413 for « Nouveaux prix dans vos achats »).
 - Customer and product names in Latin script are data. Leave them.
-- Dates: local format `dd/mm/yyyy` (never ISO on screen; #413). Long date uses `ar-MA` / `fr-MA`, Casablanca time zone (`format.ts:30-33`).
+- Dates: local format `dd/mm/yyyy` (never ISO on screen; #413; one exception, the Messages lists: today the time, this year `25/12`, another year in full). Long date uses `ar-MA` / `fr-MA`, Casablanca time zone (`format.ts:30-33`).
 
 ### 6.3 Do not rewrite what people type
 
@@ -365,7 +365,7 @@ The Arabic page is **right to left**, built by mirroring the French boxes in `ap
 | **No "Said"** | the assistant is Mosaid IA |
 | **Contact** | WhatsApp **+212 660 904 166**; written `+212 6 60 90 41 66` in running text (`auth.json:49`); link `https://wa.me/212660904166`; email `contact@mosaid.ma` |
 | **Currency** | `DH` in screens and PDFs, `MAD` only in exports |
-| **Dates** | `dd/mm/yyyy`; never ISO on screen |
+| **Dates** | `dd/mm/yyyy`; never ISO on screen. One exception, the Messages lists: the time today, `25/12` this year, `dd/mm/yyyy` for another year |
 
 French: "vous", formal and warm. Arabic: the same sentence, natural Moroccan standard Arabic, not word for word. Native review of Arabic goes to the owner of the product; give a review sheet, not a guess.
 

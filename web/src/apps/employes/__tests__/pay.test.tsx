@@ -127,7 +127,7 @@ describe('pay tab', { timeout: 60_000 }, () => {
     cleanup();
     const again = renderAt(PAY_EDIT, [failure(payrollEmployeeProfile, 403, 'forbidden_role')]);
     await openTab(again.user);
-    expect(await screen.findByText("Vous n'avez pas le droit de voir ou de modifier la paie.")).toBeInTheDocument();
+    expect(await screen.findByText("Vous n'avez pas le droit de voir ou de modifier la paie. Demandez au propriétaire.")).toBeInTheDocument();
   });
 
   it('payroll.prepare: a lost answer is sent again with the same event id; a changed amount gets a new one', async () => {

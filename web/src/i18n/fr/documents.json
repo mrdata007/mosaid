@@ -128,17 +128,17 @@
     "value_changed": "Cette action a changé. Vérifiez les actions disponibles avant de réessayer.",
     "too_large": "Ce fichier dépasse 25 Mo : il n'a pas été envoyé. Réduisez-le ou divisez-le en plusieurs fichiers.",
     "invalid_file": "Ce type de fichier n'est pas accepté. Fichiers acceptés : PDF, images (JPEG, PNG, WebP), Word (.docx), Excel (.xlsx), texte et CSV.",
-    "quota_exceeded": "L'espace de stockage de la société est plein : rien n'a été enregistré.",
+    "quota_exceeded": "L'espace de stockage de la société est plein : rien n'a été enregistré. Videz la corbeille ou contactez le support.",
     "document_linked": "Ce document est lié à une pièce comptable ou à un marché : il ne peut pas être mis à la corbeille.",
     "invalid_transition": "Ce document est verrouillé ou dans la corbeille, ou il a changé entre-temps : rechargez la page.",
-    "code_taken": "Ce nom est déjà pris à cet endroit.",
-    "not_found": "Ce document n'est plus accessible (déplacé, supprimé ou droits modifiés).",
-    "forbidden": "Vous pouvez consulter ici, mais pas modifier.",
+    "code_taken": "Ce nom est déjà pris à cet endroit. Choisissez un autre nom.",
+    "not_found": "Ce document n'est plus accessible (déplacé, supprimé ou droits modifiés). Rechargez la page.",
+    "forbidden": "Vous pouvez consulter ici, mais pas modifier. Demandez au propriétaire.",
     "read_only": "Le compte de la société est en lecture seule : vous pouvez consulter et télécharger, mais pas modifier.",
     "network": "Pas de réponse du serveur. Rien n'est perdu : réessayez.",
     "identity_document_type_required": "Sélectionnez le type de la pièce d’identité. Pour un document existant, indiquez son type dans les détails avant de charger une nouvelle version.",
     "invalid_event": "Cette action a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
-    "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
+    "unsupported": "Cet appareil ne peut pas envoyer de fichier. Utilisez un autre appareil.",
     "other": "L'action n'a pas abouti. Rechargez la page et vérifiez."
   },
   "inspector": {
@@ -210,7 +210,7 @@
     "more": "{{shown}} documents affichés sur {{count}} : les autres sont dans Documents.",
     "downloadNamed": "Télécharger {{name}}",
     "refusal": {
-      "not_found": "Cette fiche n'est plus accessible (supprimée ou droits modifiés) : rien n'a été joint.",
+      "not_found": "Cette fiche n'est plus accessible (supprimée ou droits modifiés) : rien n'a été joint. Rechargez la page.",
       "invalid_transition": "Cette fiche est fermée ou a changé entre-temps : rechargez la page, rien n'a été joint."
     }
   },
@@ -365,7 +365,7 @@
     },
     "errors": {
       "transition": "Action impossible : un espace système ne peut pas être déplacé, un espace ne peut pas être placé sous lui-même, et une catégorie d'étiquettes ne peut pas être supprimée ici.",
-      "codeTaken": "Un espace ou une catégorie porte déjà ce nom à cet endroit.",
+      "codeTaken": "Un espace ou une catégorie porte déjà ce nom à cet endroit. Choisissez un autre nom.",
       "invalidEvent": "Cette action a peut-être déjà été enregistrée : rechargez la page et vérifiez."
     },
     "smart": {
@@ -423,7 +423,7 @@
     "errors": {
       "range": "Rien n'a été modifié : saisissez un nombre entier de jours, de 7 à 3650.",
       "forbidden_role": "Seul le propriétaire peut modifier ce réglage.",
-      "pin_required": "Code PIN non saisi : rien n'a été modifié."
+      "pin_required": "Code PIN non saisi : rien n'a été modifié. Recommencez et saisissez le code."
     },
     "sheets": "Feuilles de calcul",
     "sheetsDesc": "Centraliser vos feuilles de calcul",

@@ -4,6 +4,7 @@ import { apiBase } from '../../api/transport';
 
 const clock = moroccoFormat('fr-MA', { hour: '2-digit', minute: '2-digit', hour12: false });
 const shortDay = moroccoFormat('fr-MA', { day: '2-digit', month: '2-digit' });
+const fullDay = moroccoFormat('fr-MA', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /** An open Messages screen asks "anything new?" this often; the bar's counter less often. */
 export const LIVE_MS = 3_000;
@@ -14,10 +15,12 @@ export const DELETE_MS = 24 * 3600_000;
 
 export const timeOf = (iso: string): string => clock(new Date(iso));
 
-/** In the list: the time today, else the day. */
+/** In the lists (DESIGN.md, Dates): the time today, « 25/12 » this year, the full date for another year. */
 export function listTime(iso: string, now: Date): string {
   const at = new Date(iso);
-  return moroccoDay(at) === moroccoDay(now) ? clock(at) : shortDay(at);
+  const day = moroccoDay(at);
+  if (day === moroccoDay(now)) return clock(at);
+  return day.slice(0, 4) === moroccoDay(now).slice(0, 4) ? shortDay(at) : fullDay(at);
 }
 
 export const fileUrl = (fileId: string): string => `${apiBase()}/v1/files/${encodeURIComponent(fileId)}`;

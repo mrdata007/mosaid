@@ -321,7 +321,7 @@ export function DossierPage() {
   let body;
   if (id === null) body = <Empty help={label(mk('dossier.notFound'))} />;
   else if (q.isPending) body = <Loading rows={6} />;
-  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (q.isError) body = <ErrorState back={C_BASE} error={q.error} onRetry={() => void q.refetch()} />;
   else body = <DossierBody d={q.data} />;
   return (
     <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'} data-back-beside="">

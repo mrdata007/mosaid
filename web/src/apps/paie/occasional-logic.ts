@@ -1,6 +1,7 @@
 // W4-4 Paiements occasionnels: the pure helpers of the screen (no React). Every amount the screen keeps is the server's;
 // the preview before "Préparer" uses the contract's golden arithmetic (occasionalWithholding), the same rule as the
 // database, and says the server computes the real one.
+import { isolated } from '../../i18n/format';
 import { moroccoDay, occasionalWithholding } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { normalizeDigits } from '../../views/form/parse';
@@ -55,7 +56,7 @@ export function occasionalRateKey(year: number): 'occ.rate' | 'occ.rate2027' {
 
 /** "30 %" / "30,5 %" from basis points. */
 export function ratePercent(bp: number): string {
-  return `${String(bp / 100).replace('.', ',')} %`;
+  return isolated(`${String(bp / 100).replace('.', ',')} %`);
 }
 
 /** The file name the server gave (Content-Disposition), only a Mosaid one. */

@@ -72,6 +72,8 @@
     border-color var(--mo-fast, 120ms) var(--mo-ease, ease),
     background-color var(--mo-fast, 120ms) var(--mo-ease, ease),
     box-shadow var(--mo-fast, 120ms) var(--mo-ease, ease);
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 :where(select:not([multiple]):not([size]):not(.o-desk-position select)):dir(rtl) {

@@ -308,7 +308,7 @@ function FolderPage({ id }: { id: string }) {
   const root: Crumb = { label: label(a.action.titleKey), to: FOLDERS_PATH };
   if (q.isPending || q.isError) {
     return (
-      <Page crumbs={[root, { label: NONE }]}>{q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <Loading rows={8} />}</Page>
+      <Page crumbs={[root, { label: NONE }]}>{q.isError ? <ErrorState back={FOLDERS_PATH} error={q.error} onRetry={() => void q.refetch()} /> : <Loading rows={8} />}</Page>
     );
   }
   const f = q.data;

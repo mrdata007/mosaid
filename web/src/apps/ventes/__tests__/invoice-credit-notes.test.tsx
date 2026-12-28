@@ -190,7 +190,7 @@ describe('an invoice with a posted credit note', () => {
     expect(rows).toEqual([
       ['Total HT', 1_000_000],
       ['TVA', 200_000],
-      ['Montant TTC', 1_200_000],
+      ['Total TTC', 1_200_000],
       ['Acompte FA-2026-0013 du 01/12/2026', -360_000],
       ['Net à payer', 840_000],
       ['Avoir AV-2026-0001 du 16/12/2026', -120_000],
@@ -202,7 +202,7 @@ describe('an invoice with a posted credit note', () => {
     // the bounced cheque (released) pays nothing and is not listed; from either total the lines come down to 4 650,00
     const less = [/^Avoir/, /^Payé/, /^Retenue/];
     expect(addUp(rows, 'Net à payer', less)).toBe(465_000);
-    expect(addUp(rows, 'Montant TTC', [/^Acompte/, ...less])).toBe(465_000);
+    expect(addUp(rows, 'Total TTC', [/^Acompte/, ...less])).toBe(465_000);
     // a button for each credit note
     expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
     expect(creditButton(2)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV2}`);

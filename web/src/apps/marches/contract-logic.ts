@@ -155,7 +155,7 @@ export interface TermsDraft {
   paymentDecree: boolean;
 }
 
-const pctInput = (bp: number | null) => (bp === null ? '' : bpText(bp).replace(' %', ''));
+const pctInput = (bp: number | null) => (bp === null ? '' : String(bp / 100).replace('.', ','));
 const pmInput = (m: number | null) => (m === null ? '' : perMilleText(m).replace(' ‰', ''));
 const intInput = (n: number | null) => (n === null ? '' : String(n));
 

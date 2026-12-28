@@ -186,7 +186,7 @@ describe('Envoyer par e-mail — a quote', () => {
     expect(box).toBeChecked();
     // empty address: refused on the screen, nothing sent
     await user.click(sendButton(dialog));
-    expect(await within(dialog).findByText("Cette adresse e-mail n'est pas valide.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Cette adresse e-mail n'est pas valide. Corrigez-la.")).toBeInTheDocument();
     expect(sends()).toHaveLength(0);
     await user.type(within(dialog).getByLabelText('E-mail du client'), 'nouveau@exemple.ma');
     await user.click(sendButton(dialog));
@@ -226,7 +226,7 @@ describe('Envoyer par e-mail — a quote', () => {
     await user.clear(to);
     await user.type(to, 'pas-une-adresse');
     await user.click(sendButton(dialog));
-    expect(await within(dialog).findByText("Cette adresse e-mail n'est pas valide.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Cette adresse e-mail n'est pas valide. Corrigez-la.")).toBeInTheDocument();
     expect(sends()).toHaveLength(0);
     await user.clear(to);
     await user.type(to, 'autre@exemple.ma');

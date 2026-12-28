@@ -219,7 +219,7 @@ describe('Arabic language switch & RTL direction', () => {
     await user.click(arabic);
     await waitFor(() => expect(arabic).toHaveAttribute('aria-pressed', 'true'));
     expect(storedLanguage()).toBe('ar');
-    expect(await screen.findByText('تعذر حفظ لغة رسائل البريد الإلكتروني.')).toBeInTheDocument();
+    expect(await screen.findByText('تعذر حفظ لغة رسائل البريد الإلكتروني. أعد المحاولة.')).toBeInTheDocument();
   });
 
   it('A7: Arabic plurals handle zero, one, two, few (3-10), many (11-99) and other (100+) naturally', async () => {
