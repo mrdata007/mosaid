@@ -98,7 +98,7 @@ const actionsOf = (nodes: MenuNode[]): string[] => nodes.flatMap((n) => [...(n.a
 
 describe('menus and direct URLs', () => {
   const granted = (tier: Tier | undefined) => new Set([
-    ...MONEY, 'bank.view', 'ledger.view', 'vat.view', 'sites.view_all', 'finance:enabled', 'finance:cash',
+    ...MONEY, 'bank.view', 'ledger.view', 'vat.view', 'sites.view_all', 'finance:enabled', 'finance:cash', 'finance:taxSocial',
     ...(tier === 'atelier' ? [planLockedToken('pro'), planLockedToken('marches')] : tier === 'pro' ? [planLockedToken('marches')] : []),
   ]);
 
@@ -211,7 +211,7 @@ describe('Mosaid IA panel', () => {
 
 describe('while the plan is not known (plan.status pending or failed): fail closed for the forecast only', () => {
   it('menus: the forecast entries are absent, the other Pro screens keep their rule (shown)', () => {
-    const g = new Set([...MONEY, 'bank.view', 'ledger.view', 'vat.view', 'sites.view_all', 'finance:enabled', 'finance:cash', planLockedToken('unknown')]);
+    const g = new Set([...MONEY, 'bank.view', 'ledger.view', 'vat.view', 'sites.view_all', 'finance:enabled', 'finance:cash', 'finance:taxSocial', planLockedToken('unknown')]);
     const compta = actionsOf(visibleMenu(COMPTABILITE, g));
     expect(compta).not.toContain('tresorerie-previsionnelle');
     expect(compta).toEqual(expect.arrayContaining(['portefeuille', 'remises']));

@@ -82,7 +82,7 @@ export async function scrollFixtures(page: Page) {
   const admin = adminServer();
   const sales = wholesaleServer({ create: base.find(e => e.op === quotesCreate)!, update: base.find(e => e.op === quotesUpdate)! });
   const entries: FixtureEntry[] = [
-    fixture(moneyDirectorAccess, { enabled: true, owner: true, weekly: true, receivables: true, exposure: true, cash: true }),
+    fixture(moneyDirectorAccess, { enabled: true, owner: true, weekly: true, receivables: true, exposure: true, cash: true, taxSocial: true }),
     fixture(installAppStatus, { available: true, on: false, isOwner: true }),
     fixture(textChatStatus, { available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: false }),
     fixture(voiceChatStatus, { available: false, on: false, isOwner: true, monthSecondsLeft: 0, daySecondsLeft: 0, busy: false, budgetBlocked: false }),

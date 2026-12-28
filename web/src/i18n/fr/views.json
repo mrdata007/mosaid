@@ -7,12 +7,6 @@
       "other": "Demandez au propriétaire du compte de les activer.",
       "link": "Ouvrir le réglage"
     },
-    "packScope": {
-      "title": "Cet écran ne s’ouvre que lorsque les chantiers sont activés.",
-      "owner": "Il concerne toute l’entreprise : activez les chantiers dans les paramètres pour l’ouvrir. Rien n’a été supprimé.",
-      "other": "Demandez au propriétaire du compte de les activer.",
-      "link": "Ouvrir le réglage"
-    },
     "payroll": {
       "title": "La paie est désactivée pour votre entreprise.",
       "owner": "Activez-la dans les paramètres pour ouvrir cet écran.",
