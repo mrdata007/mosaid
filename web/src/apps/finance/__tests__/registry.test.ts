@@ -1,3 +1,4 @@
+import { CONSTRUCTION_PACK_CODES } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
 import { PERMISSION_CODES } from '../../permissions';
 import { APPS, findAction, firstAction, grantsAction, grantsApp, visibleApps, visibleMenu } from '../../registry';
@@ -44,12 +45,15 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, full, true)).toEqual([]);
   });
 
-  it('requires both Finance cash and VAT access for the fiscal view', () => {
+  it('opens the fiscal view on the server\'s own answer and VAT access, never on a construction code', () => {
     const action = FINANCE.actions.fiscalite!;
-    expect(grantsAction(new Set(['finance:cash']), action)).toBe(false);
+    expect(grantsAction(new Set(['finance:taxSocial']), action)).toBe(false);
     expect(grantsAction(new Set(['vat.view']), action)).toBe(false);
-    expect(grantsAction(new Set(['finance:cash', 'vat.view']), action)).toBe(false);
-    const all = new Set(['finance:enabled', 'finance:cash', 'vat.view', 'sites.view_all']);
+    // Cash and VAT without the server's yes (a role that does not see every site): closed, with or without the pack.
+    expect(grantsAction(new Set(['finance:cash', 'vat.view', 'sites.view_all']), action)).toBe(false);
+    // The construction pack takes its codes out of me.permissions: no page of Finance may ask for one.
+    for (const a of Object.values(FINANCE.actions)) expect(a.needs.filter(c => CONSTRUCTION_PACK_CODES.includes(c))).toEqual([]);
+    const all = new Set(['finance:enabled', 'finance:cash', 'finance:taxSocial', 'vat.view']);
     expect(grantsAction(all, action)).toBe(true);
     expect(firstAction(FINANCE, all)).toBe('tresorerie');
     expect(findAction(APPS, 'finance', 'fiscalite', true)).toBeNull();
