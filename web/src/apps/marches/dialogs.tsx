@@ -21,6 +21,7 @@ import { grants } from '../permissions';
 import { allReady, deadlinePassed, localText, noteOk, openingPending, parseLocalText, parseWhole, wonInput, type Tender } from './logic';
 import { ReadyList, useGate } from './panels';
 import { LocalInput, mk, mt, Refusal, Row, useWrite } from './ui';
+import { DEPOSIT, TENDER } from './refusals';
 
 export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
   const label = useLabel();
@@ -104,7 +105,7 @@ export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
           )}
         </>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={DEPOSIT} />
     </Dialog>
   );
 }
@@ -148,7 +149,7 @@ export function LostDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
           {label(mk('lost.invalid'))}
         </p>
       )}
-      <Refusal error={w.error} texts={resultTexts(rec)} />
+      <Refusal error={w.error} keys={TENDER} texts={resultTexts(rec)} />
     </Dialog>
   );
 }
@@ -223,7 +224,7 @@ export function WonDialog({ rec, onClose }: { rec: Tender; onClose: () => void }
           {label(mk(`won.${bad}`))}
         </p>
       )}
-      <Refusal error={w.error} texts={resultTexts(rec)} />
+      <Refusal error={w.error} keys={TENDER} texts={resultTexts(rec)} />
     </Dialog>
   );
 }

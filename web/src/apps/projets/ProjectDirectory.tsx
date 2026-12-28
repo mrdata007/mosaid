@@ -1,4 +1,5 @@
 // Bureau directory, project cards and filter bars for Projets (cards + list share the same action state).
+import { isolated } from '../../i18n/format';
 import type { projectsList } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -101,7 +102,7 @@ export function ProjectCard({ row, initials, onOpen }: {
             </strong>
           </span>
           {pct !== null && (
-            <ProgressBar value={pct} max={100} label={`${t('directory.hours')} ${pct}%`} />
+            <ProgressBar value={pct} max={100} label={`${t('directory.hours')} ${isolated(`${pct}%`)}`} />
           )}
           {row.health && (
             <span className="o-pj-project-card__health">

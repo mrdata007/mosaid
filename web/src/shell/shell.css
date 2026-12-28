@@ -635,6 +635,8 @@ html[data-customer] .o-home__group { inline-size: 100%; }
   margin: 0;
   font: inherit;
   color: inherit;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-breadcrumbs a {
@@ -821,6 +823,8 @@ html[data-customer] .o-home__group { inline-size: 100%; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .design-heading .o-navbar__brand {
@@ -839,6 +843,8 @@ html[data-customer] .o-home__group { inline-size: 100%; }
   white-space: nowrap;
   color: inherit;
   font: inherit;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .design-company {

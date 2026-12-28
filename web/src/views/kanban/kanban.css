@@ -49,6 +49,9 @@
   color: var(--o-color-text-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
+  > bdi:only-child { unicode-bidi: normal; }
 }
 
 .o-kanban__amount {
@@ -70,6 +73,8 @@
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 /* the written activity ("Activité planifiée") is never removed: when it does not fit beside the number and the date it
@@ -84,6 +89,8 @@
   max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-kanban__activity {
@@ -132,6 +139,8 @@
   color: var(--o-color-text-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-kanban__column-count {
@@ -254,6 +263,9 @@
   line-height: var(--o-kanban-subline-line);
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
+  > bdi:only-child { unicode-bidi: normal; }
 }
 
 /* Partner card counters (K-01: sales, invoices), bottom start; the subline's size, in the link colour as the reference's. */
@@ -332,6 +344,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
+  > bdi:only-child { unicode-bidi: normal; }
 }
 
 .o-kanban__star {
@@ -358,7 +373,7 @@ html[data-customer] :is(.o-kanban__title, .o-kanban__column-title) {
   white-space: normal;
   overflow-wrap: break-word;
   unicode-bidi: plaintext;
-  text-align: match-parent;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 /* "start" of a French name is the left in a mirrored page, away from its picture (and match-parent does not take):
    one physical side, on purpose */

@@ -41,6 +41,9 @@ import { PICKING_STATE, refusalText, type Receipt } from './receptions';
 import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:supplierReturns.${s}` as LabelKey;
+
+/** A supplier return comes back on a reception voucher, not on a delivery note. */
+const supplierReturnText = (e: unknown) => (stockRefusal(e) === 'over_returned' ? i18n.t('errors.over_returned_receipt', { ns: 'inventaire' }) : refusalText(e));
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -243,7 +246,7 @@ function SupplierReturnDialog({ receiptId, defaultLocationId, onClose }: { recei
       navigate(`/a/inventaire/retours-fournisseurs/${returnId}`);
     } catch (e) {
       event.afterFailure(stockRefusal(e));
-      setMessage(refusalText(e));
+      setMessage(supplierReturnText(e));
     } finally {
       setBusy(false);
     }
@@ -386,7 +389,7 @@ export async function saveSupplierReturn(client: ApiClient, d: SrDraft, rec: Sup
 }
 
 const SR_ERRORS = {
-  over_returned: 'inventaire:errors.over_returned',
+  over_returned: 'inventaire:errors.over_returned_receipt',
   insufficient_stock: 'inventaire:errors.insufficient_stock',
   batch_required: 'inventaire:errors.batch_required',
   document_linked: 'inventaire:errors.document_linked',
@@ -414,7 +417,7 @@ function CancelSupplierReturnDialog({ rec, onClose }: { rec: SupplierReturn; onC
       toast.success(label(k('cancelled')));
       onClose();
     } catch (e) {
-      setMessage(refusalText(e));
+      setMessage(supplierReturnText(e));
     } finally {
       setBusy(false);
     }

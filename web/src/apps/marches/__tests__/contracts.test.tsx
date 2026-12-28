@@ -318,7 +318,7 @@ describe('M-MP-31 décompte', () => {
     await user.click(within(d).getByRole('button', { name: 'Créer la facture' }));
     await screen.findByLabelText(/^Code PIN/);
     await user.click(screen.getAllByRole('button', { name: 'Annuler' }).at(-1)!);
-    await screen.findByText("Code PIN non confirmé : rien n'a été enregistré.");
+    await screen.findByText("Code PIN non confirmé : rien n'a été enregistré. Recommencez et saisissez le code.");
     expect(calls(decomptesCreateInvoice.name)).toHaveLength(1);
   });
 

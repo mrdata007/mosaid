@@ -78,7 +78,7 @@
   },
   "again": {
     "network": "Toujours pas de réseau. La saisie reste gardée.",
-    "refused": "Mosaid a encore refusé cette saisie."
+    "refused": "Mosaid a encore refusé cette saisie. Vérifiez-la."
   },
   "copy": {
     "title": "Ce que ce téléphone garde",

@@ -53,8 +53,10 @@ for (const lang of ['fr', 'ar'] as const) {
     } else {
       for (const selector of ['th', 'td']) {
         const cells = table.locator(selector);
+        // a name cell is cut at its own end, so it says the page's side by name; the headings say "start"
+        const edge = selector === 'th' ? 'start' : rtl ? 'right' : 'left';
         expect(await cells.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).textAlign)))
-          .toEqual(['start', 'start', 'end', 'start', 'end']);
+          .toEqual([edge, edge, 'end', edge, 'end']);
         for (const i of [2, 4]) await expect(cells.nth(i)).toHaveCSS('font-variant-numeric', 'tabular-nums');
       }
       expect(await table.locator('tbody tr').evaluate(n => n.getBoundingClientRect().height)).toBeGreaterThanOrEqual(36);

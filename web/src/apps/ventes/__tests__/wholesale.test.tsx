@@ -356,6 +356,24 @@ describe('screens', () => {
     }));
   });
 
+  it('Enregistrer pressed at once after a quantity, before the price was even asked: the new quantity\u2019s price is saved', async () => {
+    const { user, calls, transport } = renderAt('/a/ventes/devis/new');
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
+    await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), TABLE_UNIT_CODE + '{Enter}');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('100,00'));
+    const delayed = delayPriceResponse(transport);
+    const qty = screen.getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '10');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(calls('quotes.create')).toHaveLength(0);
+    delayed.release();
+    await waitFor(() => expect(calls('quotes.create')[0]?.input).toMatchObject({ lines: [{ qty: 10, unitPriceCentimes: 9000 }] }));
+    expect(calls('quotes.create')).toHaveLength(1);
+  });
+
   it.each(['catalog', 'manual'] as const)('reopens a saved %s line and submits the correct price for ten units', async (source) => {
     const { user, calls, sales, router, transport } = renderAt('/a/ventes/devis/new');
     const price = () => screen.getByRole('textbox', { name: 'Prix unitaire 1' });

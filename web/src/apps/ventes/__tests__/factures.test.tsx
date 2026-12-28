@@ -698,7 +698,7 @@ describe('V5 screens', () => {
     await user.clear(first);
     await user.type(first, '5');
     await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
-    await within(dlg).findByText('Une quantité dépasse celle de la facture.');
+    await within(dlg).findByText('Une quantité dépasse celle de la facture. Réduisez-la.');
     expect(calls('credit_notes.create')).toHaveLength(0);
     await user.clear(first);
     await user.type(first, '1');

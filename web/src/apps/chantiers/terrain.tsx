@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // Sur le chantier (M-CW-30): the site chief's page, phone width first (Ali 19: same look, big clear buttons, icon
 // + short word, few choices). ?p=<projectId> = one site (the only one opens by itself); three buttons: Demander
 // (M-CW-22), Demandes (this site's requests), Stock (the site store, Utilisé / Compter for a stock.post holder).
@@ -43,12 +44,13 @@ export function TerrainPage() {
 
 function SiteHome({ projectId, view }: { projectId: string; view: TerrainView | null }) {
   const label = useLabel();
+  const { t } = useTranslation();
   const granted = usePermissions();
   const navigate = useNavigate();
   const q = useOp(chantiersGet, { projectId });
   if (q.isPending) return <Loading rows={4} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (!q.data) return <Empty title={label(ck('terrain.notFoundTitle'))} help={label(ck('terrain.notFoundHelp'))} />;
+  if (!q.data) return <Empty title={label(ck('terrain.notFoundTitle'))} help={label(ck('terrain.notFoundHelp'))} secondary={{ label: t('creation.back', { ns: 'views' }), onClick: () => void navigate('/a/chantiers/terrain') }} />;
   const s = q.data;
   const open = !s.archived && s.projectStatus !== 'closed' && s.projectStatus !== 'cancelled';
   return (

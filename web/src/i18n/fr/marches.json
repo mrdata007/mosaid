@@ -256,7 +256,7 @@
     "help": "Collez le lien de l'avis, puis saisissez ce que dit l'avis.",
     "urlPlaceholder": "https://www.marchespublics.gov.ma/…",
     "urlHint": "Seulement le portail marchespublics.gov.ma.",
-    "urlInvalid": "Ce lien n'est pas un lien du portail marchespublics.gov.ma.",
+    "urlInvalid": "Ce lien n'est pas un lien du portail marchespublics.gov.ma. Copiez le lien de l'avis sur le portail.",
     "submit": "Créer",
     "urlInfo": "Le lien est enregistré, mais jamais ouvert par Mosaid."
   },
@@ -527,10 +527,10 @@
     "submitNone": "Ajouter",
     "done": "Lignes ajoutées.",
     "error": {
-      "designation": "Ligne {{row}} : la désignation manque.",
-      "quantity": "Ligne {{row}} : la quantité n'est pas un nombre positif.",
-      "price": "Ligne {{row}} : le prix n'est pas un montant.",
-      "rate": "Ligne {{row}} : la TVA n'est pas un taux (0 à 100).",
+      "designation": "Ligne {{row}} : la désignation manque. Ajoutez-la.",
+      "quantity": "Ligne {{row}} : la quantité n'est pas un nombre positif. Corrigez-la.",
+      "price": "Ligne {{row}} : le prix n'est pas un montant. Corrigez-le.",
+      "rate": "Ligne {{row}} : la TVA n'est pas un taux (0 à 100). Corrigez-la.",
       "tooMany": "Plus de 500 lignes : collez-les en plusieurs fois."
     },
     "info": "Copiez les lignes depuis le tableur. Une ligne avec seulement une désignation devient une section."
@@ -574,39 +574,39 @@
   "done": "Fait.",
   "errors": {
     "network": "Pas de réponse du serveur. Vérifiez la connexion puis réessayez.",
-    "pin": "Code PIN non confirmé : rien n'a été enregistré.",
-    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
-    "forbidden_role": "Vous n'avez pas l'autorisation pour cette action. La personne qui a demandé une vérification ne peut pas l'approuver elle-même.",
+    "pin": "Code PIN non confirmé : rien n'a été enregistré. Recommencez et saisissez le code.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action. Demandez au propriétaire.",
+    "forbidden_role": "Vous n'avez pas l'autorisation pour cette action. Demandez au propriétaire.",
     "tender_not_ready": "L'offre n'est pas prête : consultez la liste « Prêt à déposer ? ».",
     "check_not_ready": "Pour demander la vérification, il faut une date limite et un prix sur chaque ligne du bordereau.",
-    "check_required": "Il manque une vérification : celle de l'offre ou celle de la caution (consultez « Prêt à déposer ? »).",
+    "check_required": "Il manque une vérification. Demandez-la au Vérificateur, puis recommencez.",
     "deadline_passed": "La date limite est passée : notez l'heure du dépôt (avant la date limite), un motif et le reçu du portail.",
-    "already_decided": "Cet appel d'offres a déjà été déposé ou clos : il ne peut plus être modifié.",
-    "invalid_transition": "Ce changement d'étape n'est pas possible.",
+    "already_decided": "Déjà traité ou clos : plus de modification possible. Rechargez la page.",
+    "invalid_transition": "Ce changement n'est pas possible dans l'état actuel. Rechargez la page.",
     "closed_stage": "Les étapes Déposé, Gagné et Perdu se règlent avec les boutons de la fiche, pas par glisser-déposer.",
-    "duplicate_document": "Cet avis est déjà suivi (même lien du portail).",
-    "code_taken": "Ce numéro est déjà pris.",
-    "document_linked": "Ce lot a des lignes, des pièces ou une caution : il ne peut pas être supprimé.",
-    "invalid_date": "Date refusée : une date limite doit être dans le futur, et l'heure du dépôt ne peut pas être après maintenant.",
+    "duplicate_document": "Cet élément existe déjà. Vérifiez la liste avant d'en ajouter un autre.",
+    "code_taken": "Ce numéro est déjà pris. Saisissez un autre numéro.",
+    "document_linked": "Cet élément est lié à d'autres : il ne peut pas être supprimé. Détachez-les d'abord.",
+    "invalid_date": "Cette date n'est pas acceptée. Corrigez-la.",
     "invalid_rate": "Ce taux de TVA n'est pas dans la liste de la société.",
     "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % s'appliquent.",
     "decompteVatRetired": "Ce marché porte un taux de TVA qui n'est plus en vigueur depuis le 1er janvier 2026 (seuls 20 %, 10 % et 0 %) : le décompte et sa facture seraient refusés. Si c'est le taux de TVA de la révision, changez-le dans l'onglet Conditions. Si c'est une ligne du bordereau du marché, elle ne peut pas être modifiée dans Mosaid : contactez le support Mosaid.",
-    "invalid_amount": "Montant refusé.",
+    "invalid_amount": "Ce montant n'est pas accepté. Corrigez-le.",
     "invalid_event": "Demande refusée : une information manque ou n'est pas valide. Vérifiez les champs (si vous aviez déjà envoyé, rechargez la page).",
     "no_estimate": "Pas d'historique de coût pour ce produit.",
-    "not_found": "Introuvable (ou vous n'y avez pas accès).",
-    "too_large": "Fichier trop volumineux (25 Mo maximum).",
+    "not_found": "Introuvable : supprimé, ou vous n'y avez plus accès. Rechargez la page.",
+    "too_large": "Fichier trop volumineux (25 Mo maximum). Choisissez un fichier plus petit.",
     "other": "Une erreur est survenue. Réessayez.",
     "activate_missing": "Pour activer : la banque, la référence et la date d'émission doivent être enregistrées.",
     "invalid_amount_caution": "Le montant n'est pas celui demandé par l'avis : indiquez le motif.",
-    "guarantee_decided": "Cette caution ne peut plus être modifiée.",
+    "guarantee_decided": "Cette caution ne peut plus être modifiée. Rechargez la page.",
     "terms_incomplete": "Les conditions du marché ne sont pas toutes remplies (onglet Conditions).",
     "revision_rate_missing": "Ce marché n'a pas de « TVA de la révision » : renseignez-la dans l'onglet Conditions avant de saisir une révision des prix. Rien n'a été enregistré.",
     "cumulative_decrease": "Une quantité cumulée est inférieure à celle du décompte précédent.",
     "totals_mismatch": "Le net saisi ne correspond pas aux chiffres du maître d'ouvrage saisis : rien n'a été enregistré. Vérifiez le décompte papier et les quantités.",
     "negative_instalment": "Le montant de la période est négatif à un taux de TVA : la facture ne peut pas être créée (il faut un avoir).",
-    "contract_number_taken": "Ce numéro de marché est déjà pris.",
-    "invalid_date_contract": "Date refusée.",
+    "contract_number_taken": "Ce numéro de marché est déjà pris. Saisissez un autre numéro.",
+    "invalid_date_contract": "La date de notification de l'approbation ne peut pas être dans le futur. Corrigez-la.",
     "ai_unavailable": "L'IA n'est pas disponible sur ce serveur pour le moment. Réessayez plus tard.",
     "ai_disabled": "L'IA n'est pas activée pour votre société.",
     "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
@@ -615,9 +615,39 @@
     "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes.",
     "too_many": "20 alertes maximum : supprimez-en une.",
     "invalid_event_contract": "Demande refusée : choisissez le client maître d'ouvrage et vérifiez les champs.",
-    "invalid_date_issued": "La date d'émission ne peut pas être dans le futur.",
-    "buyer_decided": "Le marché est déjà créé : son client ne peut plus être modifié ici.",
-    "buyer_not_found": "Ce client est introuvable ou archivé."
+    "invalid_date_issued": "La date d'émission ne peut pas être dans le futur. Corrigez-la.",
+    "buyer_decided": "Le marché est déjà créé : son client ne peut plus être modifié ici. Rechargez la page.",
+    "buyer_not_found": "Ce client est introuvable ou archivé. Choisissez-en un autre.",
+    "invalid_quantity": "Une quantité n'est pas acceptée. Corrigez-la.",
+    "period_locked": "Ce mois comptable est verrouillé. Choisissez une date dans un mois ouvert.",
+    "year_closed": "Cet exercice est clôturé. Choisissez une date dans un exercice ouvert.",
+    "rule_missing": "Une règle comptable manque : rien n'a été enregistré. Contactez l'équipe Mosaid.",
+    "project_closed": "Ce projet est clôturé ou annulé. Rouvrez-le d'abord.",
+    "stale": "Quelqu'un a modifié cet élément entre-temps. Rechargez la page.",
+    "tender_decided": "Cet appel d'offres a déjà été déposé ou clos : il ne peut plus être modifié. Rechargez la page.",
+    "tender_duplicate": "Cet avis est déjà suivi (même lien du portail). Ouvrez-le dans la liste des appels d'offres.",
+    "deadline_future": "La date limite doit être dans le futur. Corrigez-la.",
+    "deposit_date": "L'heure du dépôt ne peut pas être après maintenant. Corrigez-la.",
+    "tender_check": "Il manque une vérification : celle de l'offre ou celle de la caution. Consultez « Prêt à déposer ? ».",
+    "lot_linked": "Ce lot a des lignes, des pièces ou une caution : retirez-les avant de le supprimer.",
+    "name_taken": "Ce nom est déjà pris. Saisissez un autre nom.",
+    "contract_closed": "Ce marché est clos : il ne peut plus être modifié. Rechargez la page.",
+    "contract_step_date": "Date refusée : ni dans le futur, ni avant l'étape précédente du marché (notification, commencement, réception provisoire). Corrigez-la.",
+    "provisional_first": "Enregistrez d'abord la réception provisoire.",
+    "period_order": "La fin doit être après le début. Corrigez les dates.",
+    "attachement_locked": "Cet attachement n'est plus un brouillon. Rechargez la page.",
+    "decompte_period": "La période doit finir après celle du décompte précédent. Corrigez la date.",
+    "decompte_locked": "Ce décompte n'est plus un brouillon. Rechargez la page.",
+    "approval_date": "La date d'approbation ne peut pas être dans le futur. Corrigez-la.",
+    "approval_state": "Ce décompte n'attend pas d'approbation. Rechargez la page.",
+    "clock_date": "Date refusée : pas dans le futur, une date ne précède pas le dépôt, et les suspensions ne se chevauchent pas. Corrigez les dates.",
+    "clock_state": "Ce décompte n'est pas encore facturé. Créez d'abord sa facture.",
+    "amendment_locked": "Ce marché est clos ou cet avenant est déjà approuvé. Rechargez la page.",
+    "contract_guarantee_duplicate": "Cette caution existe déjà. Vérifiez la liste des cautions du marché.",
+    "contract_guarantee_amount": "Montant refusé : saisissez un montant supérieur à 0 ; s'il diffère du montant prévu par le marché, indiquez le motif.",
+    "contract_guarantee_decided": "Cette caution ne peut plus être modifiée. Rechargez la page.",
+    "terminate_state": "Ce marché ne peut pas être résilié dans son état actuel. Rechargez la page.",
+    "tender_not_won": "Le marché se crée seulement après le résultat « Gagné ». Rechargez la page."
   },
   "guaranteeForm": {
     "caution_bancaire": "Caution bancaire",
@@ -1239,7 +1269,7 @@
     "releaseAmount": "Montant à libérer :",
     "releaseDate": "Date de libération",
     "releaseDone": "Retenue de garantie libérée.",
-    "alreadyReleased": "Cette retenue a déjà été libérée.",
+    "alreadyReleased": "Cette retenue a déjà été libérée. Rechargez la page.",
     "invoiceNotPosted": "La facture doit être comptabilisée avant de libérer la retenue.",
     "invalidReleaseDate": "Choisissez une date entre la date de la facture et aujourd’hui.",
     "releaseNotFound": "Cette retenue n’est plus disponible.",
@@ -1254,7 +1284,7 @@
     "stoppedSince": "Dernière mise à jour complète le {{at}}.",
     "stopReasonLine": "Motif : {{reason}}.",
     "halted": "Trois nuits de suite refusées : une vérification est nécessaire avant la reprise.",
-    "statusError": "État de l’import indisponible.",
+    "statusError": "État de l’import indisponible. Rechargez la page.",
     "stopReason": {
       "robots_unreadable": "les règles du portail sont illisibles",
       "robots_disallowed": "le portail n’autorise plus la lecture",
@@ -1767,7 +1797,7 @@
       "cautionsNoCeiling": "{{blocked}} TTC — plafond non défini dans votre profil",
       "toSetUp": "dont {{amount}} à constituer",
       "headroom": "Marge : {{amount}}",
-      "error": "Les alertes n’ont pas pu être chargées."
+      "error": "Les alertes n’ont pas pu être chargées. Rechargez la page."
     },
     "setup": {
       "title": "Configurez votre profil de recherche",
@@ -1912,7 +1942,7 @@
       "addWord": "Ajouter des mots à {{name}} (séparés par des virgules)",
       "add": "Ajouter",
       "removeWord": "Retirer {{word}}",
-      "wordRefused": "Mot refusé (3 à 60 lettres) : {{words}}",
+      "wordRefused": "Mot refusé (3 à 60 lettres) : {{words}}. Corrigez ce mot.",
       "importance": "Importance de chaque critère",
       "weight": {
         "0": "Ignorer",
@@ -1932,16 +1962,16 @@
       "suggested": "Valeurs proposées d’après votre entreprise : vérifiez puis enregistrez.",
       "error": {
         "natures": "Cochez au moins une nature.",
-        "estMin": "Montant minimum illisible.",
-        "estMax": "Montant maximum illisible.",
-        "range": "Le minimum dépasse le maximum.",
-        "ceiling": "Plafond illisible.",
+        "estMin": "Montant minimum illisible. Corrigez-le.",
+        "estMax": "Montant maximum illisible. Corrigez-le.",
+        "range": "Le minimum dépasse le maximum. Corrigez les montants.",
+        "ceiling": "Plafond illisible. Corrigez-le.",
         "minDays": "Jours de préparation : entre 0 et 60.",
         "maxSameWeek": "Dates limites par semaine : entre 1 et 20.",
         "label": "Indiquez un nom pour chaque domaine et chaque zone.",
         "words": "Chaque domaine et chaque zone doit contenir au moins un mot.",
-        "duplicate": "Deux domaines ou deux zones portent le même nom.",
-        "tooMany": "Trop de mots dans une liste (40 maximum)."
+        "duplicate": "Deux domaines ou deux zones portent le même nom. Renommez-en un.",
+        "tooMany": "Trop de mots dans une liste (40 maximum). Retirez-en."
       },
       "trades": "Vos métiers",
       "tradesHelp": "Mosaid IA utilise vos métiers pour repérer les avis qui emploient d’autres termes."
@@ -2041,10 +2071,10 @@
       "error": {
         "label": "Indiquez un nom pour l’alerte.",
         "empty": "Choisissez au moins un critère : mots, région, nature ou taille.",
-        "words": "Mot refusé (3 à 60 lettres) : {{words}}",
-        "min": "Montant minimum illisible.",
-        "max": "Montant maximum illisible.",
-        "range": "Le minimum dépasse le maximum."
+        "words": "Mot refusé (3 à 60 lettres) : {{words}}. Corrigez ce mot.",
+        "min": "Montant minimum illisible. Corrigez-le.",
+        "max": "Montant maximum illisible. Corrigez-le.",
+        "range": "Le minimum dépasse le maximum. Corrigez les montants."
       },
       "badge_one": "{{count}} nouvel avis dans vos alertes",
       "badge_other": "{{count}} nouveaux avis dans vos alertes"
@@ -2361,9 +2391,9 @@
         "decidedOn": "Date du résultat : jj/mm/aaaa.",
         "buyerName": "Indiquez le maître d'ouvrage.",
         "object": "Indiquez l’objet.",
-        "estimate": "Estimation : montant illisible.",
-        "ours": "Votre montant : montant illisible.",
-        "winner": "Montant de l’attributaire : montant illisible.",
+        "estimate": "Estimation : montant illisible. Corrigez-le.",
+        "ours": "Votre montant : montant illisible. Corrigez-le.",
+        "winner": "Montant de l’attributaire : montant illisible. Corrigez-le.",
         "rank": "Rang : un nombre de 1 à 999 (1 ou vide pour un marché gagné)."
       }
     },
@@ -2377,12 +2407,12 @@
       "submitNone": "Ajouter",
       "done": "Résultats ajoutés.",
       "error": {
-        "date": "Ligne {{row}} : la date n’est pas une date (jj/mm/aaaa).",
+        "date": "Ligne {{row}} : la date n’est pas une date (jj/mm/aaaa). Corrigez-la.",
         "result": "Ligne {{row}} : le résultat doit être « gagné » ou « perdu ».",
         "nature": "Ligne {{row}} : la nature doit être travaux, fournitures ou services.",
-        "buyer": "Ligne {{row}} : le maître d'ouvrage manque.",
-        "object": "Ligne {{row}} : l’objet manque.",
-        "amount": "Ligne {{row}} : un montant est illisible.",
+        "buyer": "Ligne {{row}} : le maître d'ouvrage manque. Ajoutez-le.",
+        "object": "Ligne {{row}} : l’objet manque. Ajoutez-le.",
+        "amount": "Ligne {{row}} : un montant est illisible. Corrigez-le.",
         "basis": "Ligne {{row}} : la base doit être HT ou TTC.",
         "tooMany": "Plus de 500 lignes : collez-les en plusieurs fois."
       },
@@ -2557,9 +2587,9 @@
         "code": "Indiquez une référence.",
         "title": "Indiquez un titre.",
         "customer": "Choisissez le client.",
-        "dates": "La date de fin est avant la date de début.",
+        "dates": "La date de fin est avant la date de début. Corrigez les dates.",
         "value": "Vérifiez la valeur du marché.",
-        "valueNeeded": "Un dossier en cours a besoin d'une valeur."
+        "valueNeeded": "Un dossier en cours a besoin d'une valeur. Saisissez-la."
       }
     },
     "kind": {
@@ -2585,7 +2615,7 @@
       "nextOther": "Elle comptera dans le dossier une fois confirmée par la personne qui gère les dépenses.",
       "problem": {
         "date": "Indiquez la date.",
-        "future": "La date ne peut pas être dans le futur.",
+        "future": "La date ne peut pas être dans le futur. Choisissez aujourd'hui ou une date passée.",
         "kind": "Choisissez une catégorie.",
         "text": "Indiquez une description.",
         "amount": "Vérifiez le montant."
@@ -2640,7 +2670,7 @@
         "name": "Indiquez le nom du produit.",
         "qty": "Vérifiez la quantité.",
         "date": "Indiquez la date.",
-        "future": "Un produit terminé ou livré ne peut pas avoir une date future.",
+        "future": "Un produit terminé ou livré ne peut pas avoir une date future. Corrigez la date.",
         "cost": "Vérifiez le coût unitaire."
       },
       "none": "Aucun produit pour l'instant",
@@ -2731,16 +2761,16 @@
       "amount": "Montant"
     },
     "errors": {
-      "duplicate_document": "Cette référence est déjà utilisée par un autre dossier.",
-      "partner_mismatch": "Le client de cette facture n'est pas celui du dossier.",
-      "document_linked": "Impossible : cet élément est déjà rattaché ailleurs, ou le client a déjà des factures dans ce dossier.",
-      "invalid_transition": "Ce changement n'est pas possible dans l'état actuel du dossier.",
+      "duplicate_document": "Cette référence est déjà utilisée par un autre dossier. Saisissez une autre référence.",
+      "partner_mismatch": "Le client de cette facture n'est pas celui du dossier. Choisissez une facture de ce client.",
+      "document_linked": "Impossible : cet élément est déjà rattaché ailleurs, ou le client a déjà des factures dans ce dossier. Détachez-le d'abord.",
+      "invalid_transition": "Ce changement n'est pas possible dans l'état actuel du dossier. Rechargez la page.",
       "already_decided": "Cet élément a changé entre-temps. Rechargez la page.",
       "project_closed": "Ce dossier est terminé ou annulé : rouvrez-le d'abord.",
-      "project_not_closable": "Ce dossier ne peut pas être terminé : il reste du travail ou des documents ouverts dans le projet.",
+      "project_not_closable": "Ce dossier ne peut pas être terminé : il reste du travail ou des documents ouverts dans le projet. Terminez-le, puis recommencez.",
       "invalid_date": "Vérifiez les dates.",
       "invalid_amount": "Vérifiez les montants.",
-      "forbidden_role": "Vous n'avez pas l'autorisation pour cette action."
+      "forbidden_role": "Vous n'avez pas l'autorisation pour cette action. Demandez au propriétaire."
     }
   },
   "buyer": {
@@ -2857,7 +2887,7 @@
       "etudes_controle": "Études et contrôle",
       "restauration": "Restauration et alimentation"
     },
-    "error": "La lecture de l'IA n'a pas pu être chargée."
+    "error": "La lecture de l'IA n'a pas pu être chargée. Rechargez la page."
   },
   "bidPrice": {
     "title": "Aide au prix de l'offre",

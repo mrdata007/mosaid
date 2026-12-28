@@ -667,7 +667,7 @@ export function BankStatements() {
           {'line' in issue && separator + issue.line}{'gap' in issue && <>{separator}<StatementAmount value={issue.gap} /></>}</p>)}
         {lines.isPending ? <Loading /> : lines.isError ? <ErrorState error={lines.error} /> :
           <table className="o-list o-bank-lines"><thead><tr><th>{t('date')}</th><th>{t('label')}</th><th data-money>{t('amount')}</th></tr></thead>
-            <tbody>{lines.data.map(l => <Fragment key={l.id}><tr data-selected={l.id === lineId || undefined}><td>{formatDateValue(l.date)}</td><td><button className="o-link" type="button"
+            <tbody>{lines.data.map(l => <Fragment key={l.id}><tr data-selected={l.id === lineId || undefined}><td data-tabular>{formatDateValue(l.date)}</td><td><button className="o-link" type="button"
               aria-expanded={l.id === lineId} onClick={() => setLineId(l.id)}>{l.label}</button></td><td data-money><StatementAmount value={l.amount} /></td></tr>
               {/* what can be done with a line opens under it, not below the last line of the statement */}
               {l.id === selectedLine?.id && <tr className="o-bank-lines__detail"><td colSpan={3}><Matches lineId={l.id} accountId={selected.accountId} lineAmount={l.amount} incoming={BigInt(l.amount) > 0n}

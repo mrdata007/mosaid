@@ -97,6 +97,8 @@ html[data-customer] .mo-general[data-bureau] [data-section="recovery"] {
     color: var(--mo-text);
     font-weight: var(--mo-weight-medium);
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
   .o-field__input::placeholder { color: var(--mo-muted); opacity: 1; }
   .o-field__input[aria-invalid="true"] { border-color: var(--o-color-text-danger); }

@@ -199,7 +199,7 @@
     },
     "project": "Projet",
     "errors": {
-      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent.",
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Choisissez l'un de ces taux.",
       "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le.",
       "invalid_event": "Ce devis est peut-être déjà enregistré : regardez la liste des devis avant de recommencer.",
       "empty_document": "Ce devis n'a aucune ligne : ajoutez d'abord au moins un produit ou un service."
@@ -763,13 +763,13 @@
     "made": "Bon de livraison brouillon créé",
     "refusal": {
       "nothing": "Aucune quantité à livrer : tapez une quantité sur au moins une ligne.",
-      "invalid": "Une quantité n'est pas un nombre valide.",
-      "too_much": "Une quantité dépasse ce qui reste à livrer.",
+      "invalid": "Une quantité n'est pas un nombre valide. Corrigez-la.",
+      "too_much": "Une quantité dépasse ce qui reste à livrer. Réduisez-la.",
       "network": "Pas de réponse du serveur : réessayez (aucun bon ne sera fait en double).",
       "changed": "La commande a changé entre-temps : fermez et recommencez.",
       "no_location": "Aucun entrepôt par défaut actif : créez ou activez un entrepôt dans Inventaire › Configuration › Entrepôts.",
-      "forbidden": "Vous n'avez pas le droit de créer des bons de livraison.",
-      "notfound": "Cette commande n'est plus accessible.",
+      "forbidden": "Vous n'avez pas le droit de créer des bons de livraison. Demandez au propriétaire.",
+      "notfound": "Cette commande n'est plus accessible. Fermez et rechargez la page.",
       "other": "L'opération n'a pas pu être enregistrée : rechargez la page et vérifiez."
     }
   },
@@ -822,7 +822,7 @@
       "qty": "Une quantité n'est pas un nombre plus grand que 0 avec 3 décimales au plus (99 999 999 999 au maximum).",
       "price": "Un prix unitaire manque ou n'est pas un montant valide (ex. 1 250,50).",
       "vat": "Choisissez le taux de TVA de chaque ligne.",
-      "dates": "L'échéance est avant la date de facturation.",
+      "dates": "L'échéance est avant la date de facturation. Corrigez l'une des deux dates.",
       "priceDot": "Un prix comme « 12.500 » est ambigu : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500)."
     },
     "fieldError": {
@@ -839,20 +839,20 @@
     },
     "refusal": {
       "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
-      "forbidden": "Vous n'avez pas le droit de créer des factures. Rien n'a été créé.",
+      "forbidden": "Vous n'avez pas le droit de créer des factures. Rien n'a été créé. Demandez au propriétaire.",
       "not_found": "Le client, un produit ou une unité n'existe plus pour vous. Rien n'a été créé : corrigez et recommencez.",
-      "partner_mismatch": "Le client ne correspond pas. Rien n'a été créé.",
-      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été créé.",
-      "invalid_quantity": "Une quantité n'est pas valide. Rien n'a été créé.",
-      "invalid_amount": "Un prix n'est pas valide. Rien n'a été créé.",
+      "partner_mismatch": "Le client ne correspond pas. Rien n'a été créé. Fermez et recommencez.",
+      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été créé. Corrigez l'échéance.",
+      "invalid_quantity": "Une quantité n'est pas valide. Rien n'a été créé. Corrigez-la.",
+      "invalid_amount": "Un prix n'est pas valide. Rien n'a été créé. Corrigez-le.",
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société. Rien n'a été créé : choisissez-en un autre.",
       "no_conversion": "Une ligne utilise une unité que son produit n'a pas. Rien n'a été créé : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »).",
-      "price_required": "Il manque un prix sur une ligne. Rien n'a été créé.",
+      "price_required": "Il manque un prix sur une ligne. Rien n'a été créé. Ajoutez-le.",
       "price_basis_changed": "Le mode HT ou TTC a changé. Aucune facture créée. Vérifiez le mode actuel et saisissez à nouveau les prix.",
-      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
+      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé. Corrigez et recommencez.",
       "invalid_event": "Cette demande n'a pas pu être traitée et une facture a peut-être déjà été créée : fermez, vérifiez la liste des factures, puis recommencez si besoin.",
       "other": "L'opération n'a pas pu être enregistrée : réessayez (aucune facture ne sera créée en double), ou fermez et vérifiez la liste des factures.",
-      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Choisissez l'un de ces taux."
     },
     "closeToList": "Fermer et revoir la liste",
     "descriptionKept": "Le produit a changé mais la désignation tapée est restée : vérifiez-le.",
@@ -895,15 +895,15 @@
     "deliveriesCount_other": "{{count}} bons de livraison choisis.",
     "refusal": {
       "nothing": "Aucune ligne à facturer : pour un produit facturé sur les quantités livrées, validez d'abord le bon de livraison.",
-      "over": "Déjà facturé ou brouillon existant.",
+      "over": "Déjà facturé ou brouillon existant. Fermez et vérifiez la liste des factures.",
       "cancelled": "Commande annulée : rien à facturer.",
-      "linked": "Déjà sur une autre facture.",
+      "linked": "Déjà sur une autre facture. Fermez et vérifiez la liste des factures.",
       "partner": "Ces bons de livraison sont de clients différents : faites une facture par client.",
       "changed": "La commande a changé entre-temps : fermez et recommencez.",
       "price": "Un bon de livraison sans commande n'a pas de prix : facturez-le à la main.",
       "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
-      "forbidden": "Vous n'avez pas le droit de créer des factures.",
-      "other": "L'opération n'a pas pu être enregistrée."
+      "forbidden": "Vous n'avez pas le droit de créer des factures. Demandez au propriétaire.",
+      "other": "L'opération n'a pas pu être enregistrée. Fermez et vérifiez la liste des factures."
     },
     "helpMark": "Lignes facturées",
     "deposit": {
@@ -921,7 +921,7 @@
       "amountPlaceholder": "0,00",
       "percentUnit": "%",
       "amountUnit": "DH",
-      "orderTtc": "Montant TTC de la commande :",
+      "orderTtc": "Total TTC de la commande :",
       "room": "Acompte maximum :",
       "ttc": "Montant TTC de l'acompte :",
       "problem": {
@@ -936,11 +936,11 @@
       "refusal": {
         "over": "Le montant TTC de l'acompte dépasse l'acompte maximum : saisir un montant inférieur.",
         "changed": "Acomptes de la commande modifiés entre-temps : fermer la fenêtre et recommencer.",
-        "state": "Commande clôturée ou annulée : facture d'acompte impossible.",
+        "state": "Commande clôturée ou annulée : facture d'acompte impossible. Fermer la fenêtre et vérifier la commande.",
         "event": "Demande déjà envoyée avec d'autres valeurs : vérifier les factures de la commande.",
-        "notFound": "Commande introuvable.",
+        "notFound": "Commande introuvable. Fermer la fenêtre et recharger la page.",
         "network": "Le serveur n'a pas répondu : réessayer (aucune facture d'acompte ne sera créée en double).",
-        "forbidden": "Droit de création des factures non accordé.",
+        "forbidden": "Droit de création des factures non accordé. Demandez-le au propriétaire.",
         "invalid": "Valeur refusée par le serveur : vérifier la saisie.",
         "other": "Opération non enregistrée : réessayer."
       }
@@ -974,12 +974,12 @@
     },
     "refusal": {
       "nothing": "Aucune quantité à créditer : gardez au moins une ligne.",
-      "invalid": "Une quantité n'est pas un nombre valide.",
-      "too_much": "Une quantité dépasse celle de la facture.",
-      "over": "Cette facture est déjà couverte par des avoirs, ou la quantité dépasse ce qui reste à créditer.",
+      "invalid": "Une quantité n'est pas un nombre valide. Corrigez-la.",
+      "too_much": "Une quantité dépasse celle de la facture. Réduisez-la.",
+      "over": "Cette facture est déjà couverte par des avoirs, ou la quantité dépasse ce qui reste à créditer. Fermez et vérifiez les avoirs de la facture.",
       "network": "Pas de réponse du serveur : réessayez (aucun avoir ne sera fait en double).",
-      "forbidden": "Vous n'avez pas le droit de créer des avoirs.",
-      "other": "L'opération n'a pas pu être enregistrée."
+      "forbidden": "Vous n'avez pas le droit de créer des avoirs. Demandez au propriétaire.",
+      "other": "L'opération n'a pas pu être enregistrée. Rechargez la page et vérifiez."
     },
     "deposit": {
       "body": "Un avoir en brouillon, daté d'aujourd'hui, rembourse ce qui reste de l'acompte {{number}} : la part qu'aucune facture n'a déduite et qu'aucun avoir n'a encore remboursée. Vous confirmez ensuite l'avoir.",
@@ -1113,7 +1113,7 @@
       "paidOn": "Payé le {{date}}",
       "deduction": "Acompte",
       "net": "Net à payer",
-      "gross": "Montant TTC",
+      "gross": "Total TTC",
       "netRefund": "Net à rembourser",
       "creditNote": "Avoir {{number}} du {{date}}",
       "inFavour": "Crédit en faveur du client",
@@ -1199,32 +1199,32 @@
     },
     "errors": {
       "missing_mentions": "Il manque des mentions légales obligatoires (de votre société ou du client) : complétez-les avant de confirmer.",
-      "delivery_required": "Des produits de cette facture ne sont pas encore livrés.",
-      "insufficient_stock": "Stock insuffisant pour cette facture.",
-      "backdated": "La date de facturation est avant celle de la dernière facture confirmée.",
-      "invalid_date": "La date de facturation n'est pas valide.",
-      "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
-      "over_credit": "Cet avoir dépasse ce qui reste sur la facture.",
+      "delivery_required": "Des produits de cette facture ne sont pas encore livrés. Validez d'abord leur bon de livraison.",
+      "insufficient_stock": "Stock insuffisant pour cette facture. Réduisez la quantité, ou recevez d'abord le stock.",
+      "backdated": "La date de facturation est avant celle de la dernière facture confirmée. Choisissez une date à partir de celle-là.",
+      "invalid_date": "La date de facturation n'est pas valide. Corrigez-la.",
+      "check_required": "Le client doit d'abord être vérifié par le Vérificateur. Demandez-lui la vérification.",
+      "over_credit": "Cet avoir dépasse ce qui reste sur la facture. Réduisez la quantité.",
       "credit_batch_required": "Un produit repris en stock est suivi par lots et ses lots livrés ne couvrent pas cette quantité. Annulez ce brouillon et refaites l'avoir en choisissant le lot du produit.",
       "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les produits abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez.",
-      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Choisissez l'un de ces taux."
     },
     "addLine": "Ajouter une ligne",
     "saveErrors": {
       "already_decided": "Cette facture n'est plus un brouillon (confirmée ou annulée entre-temps) : rechargez la page, rien n'a été modifié.",
       "document_linked": "Les lignes d'une facture faite depuis des bons de livraison ne se modifient pas : seules les dates peuvent changer. Rien n'a été modifié.",
-      "over_invoiced": "Une ligne dépasse ce qui reste à facturer sur la commande. Rien n'a été modifié.",
-      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été modifié.",
-      "invalid_quantity": "Une quantité n'est pas valide (elle doit être plus grande que 0). Rien n'a été modifié.",
-      "invalid_amount": "Un prix n'est pas valide. Rien n'a été modifié.",
+      "over_invoiced": "Une ligne dépasse ce qui reste à facturer sur la commande. Rien n'a été modifié. Réduisez la quantité.",
+      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été modifié. Corrigez l'échéance.",
+      "invalid_quantity": "Une quantité n'est pas valide (elle doit être plus grande que 0). Rien n'a été modifié. Corrigez-la.",
+      "invalid_amount": "Un prix n'est pas valide. Rien n'a été modifié. Corrigez-le.",
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société : choisissez-en un autre. Rien n'a été modifié.",
       "no_conversion": "Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »). Rien n'a été modifié.",
-      "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié.",
-      "invalid_event": "Une ligne ne va pas avec sa commande (produit changé) ou n'a pas de désignation. Rien n'a été modifié.",
+      "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié. Ajoutez-le.",
+      "invalid_event": "Une ligne ne va pas avec sa commande (produit changé) ou n'a pas de désignation. Rien n'a été modifié. Corrigez cette ligne.",
       "not_found": "La facture, un produit ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
-      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
-      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
+      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé. Corrigez et recommencez.",
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent. Choisissez l'un de ces taux."
     },
     "priceDot": "Prix ambigu (« 12.500 ») : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
     "descriptionKept": "Le produit a changé mais la désignation tapée est restée : vérifiez-le.",
@@ -1299,7 +1299,8 @@
     "pricing": {
       "loading": "Calcul du prix…",
       "limit": "Votre remise maximale sous le prix proposé : {{max}} %",
-      "failed": "Le prix proposé n’a pas pu être lu.",
+      "failed": "Le prix proposé n’a pas pu être lu. Saisissez le prix vous-même.",
+      "unread": "Le prix proposé n’a pas pu être lu. Vérifiez le prix, puis cliquez de nouveau sur « Créer la facture en brouillon ».",
       "retry": "Réessayer"
     },
     "remise": {
@@ -1317,20 +1318,21 @@
       "to": "jusqu’au {{to}}"
     },
     "errors": {
-      "document_linked": "Refusé : un document utilise déjà cette unité (on ne peut ni la retirer ni changer son contenu).",
-      "code_taken": "Ce code-barres est déjà utilisé par un autre produit.",
-      "no_conversion": "Cette unité n’est pas une unité de ce produit.",
-      "invalid_event": "Refusé : vérifiez les champs (un prix fixe doit désigner un produit).",
-      "invalid_date": "La date de début est après la date de fin.",
-      "invalid_amount": "Montant ou pourcentage invalide.",
-      "duplicate_rule": "Une règle identique existe déjà (même produit, unité, quantité et période).",
+      "document_linked": "Refusé : un document utilise déjà cette unité (on ne peut ni la retirer ni changer son contenu). Ajoutez plutôt une autre unité.",
+      "code_taken": "Ce code-barres est déjà utilisé par un autre produit. Saisissez un autre code.",
+      "no_conversion": "Cette unité n’est pas une unité de ce produit. Choisissez une autre unité.",
+      "invalid_event": "Refusé : vérifiez les champs, puis recommencez.",
+      "invalid_date": "La date de début est après la date de fin. Corrigez l'une des deux dates.",
+      "invalid_amount": "Montant ou pourcentage invalide. Corrigez-le.",
+      "duplicate_rule": "Une règle identique existe déjà (même produit, unité, quantité et période). Modifiez la règle existante.",
       "owner_role_locked": "Le propriétaire n’a pas de limite : elle ne peut pas être modifiée.",
-      "discount_over_limit": "Remise au-delà de votre limite.",
+      "discount_over_limit": "Remise au-delà de votre limite. Réduisez la remise.",
       "not_found": "Introuvable : il a peut-être été supprimé. Rechargez la page.",
       "network": "Pas de connexion. Réessayez.",
       "forbidden": "Vous n’avez pas le droit de faire ce changement (votre propre limite et votre rôle ne peuvent être modifiés que par une autre personne).",
       "generic": "Le changement n’a pas pu être enregistré. Réessayez.",
-      "archivedDefault": "Une liste archivée ne peut pas être la liste par défaut."
+      "archivedDefault": "Une liste archivée ne peut pas être la liste par défaut. Choisissez une autre liste.",
+      "rule_invalid": "Refusé : vérifiez les champs (un prix fixe doit désigner un produit)."
     },
     "product": {
       "section": "Ventes",
@@ -1431,7 +1433,7 @@
         "discount": "Saisissez une remise entre 0 et 100 %.",
         "item": "Un prix fixe doit indiquer un produit.",
         "minQty": "Saisissez une quantité minimum (0 ou plus).",
-        "dates": "La date de début est après la date de fin."
+        "dates": "La date de début est après la date de fin. Corrigez les dates."
       }
     },
     "customer": {
@@ -1582,9 +1584,9 @@
       "held": "Client bloqué pour crédit",
       "lifted": "Client débloqué",
       "errors": {
-        "pin": "Code PIN non confirmé : rien n’a été changé.",
+        "pin": "Code PIN non confirmé : rien n’a été changé. Recommencez et saisissez le code.",
         "network": "Pas de connexion. Réessayez : le même envoi sera reconnu.",
-        "forbidden": "Seuls le gérant et le responsable crédit peuvent bloquer ou débloquer un client.",
+        "forbidden": "Seuls le gérant et le responsable crédit peuvent bloquer ou débloquer un client. Demandez-leur.",
         "not_found": "Client introuvable : rechargez la page.",
         "invalid_event": "Le blocage a peut-être déjà été enregistré : rechargez la page et vérifiez.",
         "generic": "Le changement n’a pas pu être enregistré. Réessayez."
@@ -1604,7 +1606,7 @@
     "done": "Client remboursé.",
     "nothing": "Ce client n’a aucun crédit à rembourser.",
     "notYet": "{{amount}} de ce crédit ne peuvent pas encore être rendus : un chèque n’est pas encore encaissé, ou le client a retenu une taxe.",
-    "owed": "La banque a rejeté un paiement déjà remboursé : le client vous doit {{amount}}.",
+    "owed": "Un paiement déjà remboursé est revenu impayé de la banque : le client vous doit {{amount}}.",
     "otherInvoices": "Ce client doit aussi {{amount}} sur d’autres factures.",
     "since": "Le crédit complet date du {{date}}.",
     "noBox": "Aucune caisse active : choisissez le virement.",
@@ -1622,7 +1624,7 @@
       "title": "Remboursements au client",
       "cancelled": "Annulé le {{date}} : {{reason}}",
       "last": "Les {{count}} derniers remboursements.",
-      "failed": "Les remboursements n’ont pas pu être chargés.",
+      "failed": "Les remboursements n’ont pas pu être chargés. Rechargez la page.",
       "retry": "Réessayer"
     },
     "cancel": {
@@ -1642,7 +1644,7 @@
   "reps": {
     "salesperson": "Vendeur",
     "errors": {
-      "already_decided": "Ce devis est déjà envoyé au bureau.",
+      "already_decided": "Ce devis est déjà envoyé au bureau. Rechargez la page.",
       "empty_document": "Ajoutez au moins un produit.",
       "owner_role_locked": "Le rôle du propriétaire voit tous les clients : il ne peut pas être modifié."
     },
@@ -1832,7 +1834,7 @@
     },
     "refusal": {
       "duplicate_partner": "Ce client existe déjà (même ICE ou même nom) : cherchez-le dans la liste.",
-      "forbidden_role": "Votre rôle ne permet pas de créer un client.",
+      "forbidden_role": "Votre rôle ne permet pas de créer un client. Demandez au propriétaire.",
       "network": "Pas de réponse du serveur : cherchez d'abord le client dans la liste (il a peut-être été créé), puis réessayez.",
       "other": "Le client n'a pas été créé. Vérifiez les champs puis réessayez."
     }
@@ -1848,10 +1850,10 @@
     "noList": "La liste des champs manquants n'a pas pu être lue : vérifiez la fiche du client (raison sociale, ICE, adresse) et Paramètres › Société.",
     "errors": {
       "notFound": "Facture introuvable : elle a peut-être été supprimée. Rechargez la page.",
-      "notPosted": "Seule une facture confirmée peut être téléchargée en XML.",
-      "holdback": "Cette facture contient une retenue qui ne peut pas être écrite en XML UBL 2.1.",
+      "notPosted": "Seule une facture confirmée peut être téléchargée en XML. Confirmez-la d'abord.",
+      "holdback": "Cette facture contient une retenue qui ne peut pas être écrite en XML UBL 2.1. Utilisez le PDF.",
       "deposit": "Le format électronique (XML UBL 2.1) n'est pas disponible pour les factures d'acompte, les factures qui déduisent un acompte et leurs avoirs. Utilisez le PDF.",
-      "kind": "Ce type de document ne peut pas être téléchargé en XML UBL 2.1.",
+      "kind": "Ce type de document ne peut pas être téléchargé en XML UBL 2.1. Utilisez le PDF.",
       "other": "Le fichier XML n'a pas pu être créé pour cette facture. Contactez le support."
     }
   },
@@ -1893,7 +1895,7 @@
     },
     "errors": {
       "invalid_input": "Saisissez un nom et une adresse e-mail valides.",
-      "email_taken": "Cette adresse e-mail est déjà utilisée pour un autre client.",
+      "email_taken": "Cette adresse e-mail est déjà utilisée pour un autre client. Saisissez une autre adresse.",
       "portal_disabled": "Activez d'abord l'espace client dans Paramètres.",
       "generic": "L'opération n'a pas pu être enregistrée. Réessayez."
     }
@@ -1942,16 +1944,16 @@
     "sent": "E-mail envoyé à {{to}}.",
     "errors": {
       "noCompanyEmail": "Votre société n'a pas d'e-mail. Ajoutez-le dans Paramètres › Société, puis réessayez. Rien n'a été envoyé.",
-      "badAddress": "Cette adresse e-mail n'est pas valide.",
+      "badAddress": "Cette adresse e-mail n'est pas valide. Corrigez-la.",
       "emptyMessage": "Écrivez un petit message.",
       "inProgress": "Un envoi de ce document est déjà en cours ou vient de partir. Ne cliquez pas une deuxième fois.",
       "quota": "Le nombre d'e-mails du jour est atteint. Réessayez demain. Rien n'a été envoyé.",
-      "unavailable": "L'envoi d'e-mails n'est pas disponible pour le moment. Rien n'a été envoyé.",
+      "unavailable": "L'envoi d'e-mails n'est pas disponible pour le moment. Rien n'a été envoyé. Réessayez plus tard.",
       "failed": "Le message n'est pas parti. Réessayez dans un instant.",
       "failedMarked": "L'e-mail n'est pas parti. Le devis est maintenant numéroté et marqué envoyé ; réessayez.",
       "unknownDelivery": "L’envoi n’a pas pu être confirmé. Vérifiez auprès du destinataire avant de renvoyer le document.",
       "unknownMarked": "Le devis a reçu son numéro et porte la mention « Envoyé ». La réception de l’e-mail reste incertaine. Vérifiez auprès du client avant de renvoyer le devis.",
-      "forbidden": "Vous n'avez pas le droit d'envoyer ce document.",
+      "forbidden": "Vous n'avez pas le droit d'envoyer ce document. Demandez au propriétaire.",
       "changed": "Ce document a changé : il ne peut plus être envoyé tel quel. Fermez et rouvrez-le.",
       "tooLarge": "Le PDF est trop lourd pour un e-mail. Rien n'a été envoyé : imprimez le document et envoyez-le vous-même.",
       "nothingSent": "Rien n'a été envoyé.",

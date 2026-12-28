@@ -89,7 +89,7 @@ test.describe('Owner recovery', () => {
     await page.goto('/a/parametres/general?section=recuperation&lang=' + (phone ? 'ar' : 'fr'));
     const root = page.locator('[data-section="recovery"]');
     await expect(page.locator('html')).toHaveAttribute('dir', phone ? 'rtl' : 'ltr');
-    await expect(root.getByRole('radio', { name: /^SMS/ })).toBeDisabled();
+    await expect(root.getByRole('radio', { name: /^\u200F?SMS/ })).toBeDisabled();
     await expect(root.getByRole('radio').last()).toBeDisabled();
     await expect(root.getByRole('button')).toHaveCount(1);
     await root.getByRole('button', { name: phone ? 'إرسال رمز التحقق' : 'Envoyer un code de vérification' }).click();

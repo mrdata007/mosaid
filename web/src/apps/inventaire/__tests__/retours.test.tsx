@@ -187,7 +187,7 @@ describe('screens', () => {
   it('over_returned is said in plain words; the draft stays a draft', async () => {
     const { user } = renderAt(`/a/inventaire/retours/${INV_RETURNS.draft}`, { first: [failure(deliveryReturnsPost, 400, 'over_returned')] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    expect(await screen.findByText('Quantité supérieure au reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).')).toBeTruthy();
+    expect(await screen.findByText('Quantité supérieure au reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir). Baissez la quantité.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeTruthy();
   });
 
@@ -222,7 +222,7 @@ describe('screens', () => {
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByRole('textbox'), 'Erreur de saisie');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler le transfert' }));
-    expect(await within(dialog).findByText('Impossible : un document validé (facture ou bon de retour) est lié à celui-ci.')).toBeTruthy();
+    expect(await within(dialog).findByText("Impossible : un document validé (facture ou bon de retour) est lié à celui-ci. Annulez d'abord ce document.")).toBeTruthy();
   });
 
   it('Retours list: the printed number or Brouillon, the BL, the reason in French; grouped by reason', async () => {

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useApiClient, useOp } from '../../../api/query';
 import { useLabel } from '../../../shell/context';
 import { PlusIcon, TruckIcon } from '../../../views/icons';
-import { Empty, ErrorState, Loading } from '../../../views/states/states';
+import { Empty, ErrorState, Loading, useToast } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import { InfoHint } from '../../../views/info/InfoHint';
 import { wholesaleError } from './errors';
@@ -42,6 +42,7 @@ export function ZonesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const toast = useToast();
 
   async function save(input: { id?: string; name?: string; position?: number; active?: boolean }): Promise<boolean> {
     if (busy) return false;
@@ -50,6 +51,7 @@ export function ZonesPage() {
     try {
       await client.callOp(deliveryZonesSave, input);
       await queryClient.invalidateQueries();
+      toast.success(label('views:form.saved' as LabelKey));
       return true;
     } catch (e) {
       setError(wholesaleError(e));

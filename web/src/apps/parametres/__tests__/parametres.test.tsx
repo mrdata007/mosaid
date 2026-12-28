@@ -472,7 +472,7 @@ describe('Nouvelle personne', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Rôle' }), ROLE.chef);
     await user.upload(screen.getByLabelText('Photo du visage (facultatif)'), new File([new Uint8Array([1])], 'v.png', { type: 'image/png' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText("Ce numéro est déjà celui d'une autre personne.")).toBeInTheDocument();
+    expect(await screen.findByText("Ce numéro est déjà celui d'une autre personne. Saisissez un autre numéro.")).toBeInTheDocument();
   });
 });
 
@@ -541,7 +541,7 @@ describe('Rôles', () => {
     expect(screen.queryByText('connectors.link')).toBeNull();
     await user.click(link);
     await user.click(screen.getByRole('button', { name: 'Enregistrer les droits' }));
-    expect(await screen.findByText("Un de ces droits n'est pas pris en charge dans cette version.")).toBeInTheDocument();
+    expect(await screen.findByText("Un de ces droits n'est pas pris en charge dans cette version. Rechargez la page.")).toBeInTheDocument();
   });
 
   it('the owner role is never edited', async () => {

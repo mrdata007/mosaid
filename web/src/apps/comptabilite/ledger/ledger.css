@@ -97,7 +97,8 @@
   overflow: visible;
   padding: var(--mo-s-3);
   overflow-wrap: break-word;
-  text-align: start;
+  /* the page's side, also for a name that takes its own direction (list.css) */
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 .mo-books-grid .o-list [data-money] {
   text-align: end;

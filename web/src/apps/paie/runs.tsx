@@ -500,7 +500,7 @@ function PostDialog({ run, row, eventFor, onClose }: { run: Run; row: RunRow; ev
         <p>{t('post.text', { count: row.included })}</p>
         <BigMoney centimes={row.netToPayCentimes} label={t('totals.net_to_pay')} />
         <p className="o-pa-help">{t('post.pin')}</p>
-        <RefusalLine code={write.refusal} />
+        <RefusalLine validating code={write.refusal} />
       </div>
     </Dialog>
   );
@@ -618,11 +618,12 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
           <>
             <p className="o-pa-note" data-tone="success" role="status">{t('controle.posted')}</p>
             <p className="o-pa-help">{t('controle.postedNext')}</p>
-            <PostedRunSettlements run={run} />
           </>
         )}
         {run.status === 'annule' && <p className="o-pa-note" data-tone="neutral">{t('controle.cancelled')}</p>}
       </section>
+      {/* the payments are cards of their own, under the decision */}
+      {run.status === 'valide' && <PostedRunSettlements run={run} />}
       {/* C7: a posted run (or one reversed after posting) has its payslips, each with its PDF. */}
       {(run.status === 'valide' || Boolean(run.postedAt)) && <PayslipsCard run={run} />}
     </div>

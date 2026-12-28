@@ -129,6 +129,12 @@ export const TENDER_CODES = [
   'ai_busy',
   // marches_reco.alert_save: 20 saved searches per person
   'too_many',
+  'period_locked',
+  'year_closed',
+  'rule_missing',
+  'project_closed',
+  'invalid_quantity',
+  'stale',
 ] as const;
 export type TenderCode = (typeof TENDER_CODES)[number] | 'other';
 

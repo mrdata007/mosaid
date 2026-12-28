@@ -1,4 +1,5 @@
 import type { ledgerSettings, ledgerVatHistory, ledgerVatReturn, OpOutput } from '@erp/contract';
+import { isolated } from '../../../i18n/format';
 import type { Period } from './periods';
 
 export type Frequency = OpOutput<typeof ledgerSettings>['vatPeriod'];
@@ -42,7 +43,7 @@ export function filingState(f: Filing, all: Filing[], today: string, allowed: bo
 
 export function rateLabel(bp: number | null) {
   if (bp === null) return '—';
-  return (bp / 100).toFixed(2).replace(/\.?0+$/, '').replace('.', ',') + ' %';
+  return isolated(`${(bp / 100).toFixed(2).replace(/\.?0+$/, '').replace('.', ',')} %`);
 }
 
 export function saveDeductions(f: Filing, csv: string) {

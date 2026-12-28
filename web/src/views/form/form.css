@@ -88,6 +88,8 @@
   line-height: var(--o-breadcrumb-current-line);
   color: var(--o-color-text);
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-form-dirty {
@@ -388,7 +390,7 @@
 /* Arabic: a date or a Latin reference (dir="ltr" / "auto") stays beside its label, on the label's side */
 [dir='rtl'] .o-field__text {
   text-align: -webkit-match-parent; /* Chrome and Safari know only the prefixed name */
-  text-align: match-parent;
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
 
 .o-field__text--link {
@@ -702,7 +704,7 @@
 
 .o-lines__table td[data-num] .o-field__input {
   text-align: -webkit-match-parent; /* Chrome and Safari know only the prefixed name */
-  text-align: match-parent;
+  text-align: -webkit-match-parent; text-align: match-parent;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1363,6 +1365,8 @@ html[data-customer] .o-form-view .o-form-crumbs__row .o-btn svg { flex: none; in
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent; text-align: match-parent;
   }
 
   .o-form-view .o-form-crumbs__row {
@@ -1375,6 +1379,8 @@ html[data-customer] .o-form-view .o-form-crumbs__row .o-btn svg { flex: none; in
 
   .o-form-view .o-form-crumbs__current,
   .o-form-view[data-action-labels] .o-form-crumbs__current {
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent; text-align: match-parent;
     /* The full name is the sheet heading. Keep the repeated name in the toolbar short: two lines at most, broken
        between words only, then an ellipsis (visual audit T1, D02: "Brahi / m…" broke inside the name). */
     display: -webkit-box;
@@ -1478,7 +1484,7 @@ html[data-customer] .o-form-view .o-form-crumbs__row .o-btn svg { flex: none; in
       min-inline-size: 0;
       block-size: auto;
       padding: 0;
-      text-align: start;
+      text-align: -webkit-match-parent; text-align: match-parent;
       white-space: normal;
       overflow-wrap: anywhere;
     }

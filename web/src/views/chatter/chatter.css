@@ -190,6 +190,9 @@
   line-height: var(--o-line-height);
   resize: none;
   overflow-y: auto;
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
 }
 
 .o-chatter__textarea:focus,
@@ -357,6 +360,10 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  /* each line reads in its own direction ("@Name ..." on an Arabic screen); the start edge stays the page's */
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
 }
 
 .o-chatter__done {

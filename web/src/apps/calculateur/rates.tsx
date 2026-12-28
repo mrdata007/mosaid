@@ -8,7 +8,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { BaseHint } from './editor';
 import { centimesOf, dayText, unitText } from './logic';
 import { money, Refusal, useCalcWrite, useStockValuedTtc } from './ui';
@@ -30,6 +30,7 @@ export function RatesPage() {
   const client = useApiClient();
   const amounts = useOp(calcRatesAmounts, {});
   const write = useCalcWrite();
+  const toast = useToast();
   const [draft, setDraft] = useState({ labelFr: '', labelAr: '', unit: 'h', kind: 'labour' as (typeof KINDS)[number], amount: '' });
   const [bad, setBad] = useState(false);
   const ar = i18n.language === 'ar';
@@ -45,6 +46,7 @@ export function RatesPage() {
     const key = fr.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'tarif';
     const r = await write.run(() => client.callOp(calcRatesSave, { key: /^[a-z]/.test(key) ? key : `t_${key}`, kind: draft.kind, labelFr: fr, labelAr: draft.labelAr.trim() || fr, unit: draft.unit.trim() || 'u', amountCentimes: c }));
     if (r) {
+      toast.success(t('rates.saved'));
       setDraft({ labelFr: '', labelAr: '', unit: 'h', kind: 'labour', amount: '' });
       setUnitTyped(false);
     }
@@ -70,7 +72,7 @@ export function RatesPage() {
                     <td className="o-calc-num"><bdi dir="ltr">{money(r.amountCentimes)}</bdi> {t('editor.perUnit', { unit: unitText(r.unit, ar ? 'ar' : 'fr') })}</td>
                     <td>
                       {t(`rates.origins.${r.origin}`, { date: dayText(r.originDate ?? r.validFrom) })}
-                      <RateBase rateKey={r.key} onUse={(key) => void write.run(() => client.callOp(calcPriceBaseUseRate, { key }))} />
+                      <RateBase rateKey={r.key} onUse={(key) => void write.run(() => client.callOp(calcPriceBaseUseRate, { key })).then((r) => r && toast.success(t('rates.saved')))} />
                     </td>
                   </tr>
                 ))}

@@ -237,10 +237,10 @@ async function expectTotal(page: Page, label: string, amount: string) {
 const T = {
   fr: {
     invoiceBtn: 'Créer une facture', dialog: 'Créer les factures', percent: /Acompte \(pourcentage\)/, fixed: /Acompte \(montant fixe\)/,
-    percentField: 'Pourcentage', amountField: 'Montant TTC', room: 'Acompte maximum :', orderTtc: 'Montant TTC de la commande :', depositTtc: "Montant TTC de l'acompte :",
+    percentField: 'Pourcentage', amountField: 'Montant TTC', room: 'Acompte maximum :', orderTtc: 'Total TTC de la commande :', depositTtc: "Montant TTC de l'acompte :",
     over: "Le montant TTC de l'acompte ne peut pas dépasser l'acompte maximum.", createDeposit: "Créer la facture d'acompte",
     deposit: "Facture d'acompte", depositsTitle: "Factures d'acompte", available: 'Acomptes à déduire :',
-    ht: 'Total HT', vat: 'TVA', ttc: 'Total TTC', gross: 'Montant TTC', net: 'Net à payer', netRefund: 'Net à rembourser',
+    ht: 'Total HT', vat: 'TVA', ttc: 'Total TTC', gross: 'Total TTC', net: 'Net à payer', netRefund: 'Net à rembourser',
     base10: 'Base HT à 10 %', tax10: 'TVA à 10 %', base20: 'Base HT à 20 %', tax20: 'TVA à 20 %',
     deducted: 'Acomptes déduits', restored: 'Acomptes rétablis', deductionOf: 'Acompte FA-2026-0013 du 01/12/2026',
     avoir: 'Avoir', avoirTotal: "Montant de l'avoir : 3 600,00", ubl: 'Télécharger XML (UBL 2.1)',
@@ -252,7 +252,7 @@ const T = {
     percentField: 'النسبة المئوية', amountField: 'المبلغ مع الضريبة', room: 'الحد الأقصى للتسبيق:', orderTtc: null, depositTtc: 'المبلغ مع الضريبة للتسبيق:',
     over: 'لا يمكن أن يتجاوز المبلغ مع الضريبة للتسبيق الحد الأقصى.', createDeposit: 'إنشاء فاتورة التسبيق',
     deposit: 'فاتورة تسبيق', depositsTitle: 'فواتير التسبيقات', available: 'التسبيقات المتبقية للخصم:',
-    ht: null, vat: null, ttc: null, gross: 'المبلغ مع الضريبة', net: 'الصافي للأداء', netRefund: 'الصافي للاسترداد',
+    ht: null, vat: null, ttc: null, gross: 'المجموع مع الضريبة', net: 'الصافي للأداء', netRefund: 'الصافي للاسترداد',
     base10: null, tax10: null, base20: null, tax20: null,
     deducted: 'التسبيقات المخصومة', restored: 'التسبيقات المسترجعة', deductionOf: 'FA-2026-0013',
     avoir: 'إشعار دائن', avoirTotal: '3 600,00', ubl: 'تنزيل XML (UBL 2.1)',

@@ -12,7 +12,7 @@ import { useApiClient, useOp } from '../../../api/query';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
 import { CloseIcon } from '../../../views/icons';
-import { Loading, ErrorState } from '../../../views/states/states';
+import { Loading, ErrorState, useToast } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import type { Product } from '../produits.form';
 import { wholesaleError } from './errors';
@@ -34,6 +34,7 @@ export function ProductSalePanel({ rec }: { rec: Product }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<PackagingRow | 'new' | null>(null);
+  const toast = useToast();
 
   if (pack === undefined) return <Loading rows={2} />;
   if (pack === null) return <ErrorState error={null} />;
@@ -45,6 +46,7 @@ export function ProductSalePanel({ rec }: { rec: Product }) {
     try {
       await client.callOp(itemsSave, { id: rec.id, ...input });
       await queryClient.invalidateQueries();
+      toast.success(label('views:form.saved' as LabelKey));
       return true;
     } catch (e) {
       setError(wholesaleError(e));

@@ -82,7 +82,7 @@ export function FieldRow<D, R>({
       )}
       <div className="o-field__value">
         <Widget def={def} draft={draft} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={invalid} describedBy={describedBy} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
-        {suffix && <span className="o-field__suffix">{suffix}</span>}
+        {suffix && <span className="o-field__suffix" data-sign={['%', '‰', 'DH'].includes(suffix) || undefined}>{suffix}</span>}
         {hint && !hintInPopup && (
           <div id={hintId} className={hintIsError ? 'o-field__error' : def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'} role={hintIsError ? 'alert' : undefined}>
             {hintIsError || def.hintStyle === 'note' ? hint : <BidiLines text={hint} />}

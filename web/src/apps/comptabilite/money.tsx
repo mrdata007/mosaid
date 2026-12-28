@@ -231,7 +231,7 @@ export function mismatchOf(direction: Direction, lineShown: boolean, bills: numb
   return plain === 0 ? undefined : bills > 1 ? 'several' : 'unread';
 }
 
-export function RefusalLine({ refusal, mismatch, onWhole }: { refusal: Refusal | null; mismatch?: Mismatch | undefined; onWhole?: () => void }) {
+export function RefusalLine({ refusal, mismatch, onWhole, payment }: { refusal: Refusal | null; mismatch?: Mismatch | undefined; onWhole?: () => void; /** a window that pays a document: an amount has its bounds */ payment?: boolean }) {
   const label = useLabel();
   const mayCorrect = useMayCorrectNature();
   if (!refusal) return null;
@@ -239,7 +239,7 @@ export function RefusalLine({ refusal, mismatch, onWhole }: { refusal: Refusal |
   return (
     <>
       <p className="o-money__refusal" role="alert">
-        {label(k(withheld ? `withholding.refused.${withheld === 'supplier' && !mayCorrect ? 'supplierAsk' : withheld}` : `refusal.${refusal}`))}
+        {label(k(withheld ? `withholding.refused.${withheld === 'supplier' && !mayCorrect ? 'supplierAsk' : withheld}` : payment && refusal === 'invalid_amount' ? 'refusal.payment_amount' : `refusal.${refusal}`))}
       </p>
       {onWhole && (withheld === 'several' || withheld === 'unread') && (
         <button type="button" className="o-btn" onClick={onWhole}>{label(k('withholding.whole.pay'))}</button>
@@ -601,7 +601,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
         )}
         {target.openCentimes !== null && target.openCentimes > 0 && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} mismatch={mismatch} onWhole={() => setQuestion('unknown')} />
+        <RefusalLine payment refusal={w.refusal} mismatch={mismatch} onWhole={() => setQuestion('unknown')} />
       </div>
     </Dialog>
   );
@@ -898,7 +898,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
         )}
         {doc && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} mismatch={mismatch} onWhole={() => setQuestion('unknown')} />
+        <RefusalLine payment refusal={w.refusal} mismatch={mismatch} onWhole={() => setQuestion('unknown')} />
       </div>
     </Dialog>
   );

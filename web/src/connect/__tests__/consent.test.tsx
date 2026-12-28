@@ -231,7 +231,7 @@ describe('approve and deny', () => {
     await user.click(screen.getByRole('button', { name: 'Autoriser' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
-    expect(await screen.findByText("Code PIN annulé. Rien n'a été relié.")).toBeInTheDocument();
+    expect(await screen.findByText("Code PIN annulé. Rien n'a été relié. Recommencez et saisissez le code.")).toBeInTheDocument();
     expect(names()).not.toContain('POST /v1/connectors/approve');
     expect(screen.getByRole('button', { name: 'Autoriser' })).toBeEnabled();
     expect(assign).not.toHaveBeenCalled();
@@ -242,7 +242,7 @@ describe('approve and deny', () => {
     await ready();
     await user.click(screen.getByRole('button', { name: 'Autoriser' }));
     await typeStepUpPin(user);
-    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Code PIN incorrect.');
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Code PIN incorrect. Réessayez.');
     expect(names()).not.toContain('POST /v1/connectors/approve');
   });
 

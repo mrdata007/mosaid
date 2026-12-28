@@ -1,5 +1,6 @@
 // Small shared pieces of the Paie screens: the run status badge, a warning in words, a refusal line, the big
 // amount that shrinks to fit (never cut), the rubric names in the screen's language and the number formats.
+import { isolated } from '../../i18n/format';
 import { moroccoFormat, payrollRubricsList } from '@erp/contract';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +37,7 @@ export function Chip({ tone, children }: { tone: 'danger' | 'warning' | 'info' |
 
 /** "4,48 %" from basis points. */
 export function formatRate(bp: number): string {
-  return `${String(Math.round(bp) / 100).replace('.', ',')} %`;
+  return isolated(`${String(Math.round(bp) / 100).replace('.', ',')} %`);
 }
 
 /** A quantity with at most two decimals, French comma ("22", "0,5", "190,25"). */
@@ -184,12 +185,12 @@ export function WarningList({ warnings, scope = 'person' }: { warnings: readonly
   );
 }
 
-export function RefusalLine({ code, detail }: { code: RefusalCode | null; detail?: string }) {
+export function RefusalLine({ code, detail, validating }: { code: RefusalCode | null; detail?: string; /** the validation window: a pay run that is not checked */ validating?: boolean }) {
   const { t } = useTranslation('paie');
   if (!code) return null;
   return (
     <p className="o-pa-note" data-tone="danger" role="alert">
-      {detail ? t(`errors.${code}`, { detail }) : t(`errors.${code}`)}
+      {validating && code === 'invalid_transition' ? t('errors.not_checked') : detail ? t(`errors.${code}`, { detail }) : t(`errors.${code}`)}
     </p>
   );
 }

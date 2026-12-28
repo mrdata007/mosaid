@@ -31,7 +31,7 @@ import {
   type CalcLinePatch,
   type CalcPatch,
 } from '@erp/contract';
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FactoryCost, WonJob, TenderWriteback } from './connections';
@@ -50,7 +50,7 @@ import {
 import { CalcPdfActions } from './pdf';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
 import { PriceListPicker } from './pricelists';
-import { lineWithPending, queueSave } from './save-queue';
+import { failedSaves, lineWithPending, queueSave } from './save-queue';
 import { cat, money, NO, OK, PartError, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, useStockValuedTtc, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
@@ -62,8 +62,12 @@ type Step = (typeof STEPS)[number];
 const FOCUS_PRICE = 'calc-focus-price';
 let pendingPriceFocus: string | null = null;
 
-/** An input saved when left (blur or Enter), only when changed. */
-function CommitInput({ value, onCommit, label, numeric, ltr, className, disabled, priceField }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; ltr?: boolean; className?: string; disabled?: boolean; priceField?: boolean }) {
+/** What a field's save answers: null = refused or lost, false = not sent (the typed text cannot be read). */
+type Saved = Promise<unknown> | false | void;
+
+/** An input saved when left (blur or Enter), only when changed. While the typed value is not saved it carries
+ * data-unsaved: « Faire le devis » refuses then. */
+function CommitInput({ value, onCommit, label, numeric, ltr, className, disabled, priceField }: { value: string; onCommit: (v: string) => Saved; label: string; numeric?: boolean; ltr?: boolean; className?: string; disabled?: boolean; priceField?: boolean }) {
   const [v, setV] = useState(value);
   // the saved value changed (after a save or a reload): show it (state adjusted during render, no effect)
   const [shown, setShown] = useState(value);
@@ -71,11 +75,24 @@ function CommitInput({ value, onCommit, label, numeric, ltr, className, disabled
     setShown(value);
     setV(value);
   }
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    delete box.current?.dataset.unsaved;
+  }, [value]);
   const commit = () => {
-    if (v !== value) onCommit(v);
+    const el = box.current!;
+    delete el.dataset.unsaved;
+    if (v === value) return;
+    const unsaved = () => {
+      el.dataset.unsaved = '';
+    };
+    const sent = onCommit(v);
+    if (sent === false) unsaved();
+    else void sent?.then((r) => r === null && unsaved());
   };
   return (
     <input
+      ref={box}
       className={`o-field__input ${className ?? ''}`}
       aria-label={label}
       data-price-field={priceField || undefined}
@@ -120,7 +137,7 @@ export function CalcEditor({ id }: { id: string }) {
     return () => window.removeEventListener(FOCUS_PRICE, jump);
   }, [phone]);
   if (q.isPending) return <Loading rows={6} />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
+  if (q.isError) return <ErrorState back="/a/calculateur/calculs" error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
   const e = q.data;
   const lang: Lang = i18n.language === 'ar' ? 'ar' : 'fr';
   const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' ? e.canPrice && e.rateKeys.length > 0 : s === 'resultat' ? e.canSell : true));
@@ -257,7 +274,7 @@ function CustomerBox({ e }: { e: CalcEstimate }) {
               text={customerText}
               onText={setCustomerText}
               onPick={(p) => void s.save({ customerId: p.id })}
-              labels={{ field: t('editor.customer'), placeholder: t('editor.customerPlaceholder'), loading: t('editor.loading'), none: t('editor.noCustomerFound'), failed: t('errors.load') }}
+              labels={{ field: t('editor.customer'), placeholder: t('editor.customerPlaceholder'), loading: t('editor.loading'), none: t('editor.noCustomerFound'), failed: t('errors.loadReload') }}
             />
             {perms.has('partners.edit') && customerText.trim().length >= 2 && (
               <button
@@ -288,7 +305,7 @@ function Header({ e, phone }: { e: CalcEstimate; phone: boolean }) {
   return (
     <header className="o-calc-header" data-phone={phone || undefined}>
       <div className="o-calc-header__title">
-        <CommitInput value={e.title} label={t('editor.title')} disabled={e.frozen} onCommit={(v) => v.trim() && void s.save({ title: v.trim() })} className="o-calc-title" />
+        <CommitInput value={e.title} label={t('editor.title')} disabled={e.frozen} onCommit={(v) => (v.trim() ? s.save({ title: v.trim() }) : false)} className="o-calc-title" />
         <StatusChip status={e.status} />
         {e.version > 1 && <span className="o-calc-chip">{t('home.version', { n: e.version })}</span>}
         {e.openQuotes > 0 && <span className="o-calc-chip" data-tone="warning">{t('editor.openQuotes', { count: e.openQuotes + (e.quoteId ? 1 : 0) })}</span>}
@@ -333,9 +350,12 @@ function Measures({ e, lang, only }: { e: CalcEstimate; lang: Lang; only?: numbe
                   className="o-calc-big-input"
                   onCommit={(x) => {
                     const q = qtyText(x);
-                    if (q === 'bad') return setBad(v.key);
+                    if (q === 'bad') {
+                      setBad(v.key);
+                      return false;
+                    }
                     setBad(null);
-                    void s.save({ variables: [{ key: v.key, value: q }] });
+                    return s.save({ variables: [{ key: v.key, value: q }] });
                   }}
                 />
                 {v.unit && <span className="o-calc-unit o-calc-unit--big">{unitText(v.unit, lang)}</span>}
@@ -404,7 +424,7 @@ function SectionBlock({ e, sec, lang, phone }: { e: CalcEstimate; sec: CalcSecti
     <div className="o-calc-section" data-mode={sec.mode}>
       <div className="o-calc-section__head">
         {sec.priceNo && <bdi className="o-calc-priceno">{sec.priceNo}</bdi>}
-        <CommitInput value={sec.title} label={t('editor.sectionTitle')} disabled={e.frozen} onCommit={(v) => v.trim() && void s.save(secPatch({ title: v.trim() }))} />
+        <CommitInput value={sec.title} label={t('editor.sectionTitle')} disabled={e.frozen} onCommit={(v) => (v.trim() ? s.save(secPatch({ title: v.trim() })) : false)} />
         {sec.mode === 'per_unit' && (
           <span className="o-calc-measure">
             <CommitInput
@@ -414,7 +434,7 @@ function SectionBlock({ e, sec, lang, phone }: { e: CalcEstimate; sec: CalcSecti
               disabled={e.frozen}
               onCommit={(v) => {
                 const q = qtyText(v);
-                if (q !== 'bad') void s.save(secPatch({ qty: q ?? '0' }));
+                return q !== 'bad' && s.save(secPatch({ qty: q ?? '0' }));
               }}
             />
             <span className="o-calc-unit">{unitText(sec.unit, lang)}</span>
@@ -550,7 +570,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
 
   const labelEditor = (
     <>
-      <CommitInput value={l.label} label={t('cols.line')} disabled={ro} onCommit={(v) => v.trim() && void s.line(l, { label: v.trim() })} />
+      <CommitInput value={l.label} label={t('cols.line')} disabled={ro} onCommit={(v) => (v.trim() ? s.line(l, { label: v.trim() }) : false)} />
       {l.itemName && <span className="o-calc-help">{t('editor.item', { name: l.itemName })}</span>}
       {l.libraryKey && <LibraryRowSelect e={e} l={l} lang={lang} />}
     </>
@@ -559,6 +579,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
     l.kind === 'percent' ? (
       e.canPrice ? (
         <label className="o-calc-inline">
+          <span className="o-calc-suffix">
           <CommitInput
             value={l.percentBp === null ? '' : String(l.percentBp / 100).replace('.', ',')}
             numeric
@@ -566,12 +587,16 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
             disabled={ro}
             onCommit={(v) => {
               const bp = bpOf(v);
-              if (bp === null) return setBad(true);
+              if (bp === null) {
+                setBad(true);
+                return false;
+              }
               setBad(false);
-              void s.costs([{ lineId: l.id, percentBp: bp }]);
+              return s.costs([{ lineId: l.id, percentBp: bp }]);
             }}
           />
-          {PCT}
+          <span>{PCT}</span>
+          </span>
         </label>
       ) : (
         <span className="o-calc-help">{t('editor.percentHidden')}</span>
@@ -589,9 +614,12 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
               className={l.state === 'error' && l.errorCode === 'missing_input' && l.errorDetail === k ? 'o-calc-input--missing' : undefined}
               onCommit={(v) => {
                 const q = qtyText(v);
-                if (q === 'bad') return setBad(true);
+                if (q === 'bad') {
+                  setBad(true);
+                  return false;
+                }
                 setBad(false);
-                void s.line(l, { inputs: { ...lineToPatch(l).inputs, [k]: q } });
+                return s.line(l, { inputs: { ...lineToPatch(l).inputs, [k]: q } });
               }}
             />
             {l.inputLabels[k]?.unit && <span className="o-calc-unit">{unitText(l.inputLabels[k]!.unit, lang)}</span>}
@@ -601,7 +629,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
           <summary>{t('editor.advanced')}</summary>
           {/* who may change it reads it in the field: never the same formula twice */}
           {perms.has('calc.templates') && !ro ? (
-            <CommitInput value={l.qtyFormula} label={t('editor.formula')} className="o-calc-formula" ltr onCommit={(v) => v.trim() && void s.line(l, { qtyFormula: v.trim() })} />
+            <CommitInput value={l.qtyFormula} label={t('editor.formula')} className="o-calc-formula" ltr onCommit={(v) => (v.trim() ? s.line(l, { qtyFormula: v.trim() }) : false)} />
           ) : (
             <bdi dir="ltr" className="o-calc-formula">{l.qtyFormula}</bdi>
           )}
@@ -616,9 +644,12 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
           disabled={ro}
           onCommit={(v) => {
             const q = qtyText(v);
-            if (q === 'bad') return setBad(true);
+            if (q === 'bad') {
+              setBad(true);
+              return false;
+            }
             setBad(false);
-            void s.line(l, { qtyTyped: q ?? '0' });
+            return s.line(l, { qtyTyped: q ?? '0' });
           }}
         />
         <span className="o-calc-unit">{unit}</span>
@@ -670,11 +701,14 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
         priceField
         className={l.costMissing ? 'o-calc-input--missing' : undefined}
         onCommit={(v) => {
-          if (v.trim() === '') return void s.costs([{ lineId: l.id, unitCostCentimes: null }]);
+          if (v.trim() === '') return s.costs([{ lineId: l.id, unitCostCentimes: null }]);
           const c = centimesOf(v);
-          if (c === null) return setBad(true);
+          if (c === null) {
+            setBad(true);
+            return false;
+          }
           setBad(false);
-          void s.costs([{ lineId: l.id, unitCostCentimes: c, costSource: 'typed' }]);
+          return s.costs([{ lineId: l.id, unitCostCentimes: c, costSource: 'typed' }]);
         }}
       />
       {basisNote && <span className="o-calc-help">{basisNote}</span>}
@@ -979,7 +1013,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   const base = useOp(calcPriceBase, { search: '', rateKeys: e.rateKeys.length ? e.rateKeys : null, includeEstimates: false }, { enabled: e.rateKeys.length > 0 });
   if (e.rateKeys.length === 0) return null;
   if (amounts.isPending || names.isPending) return <Loading rows={2} />;
-  if (amounts.isError) return <ErrorState error={amounts.error} message={t('errors.loadPart')} />;
+  if (amounts.isError) return <ErrorState error={amounts.error} onRetry={() => void amounts.refetch()} message={t('errors.loadPart')} />;
   const missingOnLines = e.lines.some((l) => l.rateKey && l.costMissing);
   return (
     <Panel id="calc-tarifs" title={t('steps.tarifs')}>
@@ -1148,15 +1182,15 @@ function Result({ e, lang, tools, quoteAction }: { e: CalcEstimate; lang: Lang; 
               </fieldset>}
               {showCost && <label className="o-field__label">
                 {t(e.pricingMode === 'margin' ? 'editor.marginRate' : 'editor.markupRate')}
-                <span className="o-calc-suffix"><CommitInput value={e.rateBp === null ? '' : String(e.rateBp / 100).replace('.', ',')} numeric label={t('editor.rate')} onCommit={(v) => { const bp = bpOf(v); if (bp !== null) void s.price({ rateBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
+                <span className="o-calc-suffix"><CommitInput value={e.rateBp === null ? '' : String(e.rateBp / 100).replace('.', ',')} numeric label={t('editor.rate')} onCommit={(v) => { const bp = bpOf(v); return bp !== null && s.price({ rateBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
               </label>}
               <label className="o-field__label">
                 {t('editor.discount')}
-                <span className="o-calc-suffix"><CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 9900); if (bp !== null) void s.price({ discountBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
+                <span className="o-calc-suffix"><CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 9900); return bp !== null && s.price({ discountBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
               </label>
               <label className="o-field__label">
                 {t('editor.target')}
-                <CommitInput value={e.targetHtCentimes === null ? '' : (e.targetHtCentimes / 100).toFixed(2).replace('.', ',')} numeric label={t('editor.target')} onCommit={(v) => { if (v.trim() === '') return void s.price({ targetHtCentimes: null }); const c = centimesOf(v); if (c !== null) void s.price({ targetHtCentimes: c }); }} />
+                <CommitInput value={e.targetHtCentimes === null ? '' : (e.targetHtCentimes / 100).toFixed(2).replace('.', ',')} numeric label={t('editor.target')} onCommit={(v) => { if (v.trim() === '') return s.price({ targetHtCentimes: null }); const c = centimesOf(v); return c !== null && s.price({ targetHtCentimes: c }); }} />
               </label>
               <label className="o-field__label">
                 {t('editor.rounding')}
@@ -1171,7 +1205,7 @@ function Result({ e, lang, tools, quoteAction }: { e: CalcEstimate; lang: Lang; 
                     {showCost && <label className="o-field__label">
                       {t('cols.rate')}
                       <span className="o-calc-suffix">
-                        <CommitInput value={sec.rateBp === null ? '' : String(sec.rateBp / 100).replace('.', ',')} numeric label={t('cols.rate')} onCommit={(v) => { const bp = v.trim() === '' ? null : bpOf(v); if (bp !== undefined && (bp !== null || v.trim() === '')) void s.price({ sections: [{ sectionId: sec.id, rateBp: bp }] }); }} />
+                        <CommitInput value={sec.rateBp === null ? '' : String(sec.rateBp / 100).replace('.', ',')} numeric label={t('cols.rate')} onCommit={(v) => { const bp = v.trim() === '' ? null : bpOf(v); return (bp !== null || v.trim() === '') && s.price({ sections: [{ sectionId: sec.id, rateBp: bp }] }); }} />
                         <span aria-hidden="true">{PCT}</span>
                       </span>
                     </label>}
@@ -1243,13 +1277,48 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const [made, setMade] = useState<{ quoteId: string; updated: boolean } | null>(null);
   const [replace, setReplace] = useState<'ask' | 'replace' | 'keep'>(e.openQuoteIds.length > 0 ? 'ask' : 'keep');
 
+  // read as the button is reached: the save of the figure just left is on its way and has not answered yet
+  const failedBefore = useRef<number | null>(null);
+  const reach = () => {
+    failedBefore.current ??= failedSaves(e.id);
+  };
+  const leave = () => {
+    failedBefore.current = null;
+  };
+
+  const [unsaved, setUnsaved] = useState(false);
+  // said beside the button, and the cursor goes to the first field concerned
+  const refuseUnsaved = () => {
+    setUnsaved(true);
+    const field = document.querySelector<HTMLInputElement>('[data-unsaved]');
+    field?.closest('details')?.setAttribute('open', '');
+    field?.focus();
+  };
+
   async function make(confirm: boolean) {
-    const r = await s.run(() =>
-      e.quoteId
-        ? client.callOp(calcUpdateQuote, { id: e.id, revision: e.revision, confirmLowMargin: confirm })
-        : client.callOp(calcToQuote, { clientEventId: crypto.randomUUID(), id: e.id, revision: e.revision, confirmLowMargin: confirm, replaceQuoteId: replace === 'replace' ? e.openQuoteIds[0] ?? null : null, validUntil: null }),
-    );
-    if (r) {
+    const since = failedBefore.current ?? failedSaves(e.id);
+    failedBefore.current = null;
+    setUnsaved(false);
+    if (document.querySelector('[data-unsaved]')) return refuseUnsaved();
+    let lost = false;
+    // behind the saves still on their way (a figure left by this very click): the quote is made from what they saved
+    const r = await s.run(async () => {
+      let quoteId = '';
+      await queueSave(e.id, e.revision, async (revision) => {
+        // one of them failed: nothing is made from the older figures, the refusal stays on its field
+        if (failedSaves(e.id) > since) {
+          lost = true;
+          return revision;
+        }
+        ({ quoteId } = e.quoteId
+          ? await client.callOp(calcUpdateQuote, { id: e.id, revision, confirmLowMargin: confirm })
+          : await client.callOp(calcToQuote, { clientEventId: crypto.randomUUID(), id: e.id, revision, confirmLowMargin: confirm, replaceQuoteId: replace === 'replace' ? e.openQuoteIds[0] ?? null : null, validUntil: null }));
+        return revision;
+      });
+      return { quoteId };
+    });
+    if (lost) return refuseUnsaved();
+    if (r?.quoteId) {
       setConfirmLow(false);
       setMade({ quoteId: r.quoteId, updated: e.quoteId !== null });
       if (e.origin === 'ventes' && !e.quoteId) navigate(`${QUOTE_PATH}/${r.quoteId}`);
@@ -1279,9 +1348,10 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
       ) : (
         <>
           {/* once the quote is made, "open it" is the next step and the one solid button */}
-          <button type="button" className={`o-btn ${made ? 'o-btn--secondary' : 'o-btn--primary'} o-calc-big`} disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
+          <button type="button" className={`o-btn ${made ? 'o-btn--secondary' : 'o-btn--primary'} o-calc-big`} disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onFocus={reach} onPointerDown={reach} onBlur={leave} onClick={() => void make(false)}>
             {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
           </button>
+          {unsaved && <p className="o-calc-note" data-tone="danger" role="alert">{NO}{t('editor.unsaved')}</p>}
           {blocked && p.blockers.every((b) => b === 'to_price') && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
         </>
       )}
@@ -1300,7 +1370,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
       {phone && besidePrice && makeAction}
       {(!e.canSell || toPriceBlock) && <AskPrice e={e} />}
       {e.canSell && preview.isPending && <Loading rows={2} />}
-      {e.canSell && preview.isError && <ErrorState error={preview.error} message={t('errors.loadPart')} />}
+      {e.canSell && preview.isError && <ErrorState error={preview.error} onRetry={() => void preview.refetch()} message={t('errors.loadPart')} />}
       {p && (
         <>
           <ul className="o-calc-quote-lines">
@@ -1377,7 +1447,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
               </li>
             ))}
           </ul>
-          <button type="button" className="o-btn o-btn--primary" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
+          <button type="button" className="o-btn o-btn--secondary" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
         </div>
       )}
       {phone && success}

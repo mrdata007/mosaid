@@ -5,7 +5,7 @@
 // spreadsheet, preview then all or nothing), Résultat (MP1b: the filing time as the server's Casablanca text
 // submittedAtLocal, the portal receipt linked to the tender). Every write re-reads the record and its lists. A filed or
 // closed tender is read-only (rule 9).
-import { isolated } from '../../i18n/format';
+import { isolated, isolatedLabel } from '../../i18n/format';
 import { withArabic } from '../../i18n';
 import {
   driveDocumentsList,
@@ -48,6 +48,7 @@ import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
 import { useCalcTenderPricing } from '../calculateur/bridge-rights';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
+import { LOTS, TENDER } from './refusals';
 import { tenderPaperLabel } from '../../i18n/seed-label';
 
 const TenderCalc = lazy(() => withArabic(import('../calculateur/connections')).then(m => ({ default: m.TenderCalc })));
@@ -206,7 +207,7 @@ export function LotsPanel({ rec }: { rec: Tender }) {
           </table>
         </div>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={LOTS} />
       {can && (
         <div className="o-mp-buttons">
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing('new')}>
@@ -260,7 +261,7 @@ function LotDialog({ rec, lot, onClose }: { rec: Tender; lot: Lot | null; onClos
           {label(mk('lots.invalid'))}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
     </Dialog>
   );
 }
@@ -372,7 +373,7 @@ export function PapersPanel({ rec }: { rec: Tender }) {
           </table>
         </div>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
       {can && (
         <div className="o-mp-buttons">
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setAdding(true)}>
@@ -470,7 +471,7 @@ function AttachDialog({ paper, onClose }: { paper: Paper; onClose: () => void })
           ))}
         </ul>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
     </Dialog>
   );
 }
@@ -561,7 +562,7 @@ function PaperDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
           {label('views:form.required')}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
     </Dialog>
   );
 }
@@ -660,7 +661,7 @@ export function BordereauPanel({ rec }: { rec: Tender }) {
           </table>
         </div>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
       {can && (
         <div className="o-mp-buttons">
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing({ line: null, kind: 'prix' })}>
@@ -734,7 +735,7 @@ function useRateOptions(): { value: number; label: string }[] {
   const granted = usePermissions();
   const q = useOp(vatRates, {}, { enabled: grants(granted, ['sales.view']) });
   // VAT 2026: a bordereau line is priced now: only 0 / 10 / 20 % (the server refuses the rest: vat_rate_retired)
-  return (q.data ?? []).filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ?? isolated(rateText(r.rateBp)) }));
+  return (q.data ?? []).filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ? isolatedLabel(r.label) : isolated(rateText(r.rateBp)) }));
 }
 
 function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; line: Line | null; kind: 'prix' | 'section'; canSeeCosts: boolean; onClose: () => void }) {
@@ -878,7 +879,7 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
           {label(mk('lines.invalid'))}
         </p>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
     </Dialog>
   );
 }
@@ -975,7 +976,7 @@ function PasteDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
           </table>
         </div>
       )}
-      <Refusal error={w.error} />
+      <Refusal error={w.error} keys={TENDER} />
     </Dialog>
   );
 }

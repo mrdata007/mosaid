@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApiClient, useOp } from '../../../api/query';
 import { useLabel, usePermissions } from '../../../shell/context';
+import { useToast } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import { CustomerPricesPanel } from './CustomerPricesPanel';
 import { wholesaleError } from './errors';
@@ -38,6 +39,7 @@ function RepBlock({ rec }: { rec: CustomerRepFields }) {
   const people = useOp(membersPick, { q: null }, { enabled: canRep });
   const zones = useOp(deliveryZonesList, {});
   const [note, setNote] = useState(rec.visitNote ?? '');
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +50,7 @@ function RepBlock({ rec }: { rec: CustomerRepFields }) {
     try {
       await run();
       await queryClient.invalidateQueries();
+      toast.success(label('views:form.saved' as LabelKey));
     } catch (e) {
       setError(wholesaleError(e));
     } finally {

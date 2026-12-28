@@ -262,7 +262,7 @@ describe('Comptabilité › Paramètres', () => {
     const dialog = await choose(user, await settingsBlock(), '451');
     const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
     await user.click(within(pin).getByRole('button', { name: 'Annuler' }));
-    expect(await within(dialog).findByText("Code PIN non saisi : rien n'a changé.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Code PIN non saisi : rien n'a changé. Recommencez et saisissez-le.")).toBeInTheDocument();
     expect(screen.getByTestId('start-number')).toHaveTextContent('FA-2026-0001');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer ce numéro' }));
     const again = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });

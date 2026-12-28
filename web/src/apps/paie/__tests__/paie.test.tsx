@@ -522,7 +522,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
     const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
     await user.click(within(pin).getByRole('button', { name: 'Annuler' }));
-    expect(await within(dlg).findByText('Votre code PIN est demandé.')).toBeInTheDocument();
+    expect(await within(dlg).findByText('Votre code PIN est demandé. Recommencez et saisissez-le.')).toBeInTheDocument();
     expect(calls('payroll.run_post')).toHaveLength(1);
     expect(screen.getByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' })).toBeInTheDocument();
   });

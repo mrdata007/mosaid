@@ -127,7 +127,7 @@ function PurchaseRow({ row, choice, change }: { row: PurchaseLine; choice?: Purc
       {supplierId && !changeSupplier
         ? <button type="button" className="o-btn" onClick={() => setChangeSupplier(true)}>{t('bridge.changeSupplier', { name: supplierName || row.supplierName })}</button>
         : <PartnerPicker side="supplier" text={text} onText={setText} onPick={s => { setSupplierName(s.name); setChangeSupplier(false); change({ supplierId: s.id }); }}
-            labels={{ field: t('bridge.supplier'), placeholder: t('bridge.searchSupplier'), loading: t('bridge.searching'), none: t('bridge.noMatch'), failed: t('errors.load') }} />}
+            labels={{ field: t('bridge.supplier'), placeholder: t('bridge.searchSupplier'), loading: t('bridge.searching'), none: t('bridge.noMatch'), failed: t('errors.loadReload') }} />}
       <label>{t('bridge.unitPrice')} <input inputMode="decimal" defaultValue={price === null ? '' : (price / 100).toFixed(2)}
         aria-invalid={choice?.invalidPrice} onChange={ev => {
           const amount = centimesOf(ev.target.value);
