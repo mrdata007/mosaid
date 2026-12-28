@@ -60,9 +60,13 @@ ctl.post('/enrol/:who', async (req) => {
   if (who === 'owner' || who === 'checker') return { code: await enrol(co.companyId, co.userIds[who]) };
   throw new Error('Unknown fixture');
 });
+/** 1632: the first trial end that is locked without read-only days (a date fixed by the migration in a real database). */
+const trialsLockFrom = (day: string) =>
+  t.db.query(`CREATE OR REPLACE FUNCTION app._trial_lock_from() RETURNS date LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$ SELECT '${day}'::date $$`);
 ctl.post('/trial/:age', async (req) => {
   const age = Number((req.params as { age: string }).age);
   if (![0, 6, 7, 22, 23, 29, 30, 31, 36, 37, 52, 53, 59, 60, 61].includes(age)) throw new Error('Unknown trial day');
+  await trialsLockFrom('2000-01-01'); // 1632: this company follows the rule of the new sign-ups
   // Move both dates by the same duration. Preserve the trial length assigned by the product.
   await t.db.query(`UPDATE companies SET trial_ends_on = trial_ends_on + (app._casablanca_day(now()) - $2::int - app._casablanca_day(created_at)),
     created_at = (app._casablanca_day(now()) - $2::int + TIME '12:00') AT TIME ZONE 'Africa/Casablanca' WHERE id = $1`, [trial.companyId, age]);
@@ -76,6 +80,7 @@ ctl.post('/terms-evidence', async () => t.db.query(
 ctl.post('/terms-access/:state', async (req) => {
   const { state } = req.params as { state: string };
   if (state !== 'expired' && state !== 'blocked') throw new Error('Unknown fixture state');
+  await trialsLockFrom('infinity'); // the terms pages in both states: a trial from before 1632 keeps its read-only days
   await t.db.query("UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - $2::int WHERE id = $1", [terms.companyId, state === 'expired' ? 1 : 31]);
   return { ok: true };
 });

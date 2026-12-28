@@ -21,7 +21,7 @@ const finance = (hook) => ({
 /** How to start: the sign-up form of inscription/ and the trial wording of tarifs.html. */
 const steps = (first) => ({
   id: 'creer-compte', h2: 'Créer mon compte : démarrer l’essai gratuit', toc: 'Créer mon compte',
-  body: `<ol><li><strong>Remplissez le formulaire</strong> « Créer mon compte » : nom de l’entreprise, ICE (15 chiffres), métier principal, ville, langue de l’application, puis nom du gérant, e-mail professionnel et téléphone.</li><li><strong>Confirmez votre adresse e-mail</strong> avec le lien reçu, choisissez votre mot de passe et votre code PIN.</li><li><strong>${first}</strong></li><li><strong>Décidez après l’essai</strong> : sans abonnement, le compte reste en lecture seule pendant trente jours avant verrouillage, et vos données sont conservées.</li></ol>
+  body: `<ol><li><strong>Remplissez le formulaire</strong> « Créer mon compte » : nom de l’entreprise, ICE (15 chiffres), métier principal, ville, langue de l’application, puis nom du gérant, e-mail professionnel et téléphone.</li><li><strong>Confirmez votre adresse e-mail</strong> avec le lien reçu, choisissez votre mot de passe et votre code PIN.</li><li><strong>${first}</strong></li><li><strong>Décidez après l’essai</strong> : sans abonnement, l’accès est fermé à la fin des 7 jours, et vos données sont conservées.</li></ol>
 <p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire). Pour vous abonner, consultez les <a href="tarifs.html">tarifs</a>.</p>
 <div class="doc__actions"><a class="btn btn--primary btn--lg" href="inscription/" data-cta="signup">Créer mon compte</a></div>`,
 });

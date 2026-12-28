@@ -565,20 +565,14 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(allText).not.toContain('!');
     expect(allText).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
     expect(allText).not.toMatch(/\b(?:cndp|certifi[ée]|h[ée]berg[ée]|iso\s*27001|said)\b/i);
-    // "30 jours" / "30 يوم" allowed ONLY in read-only after trial wording inside trial replies
+    // 1632: no reply promises read-only days any more; the trial reply says the access closes and the data is kept
     for (const [k, v] of Object.entries(SALES_BOT_REPLIES)) {
-      if (k === 'trial') {
-        expect(v).toContain('lecture seule pendant 30 jours');
-      } else {
-        expect(v).not.toContain('30 jours');
-      }
+      if (k === 'trial') expect(v).toContain('l’accès est fermé à la fin des 7 jours. Vos données sont conservées.');
+      expect(v).not.toMatch(/30 jours|lecture seule/);
     }
     for (const [k, v] of Object.entries(SALES_BOT_REPLIES_AR)) {
-      if (k === 'trial') {
-        expect(v).toContain('للقراءة فقط لمدة 30 يوماً');
-      } else {
-        expect(v).not.toContain('30 يوم');
-      }
+      if (k === 'trial') expect(v).toContain('يُقفل الولوج بعد 7 أيام، وتبقى معطياتكم محفوظة');
+      expect(v).not.toMatch(/30 يوم|للقراءة فقط/);
     }
 
     const nowSec = 1_700_000_000;

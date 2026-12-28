@@ -72,8 +72,8 @@ describe('indigo trial bar (owner, trial, full access)', () => {
   it.each([
     [30, 'Essai gratuit : encore 30 jours.', true],
     [8, 'Essai gratuit : encore 8 jours.', true],
-    [7, 'Lecture seule dans 7 jours : vous pourrez consulter vos documents, sans les modifier.', false],
-    [1, 'Lecture seule dès demain : vous pourrez consulter vos documents, sans les modifier.', false],
+    [7, 'Votre essai se termine dans 7 jours. Abonnez-vous pour garder l’accès.', false],
+    [1, 'Dernier jour de votre essai. Abonnez-vous pour garder l’accès.', false],
   ])('N = %i: "%s"; may be hidden for the day: %s', async (n, text, hideable) => {
     renderAt('/', [demoPlan({ daysLeft: n })]);
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('indigo trial bar (owner, trial, full access)', () => {
   it('a hide stored for today does not hide the strip once 7 days or less are left', async () => {
     localStorage.setItem('mosaid.v1.trialStrip.hiddenOn', JSON.stringify(todayKey()));
     renderAt('/', [demoPlan({ daysLeft: 5 })]);
-    expect(await screen.findByText('Lecture seule dans 5 jours : vous pourrez consulter vos documents, sans les modifier.')).toBeInTheDocument();
+    expect(await screen.findByText('Votre essai se termine dans 5 jours. Abonnez-vous pour garder l’accès.')).toBeInTheDocument();
   });
 
   it('a 7-day trial (new companies, 1560 / 1574): from the first day every day has its own true sentence, never the "encore N jours" one', async () => {
@@ -107,7 +107,7 @@ describe('indigo trial bar (owner, trial, full access)', () => {
       expect(trialKey(demoPlan({ daysLeft: n }))).toEqual({ key: n === 1 ? 'warning.tomorrowEdit' : 'warning.beforeEdit', n });
     }
     renderAt('/', [demoPlan({ daysLeft: 7 })]);
-    expect(await screen.findByText('Lecture seule dans 7 jours : vous pourrez consulter vos documents, sans les modifier.')).toBeInTheDocument();
+    expect(await screen.findByText('Votre essai se termine dans 7 jours. Abonnez-vous pour garder l’accès.')).toBeInTheDocument();
     expect(screen.queryByText(/Essai gratuit : encore/)).toBeNull();
   });
 

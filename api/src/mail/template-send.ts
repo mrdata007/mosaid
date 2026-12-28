@@ -14,6 +14,14 @@ import { oneLine } from '../auth/activation-mail.js';
 
 export type MailLang = 'fr' | 'ar';
 
+/**
+ * Brevo template ids known in code (like LIFECYCLE_TEMPLATE_IDS): the two e-mails of a trial that is locked at its end (1632).
+ * MAIL_TEMPLATE_IDS wins when it has the key. French only: every automatic e-mail goes out in French (2026-12-14).
+ */
+const BUILT_IN_IDS: Readonly<Record<string, number>> = { 'trial-off-1d': 67, 'trial-off': 68 };
+const idFor = (p: ProviderConfig, template: string, lang: MailLang): number | undefined =>
+  templateIdFor(p.templates, template, lang) ?? (Object.hasOwn(BUILT_IN_IDS, template) ? BUILT_IN_IDS[template] : undefined);
+
 export interface TemplateMail {
   to: string;
   /** The person's name as stored (the provider's "to" name). */
@@ -37,7 +45,7 @@ const param = (s: string): string => noTags(escapeHtml(oneLine(s, 300)));
 
 /** The body Brevo's transactional endpoint takes, or null when no template id is configured. Exported for the tests. */
 export function templateBody(p: ProviderConfig, replyTo: string | undefined, m: TemplateMail): Record<string, unknown> | null {
-  const templateId = templateIdFor(p.templates, m.template, m.lang);
+  const templateId = idFor(p, m.template, m.lang);
   if (templateId === undefined) return null;
   const from = p.from.trim();
   return {
@@ -56,7 +64,7 @@ export function httpTemplateMailer(
 ): TemplateMailer {
   return {
     live: p !== null,
-    hasTemplate: (template, lang) => p !== null && templateIdFor(p.templates, template, lang) !== undefined,
+    hasTemplate: (template, lang) => p !== null && idFor(p, template, lang) !== undefined,
     async send(m) {
       if (!p) throw new Error('mail_off');
       const body = templateBody(p, replyTo, m);

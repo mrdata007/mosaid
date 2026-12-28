@@ -27,7 +27,7 @@ Nous faisons notre possible pour que Mosaid reste disponible et que vos données
 
 ## 6. Abonnement
 
-L'essai, la formule et le prix sont ceux affichés dans Paramètres. Sans paiement après l'essai, le compte passe en lecture seule : vos données restent consultables.
+L'essai, la formule et le prix sont ceux affichés dans Paramètres. Sans paiement à la fin de l'essai, l'accès au compte est fermé : vos données sont conservées et vous les retrouvez dès votre abonnement.
 
 ## 7. Changements
 

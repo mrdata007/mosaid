@@ -5,21 +5,15 @@ import { control, local, op, signInFixture, webHeaders } from './browser';
 // Literal release expectations are independent from the deployed translations and access calculation.
 const copy = {
   fr: {
-    weekBeforeEdit: 'Lecture seule dans 7 jours : vous pourrez consulter vos documents, sans les modifier.',
-    tomorrowEdit: 'Lecture seule dès demain : vous pourrez consulter vos documents, sans les modifier.',
-    readOnly: 'Essai terminé : vos documents sont en lecture seule.',
-    weekBeforeBlock: 'Accès bloqué dans 7 jours.',
-    tomorrowBlock: 'Accès bloqué dès demain.',
+    weekBeforeEdit: 'Votre essai se termine dans 7 jours. Abonnez-vous pour garder l’accès.',
+    tomorrowEdit: 'Dernier jour de votre essai. Abonnez-vous pour garder l’accès.',
     blocked: 'Votre essai est terminé. Vos données sont conservées.',
     method: 'Paiement par virement bancaire', missing: 'Contactez Mosaid pour obtenir le RIB de paiement.',
     proof: 'Après le virement, envoyez la preuve de paiement à votre interlocuteur Mosaid.',
   },
   ar: {
-    weekBeforeEdit: 'بعد 7 أيام، سيصبح حسابك للقراءة فقط. ستتمكن من الاطلاع على وثائقك دون تعديلها.',
-    tomorrowEdit: 'غداً، سيصبح حسابك للقراءة فقط. ستتمكن من الاطلاع على وثائقك دون تعديلها.',
-    readOnly: 'انتهت التجربة: وثائقك للقراءة فقط.',
-    weekBeforeBlock: 'بعد 7 أيام، يتوقف وصولك.',
-    tomorrowBlock: 'غداً، يتوقف وصولك.',
+    weekBeforeEdit: 'بعد 7 أيام، تنتهي تجربتك. اشترك للحفاظ على الولوج.',
+    tomorrowEdit: 'هذا آخر يوم في تجربتك. اشترك للحفاظ على الولوج.',
     blocked: 'انتهت فترة تجربتك. بياناتك محفوظة بأمان.',
     method: 'الأداء بالتحويل البنكي', missing: 'تواصل مع Mosaid للحصول على رقم الحساب البنكي المخصص للأداء.',
     proof: 'بعد التحويل، أرسل إثبات الأداء إلى ممثل Mosaid.',
@@ -30,9 +24,8 @@ for (const lang of ['fr', 'ar'] as const) {
   const words = copy[lang];
   for (const [day, access, notice] of [
     [0, 'full', [words.weekBeforeEdit]], [6, 'full', [words.tomorrowEdit]],
-    [7, 'read_only', [words.readOnly]], [29, 'read_only', [words.readOnly]],
-    [30, 'read_only', [words.readOnly, words.weekBeforeBlock]], [36, 'read_only', [words.readOnly, words.tomorrowBlock]],
-    [37, 'blocked', [words.blocked]],
+    // 1632: no read-only days any more, locked from the day after the 7 days
+    [7, 'blocked', [words.blocked]], [37, 'blocked', [words.blocked]],
   ] as const) {
     test(lang + ' owner on trial day ' + day + ' has ' + access + ' access and the exact notice', async ({ page }) => {
       // Day zero is the Casablanca signup date. Reset only this dedicated company before signing in.
@@ -45,7 +38,7 @@ for (const lang of ['fr', 'ar'] as const) {
       const write = await page.request.post('/v1/op/customers.create', { headers: webHeaders, data: { name: 'Trial ' + day + ' ' + lang } });
       const read = await page.request.post('/v1/op/customers.list', { headers: webHeaders, data: {} });
       expect(write.status()).toBe(access === 'full' ? 200 : 403);
-      if (access !== 'full') expect(await write.json()).toEqual({ code: access === 'blocked' ? 'account_blocked' : 'account_read_only' });
+      if (access !== 'full') expect(await write.json()).toEqual({ code: 'account_blocked' });
       expect(read.status()).toBe(access === 'blocked' ? 403 : 200);
       if (access === 'blocked') expect(await read.json()).toEqual({ code: 'account_blocked' });
 
@@ -60,7 +53,7 @@ for (const lang of ['fr', 'ar'] as const) {
   }
 }
 
-test('the owner receives the configured beneficiary and proof instruction during read-only and blocked access', async ({ page }) => {
+test('the owner receives the configured beneficiary and proof instruction while the account is locked', async ({ page }) => {
   await control('/trial/0');
   await signInFixture(page, 'trial');
   const admin = 'http://127.0.0.1:4397';

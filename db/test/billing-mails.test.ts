@@ -91,6 +91,10 @@ interface Due {
 }
 const due = async (day: string): Promise<Due[]> =>
   asMailer<Due>(`SELECT company_id, kind, anchor::text AS anchor, owner_email, ht_centimes::text, vat_centimes::text, ttc_centimes::text, payment_ref, lang FROM app.billing_mail_due($1::date)`, [day]);
+
+/** 1632: the first trial end that is locked without read-only days. The migration fixes it (today + 8); a test moves it. */
+const lockFrom = (day: string) =>
+  t.db.query(`CREATE OR REPLACE FUNCTION app._trial_lock_from() RETURNS date LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$ SELECT '${day}'::date $$`);
 const kindsOf = async (id: string, day: string) => (await due(day)).filter((r) => r.company_id === id).map((r) => r.kind).sort();
 const claim = async (id: string, kind: string, anchor: string, day: string) =>
   (await asMailer<{ ok: boolean }>(`SELECT app.billing_mail_claim($1, $2, $3::date, $4::date) AS ok`, [id, kind, anchor, day]))[0]!.ok;
@@ -99,6 +103,7 @@ const finish = (id: string, kind: string, anchor: string, state: string, error: 
 
 beforeAll(async () => {
   t = await createTestDb();
+  await lockFrom('infinity'); // the trials from before 1632 (30 read-only days); the new ones have their own test
 }, 240_000);
 afterAll(async () => {
   await t.db.close();
@@ -122,6 +127,28 @@ describe('each trigger day', () => {
     expect(await at(29)).toEqual([]);
     expect(await at(30)).toEqual([]); // blocked: nothing more is said
     expect((await due(await plus(E, -7))).find((r) => r.company_id === id)!.anchor).toBe(E);
+  });
+
+  it('1632: a trial that locks at its end gets trial_off_1d on its last day and trial_off when locked (one catch-up day), nothing about read-only days', async () => {
+    const d = await today();
+    const E = await plus(d, 20); // 43 days long: an old trial like this gets trial_7d
+    const id = await company({ trialEnd: E });
+    await lockFrom(E);
+    try {
+      const got: Record<number, string[]> = {};
+      for (let n = -8; n <= 31; n++) {
+        const k = await kindsOf(id, await plus(E, n));
+        if (k.length > 0) got[n] = k;
+      }
+      expect(got).toEqual({ [-1]: ['trial_off_1d'], 0: ['trial_off'], 1: ['trial_off'] });
+      expect(await claim(id, 'trial_off', E, E)).toBe(true);
+      expect(await claim(id, 'trial_off', E, E)).toBe(false); // at most once
+      // paid before the e-mail left: nothing is due any more
+      const paid = await company({ state: 'active', trialEnd: E });
+      expect(await kindsOf(paid, E)).toEqual([]);
+    } finally {
+      await lockFrom('infinity');
+    }
   });
 
   it('a trial that lasts 7 days or less gets no 7-day warning', async () => {

@@ -6,9 +6,9 @@
     "hide": "Masquer pour aujourd'hui"
   },
   "warning": {
-    "beforeEdit_one": "Lecture seule dans {{count}} jour : vous pourrez consulter vos documents, sans les modifier.",
-    "beforeEdit_other": "Lecture seule dans {{count}} jours : vous pourrez consulter vos documents, sans les modifier.",
-    "tomorrowEdit": "Lecture seule dès demain : vous pourrez consulter vos documents, sans les modifier.",
+    "beforeEdit_one": "Votre essai se termine dans {{count}} jour. Abonnez-vous pour garder l’accès.",
+    "beforeEdit_other": "Votre essai se termine dans {{count}} jours. Abonnez-vous pour garder l’accès.",
+    "tomorrowEdit": "Dernier jour de votre essai. Abonnez-vous pour garder l’accès.",
     "beforeBlock_one": "Accès bloqué dans {{count}} jour.",
     "beforeBlock_other": "Accès bloqué dans {{count}} jours.",
     "tomorrowBlock": "Accès bloqué dès demain."
