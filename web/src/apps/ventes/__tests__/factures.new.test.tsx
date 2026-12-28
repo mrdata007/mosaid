@@ -364,7 +364,7 @@ describe('Créer while a price is still on its way', () => {
   });
 
   // "Créer" never saves the older price without a word: it stops once, the next press saves what is on the screen
-  const UNREAD = 'Le prix proposé n’a pas pu être lu.';
+  const UNREAD = 'Le prix proposé n’a pas pu être lu. Vérifiez le prix, puis cliquez de nouveau sur « Créer la facture en brouillon ».';
 
   it('a failed proposal: said once, nothing sent; pressed again, the draft is made with what is on the screen', async () => {
     const { user, dialog, tenUnits, create, release, sent } = await open('fails');

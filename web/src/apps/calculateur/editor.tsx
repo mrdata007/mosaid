@@ -274,7 +274,7 @@ function CustomerBox({ e }: { e: CalcEstimate }) {
               text={customerText}
               onText={setCustomerText}
               onPick={(p) => void s.save({ customerId: p.id })}
-              labels={{ field: t('editor.customer'), placeholder: t('editor.customerPlaceholder'), loading: t('editor.loading'), none: t('editor.noCustomerFound'), failed: t('errors.load') }}
+              labels={{ field: t('editor.customer'), placeholder: t('editor.customerPlaceholder'), loading: t('editor.loading'), none: t('editor.noCustomerFound'), failed: t('errors.loadReload') }}
             />
             {perms.has('partners.edit') && customerText.trim().length >= 2 && (
               <button
@@ -1013,7 +1013,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   const base = useOp(calcPriceBase, { search: '', rateKeys: e.rateKeys.length ? e.rateKeys : null, includeEstimates: false }, { enabled: e.rateKeys.length > 0 });
   if (e.rateKeys.length === 0) return null;
   if (amounts.isPending || names.isPending) return <Loading rows={2} />;
-  if (amounts.isError) return <ErrorState error={amounts.error} message={t('errors.loadPart')} />;
+  if (amounts.isError) return <ErrorState error={amounts.error} onRetry={() => void amounts.refetch()} message={t('errors.loadPart')} />;
   const missingOnLines = e.lines.some((l) => l.rateKey && l.costMissing);
   return (
     <Panel id="calc-tarifs" title={t('steps.tarifs')}>
@@ -1370,7 +1370,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
       {phone && besidePrice && makeAction}
       {(!e.canSell || toPriceBlock) && <AskPrice e={e} />}
       {e.canSell && preview.isPending && <Loading rows={2} />}
-      {e.canSell && preview.isError && <ErrorState error={preview.error} message={t('errors.loadPart')} />}
+      {e.canSell && preview.isError && <ErrorState error={preview.error} onRetry={() => void preview.refetch()} message={t('errors.loadPart')} />}
       {p && (
         <>
           <ul className="o-calc-quote-lines">

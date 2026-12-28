@@ -120,7 +120,7 @@ export function PartError() {
   const { t } = useTranslation('calc');
   return (
     <p className="o-calc-note" data-tone="danger" role="alert">
-      {t('errors.loadPart')}
+      {t('errors.loadPartReload')}
     </p>
   );
 }

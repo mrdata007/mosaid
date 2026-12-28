@@ -75,7 +75,7 @@ test('already invoiced or a draft exists (over_invoiced): plain reason and Voir 
   await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Créer les factures' });
   await dlg.getByRole('button', { name: 'Créer une facture en brouillon' }).click();
-  await expect(dlg.getByRole('alert')).toHaveText('Déjà facturé ou brouillon existant.');
+  await expect(dlg.getByRole('alert')).toHaveText('Déjà facturé ou brouillon existant. Fermez et vérifiez la liste des factures.');
   await dlg.getByRole('button', { name: 'Voir les factures' }).click();
   await expect(page).toHaveURL(new RegExp(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}$`));
   await expect(page.getByRole('dialog')).toHaveCount(0);

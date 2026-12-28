@@ -635,7 +635,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, 
           )}
           {unread && (
             <p className="o-field__error" role="alert">
-              {label('ventes:wholesale.pricing.failed')}
+              {label('ventes:wholesale.pricing.unread')}
             </p>
           )}
           {problem && (
