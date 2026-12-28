@@ -2,6 +2,7 @@
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { getI18n, useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
+import { isMissingFile, reloadPage, useAutoRetry } from '../../lib/recovery';
 import type views from '../../i18n/fr/views.json';
 import { Shape } from '../../mosaid/Shape';
 import { readOnlyKey, usePlan } from '../../plan/context';
@@ -105,12 +106,19 @@ export function useFailureReason(error: unknown): string | null {
  * `message` = a plain sentence the screen already has for this refusal (else the shared one, useFailureReason). `shape`: a
  * refusal to correct has the "watch" triangle, a failure the red square (EPI-014). `reveal` = the answer to a click, drawn
  * away from the button (the top of a long form): it is brought into view when it appears.
+ *
+ * `onRetry` reads again, it never writes: a failure that can pass by itself (no connection, a server that restarts) calls it
+ * without a click until the page comes (lib/recovery.ts), and the turning loop says so.
  */
 export function ErrorState({ error, onRetry, message, shape = refusalKey(error) ? 'warn' : 'danger', hideForbiddenRetry = false, reveal = false }: {
   error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn'; hideForbiddenRetry?: boolean; reveal?: boolean;
 }) {
   const { t } = useTranslation();
   const reason = useFailureReason(error);
+  const file = isMissingFile(error);
+  // a screen whose file did not come is not repaired by drawing it again: the page is opened again
+  const again = file ? reloadPage : onRetry;
+  const auto = useAutoRetry(error, onRetry);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (reveal) box.current?.scrollIntoView?.({ block: 'nearest' });
@@ -118,15 +126,27 @@ export function ErrorState({ error, onRetry, message, shape = refusalKey(error) 
   const requestId = error instanceof ApiFailure ? error.requestId : undefined;
   return (
     <div className="o-state o-state--error" role="alert" ref={box}>
-      <Shape s={shape} className="o-state__shape" />
-      <p className="o-state__title">{message ?? reason ?? t('errors.generic')}</p>
+      <Shape s={auto ? 'info' : shape} className={auto ? 'o-state__shape o-loop' : 'o-state__shape'} />
+      <p className="o-state__title">{message ?? reason ?? t(file ? 'states.fileMissing' : 'errors.generic')}</p>
+      {auto && <p className="o-state__help">{t('states.autoRetry')}</p>}
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
-      {onRetry && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
-        <button type="button" className="o-btn o-btn--secondary" onClick={onRetry}>
+      {again && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
+        <button type="button" className="o-btn o-btn--secondary" onClick={again}>
           {t('states.retry')}
         </button>
       )}
     </div>
+  );
+}
+
+/** The same news as ErrorState's loop, as one line for the cards before the app opens (sign-in, terms). */
+export function AutoRetryLine() {
+  const { t } = useTranslation();
+  return (
+    <p className="o-loop-line">
+      <Shape s="info" className="o-loop" />
+      {t('states.autoRetry')}
+    </p>
   );
 }
 

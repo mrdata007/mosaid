@@ -27,6 +27,7 @@ import { applyMoLayer } from './mosaid/layer';
 import { guardOpenSelectKeys } from './lib/open-select-keys';
 import { captureInstallPrompt } from './pwa/install';
 
+document.documentElement.dataset.started = ''; // the app's files came: public/recover.js has nothing to do
 guardOpenSelectKeys();
 if (!showStubs()) {
   document.documentElement.dataset.customer = '';

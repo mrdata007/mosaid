@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
+import { useAutoRetry } from '../lib/recovery';
+import { AutoRetryLine } from '../views/states/states';
 import { SetupPage } from './SetupPageLazy';
 import { EnrolCodeForm } from './EnrolCodeForm';
 import { PasswordLoginForm, SignInAside, type AccessSheet } from './PasswordLoginPage';
@@ -310,9 +312,11 @@ export function LockedPage() {
 export function SessionErrorPage() {
   const { t } = useTranslation('auth');
   const s = useSession();
+  const auto = useAutoRetry(s.failure, () => void s.refresh());
   return (
     <AuthCard title={t('login.title')}>
       <AuthError text={t(authErrorKey(s.failure))} />
+      {auto && <AutoRetryLine />}
       <button className="mo-auth__submit" type="button" onClick={() => void s.refresh()}>
         {t('states.retry', { ns: 'common' })}
       </button>

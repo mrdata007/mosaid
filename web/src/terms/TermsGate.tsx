@@ -22,11 +22,12 @@ import {
 } from '@erp/contract';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { errorKey } from '../views/states/states';
+import { AutoRetryLine, errorKey } from '../views/states/states';
 import { ApiFailure } from '../api/errors';
 import { useSession } from '../auth/session';
 import { SessionLoading } from '../auth/pages';
 import { withStepUp } from '../auth/step-up';
+import { useAutoRetry } from '../lib/recovery';
 import { isStringArray, readPref, writePref } from '../lib/prefs';
 import { AiGateProvider } from './ai-gate';
 import { TermsMarkdown } from './markdown';
@@ -138,12 +139,14 @@ function TermsLoadError({ reason, onRetry, onSignOut }: { reason: unknown; onRet
   const { t: tc } = useTranslation();
   // "check the connection" only when nothing answered: a busy server, a refusal or a server error say their own reason
   const key = errorKey(reason);
+  const auto = useAutoRetry(reason, onRetry);
   const help = key === 'errors.network' || key === 'errors.timeout' ? t('terms.errorHelp') : tc(key as 'errors.generic');
   return (
     <Frame label={t('terms.errorTitle')}>
       <section className="mo-terms__card" role="alert">
         <h1 className="mo-terms__title">{t('terms.errorTitle')}</h1>
         <p className="mo-terms__help">{help}</p>
+        {auto && <AutoRetryLine />}
         <div className="mo-terms__actions">
           <button type="button" className="o-btn o-btn--primary mo-terms__accept" onClick={onRetry}>
             {t('terms.retry')}
