@@ -14,8 +14,7 @@ export interface Choice {
 }
 type Lang = 'fr' | 'ar';
 export const NO_CHOICE: Choice = { marches: false, business: false };
-const PREF = 'assistant.alerts';
-const all = () => readPref(PREF, {}, isRecord);
+const all = () => readPref(`assistant.alerts`, {}, isRecord);
 const mine = (a: Pick<AlertsAnswer, 'me' | 'company'>) => `${a.me}.${a.company}`;
 
 /** Somebody said yes in this browser: only then is the server asked at each opening of the app. */
@@ -26,7 +25,7 @@ export function choiceOf(a: Pick<AlertsAnswer, 'me' | 'company'>): Choice {
 }
 export function keepChoice(a: Pick<AlertsAnswer, 'me' | 'company'>, c: Choice): void {
   const { [mine(a)]: _old, ...rest } = all();
-  writePref(PREF, c.marches || c.business ? { ...rest, [mine(a)]: c } : rest);
+  writePref(`assistant.alerts`, c.marches || c.business ? { ...rest, [mine(a)]: c } : rest);
 }
 
 const tell = async (client: ApiClient, key: string, lang: Lang, c: Choice, hello: boolean) =>
