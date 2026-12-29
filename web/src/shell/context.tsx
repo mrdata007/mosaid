@@ -10,6 +10,7 @@ import { opKey, useApiClient, useLazyOp, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
 import { usePlan } from '../plan/context';
 import { i18n, withArabic } from '../i18n';
+import { canPass } from '../lib/recovery';
 import { ErrorState, Loading } from '../views/states/states';
 import { showStubs } from '../views/replica';
 
@@ -75,7 +76,8 @@ export function PermissionsProvider({ children, fallback = <Loading /> }: { chil
   const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier), ...(unknown ? [planLockedToken('unknown')] : [])]), [q.data, tier, unknown]);
   useWarmVerification(set.has('text.check'));
   if (q.isPending) return fallback;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  // rights already known: a later read lost to a dropped connection keeps the screen, and what is being typed in it
+  if (q.isError && (q.data === undefined || !canPass(q.error))) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <PermissionsContext.Provider value={set}>
       <div id="app-permissions" data-count={codeCount(set)} hidden />

@@ -1,0 +1,53 @@
+/* recover.js: the app's own styles did not come either, so the few it needs are here (the values of the tokens). */
+.recover {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: #fff;
+  color: #0e0e14;
+  font: 17px/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+
+.recover p { margin: 0; }
+
+.recover__loop {
+  box-sizing: border-box;
+  inline-size: 40px;
+  block-size: 40px;
+  border: 5px solid #3b2bf5;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  animation: recover-turn 1.2s linear infinite;
+}
+
+.recover__stop {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 4px;
+  background: #c81e3a;
+}
+
+.recover button {
+  min-block-size: 48px;
+  padding: 0 20px;
+  border: 1px solid #c9c9c9;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@keyframes recover-turn { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) { .recover__loop { animation: none; } }
+
+@media (prefers-color-scheme: dark) {
+  .recover, .recover button { background: #17171c; color: #f2f2f2; }
+}

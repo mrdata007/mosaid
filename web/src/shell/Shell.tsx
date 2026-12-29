@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTrailRecorder } from './in-app-history';
 import { useTranslation } from 'react-i18next';
+import { isMissingFile } from '../lib/recovery';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
 import { showStubs } from '../views/replica';
 import { opKey, useApiClient } from '../api/query';
@@ -134,7 +135,7 @@ function Frame() {
                 <GuideReturnBar />
               </Suspense>
             </ErrorBoundary>
-            <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
+            <ErrorBoundary fallback={(reset, e) => <ErrorState error={isMissingFile(e) ? e : null} onRetry={reset} />}>
               {showStubs() ? <Outlet /> : <RoutedContent />}
             </ErrorBoundary>
           </main>

@@ -37,8 +37,9 @@ describe('no token storage', () => {
       const keys = [...text.matchAll(/(?:readPref|writePref)\(\s*`([^`]*)`/g)].map((m) => m[1]);
       expect(keys.length).toBeGreaterThan(0);
       // home.recent: ids of the apps last opened from Home (this exact key, nothing else under home.);
-      // alerts.for: the id of the person who said yes to the alerts of Messages on this phone (docs/messages.md)
-      for (const k of keys.filter((x) => x !== 'home.recent' && x !== 'alerts.for')) expect(k).toMatch(/\.(columns|favorites|hiddenOn|start|noticeSeen|lang|theme|outbox)$/);
+      // alerts.for: the id of the person who said yes to the alerts of Messages on this phone (docs/messages.md);
+      // recover.reloads: how many times a page that could not load was opened again (lib/recovery.ts), a number and a time
+      for (const k of keys.filter((x) => x !== 'home.recent' && x !== 'alerts.for' && x !== 'recover.reloads')) expect(k).toMatch(/\.(columns|favorites|hiddenOn|start|noticeSeen|lang|theme|outbox)$/);
       expect(text).not.toMatch(/(?:readPref|writePref)\([^)]*\b(pin|token|secret|session)/i);
     }
   });

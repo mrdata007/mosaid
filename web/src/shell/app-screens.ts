@@ -1,6 +1,7 @@
 import { ApiFailure } from '../api/errors';
 import type { AppDef, AppScreens } from '../apps/registry';
 import { preloadArabic, withArabic } from '../i18n';
+import { SCREEN_FILE } from '../lib/recovery';
 
 // One load per app for the whole session (the chunk is fetched once; a failed load is retried next time).
 const screensCache = new WeakMap<() => Promise<AppScreens>, Promise<AppScreens>>();
@@ -25,7 +26,7 @@ export function screensOf(app: AppDef, actionId: string): Promise<AppScreens> {
     }).catch(() => {
       // kept a moment: React reads the failed promise again, and a new one each time would load for ever
       setTimeout(() => screensCache.delete(load), RETRY_MS);
-      throw new ApiFailure(0, 'network');
+      throw new ApiFailure(0, 'network', undefined, SCREEN_FILE);
     });
     screensCache.set(load, p);
   }

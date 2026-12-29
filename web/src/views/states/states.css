@@ -23,6 +23,24 @@
   block-size: var(--mo-s-8);
 }
 
+/* the page is being read again by itself (lib/recovery.ts): the loop shape turns until it comes */
+.o-loop { animation: o-loop-turn 1.6s linear infinite; }
+
+.o-loop-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mo-s-2);
+  margin: 0 0 var(--mo-s-4);
+  color: var(--o-color-muted);
+}
+
+@keyframes o-loop-turn { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .o-loop { animation: none; }
+}
+
 .o-state__icon {
   display: inline-flex;
   inline-size: var(--mo-s-8);

@@ -10,6 +10,7 @@ import { ApiProvider, pageClient, useApiClient } from '../api/query';
 import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
+import { isMissingFile } from '../lib/recovery';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useCaptureStatus, useLabel, usePermissions, useShellConfig } from './context';
@@ -239,7 +240,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <Suspense fallback={<Loading rows={3} />}><NoAccess app={found.app} action={found.action} /></Suspense>;
   return (
-    <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset, e) => <ErrorState error={e instanceof ApiFailure ? e : null} onRetry={reset} />}>
+    <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset, e) => <ErrorState error={e instanceof ApiFailure || isMissingFile(e) ? e : null} onRetry={reset} />}>
       {FIELD_SCREENS.has(`${found.app.id}/${params.action}`) && !params.recordId && <PhoneNote id={found.app.id === 'fabrication' ? 'fabrication' : `${found.app.id}.${params.action}`} className="mo-phone-hint--inline" />}
       <Suspense fallback={<Loading rows={6} />}>
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
