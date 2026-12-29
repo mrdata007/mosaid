@@ -86,6 +86,10 @@ import { withFinanceAgent } from './registry/finance.js';
 import { withInstallApp } from './registry/install-app.js';
 import { withTeamChatAlerts } from './registry/team-chat.js';
 import { withAssistantAlerts } from './registry/assistant-alerts.js';
+import { withContactSources } from './registry/contact-sources.js';
+import { registerContactRoutes } from './contacts/routes.js';
+import { googleFromConfig } from './contacts/from-config.js';
+import type { GoogleClient } from './contacts/google.js';
 import { alertKeys, makeChatAlerts, type PushFetch } from './team-chat/alerts.js';
 import { httpMailer } from './mail/mailer.js';
 import { renderPortalInvite, type MailLang } from './mail/templates.js';
@@ -177,6 +181,8 @@ export interface ServerDeps {
   moneyEmailFetch?: import('./auth/recovery-http.js').Fetcher;
   /** 1480: RSA public key for sealing self-signup activation tokens into 1380 auth.activation_outbox (default: derived from config.activationSender.key). */
   activationSealKey?: KeyObject | null;
+  /** 1635: the Google contacts client. Default: from config.googleContacts (none when off). Tests pass a fake. */
+  googleContacts?: GoogleClient | null;
   /** Capture Slice 2 (1581/1584): optional WhatsApp provider override (tests pass FakeWhatsAppProvider). */
   whatsappProvider?: WhatsAppProvider | null;
 }
@@ -198,7 +204,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
   const textModel = textChat === 'off' ? null : deps.textChatClient?.modelFor?.([]);
   const pushKeys = alertKeys(config.filesMasterKey ?? null);
-  const registry = withAssistantAlerts(withTeamChatAlerts(withWhatsAppStatus(
+  const google = deps.googleContacts === undefined ? googleFromConfig(config) : deps.googleContacts;
+  const googleReady = google !== null && Boolean(config.filesMasterKey) && config.webOrigins.length > 0;
+  const registry = withContactSources(withAssistantAlerts(withTeamChatAlerts(withWhatsAppStatus(
     withInboxPublic(
       withInstallApp(
         withFinanceAgent(
@@ -221,7 +229,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       { available: inboxPublicAvailable, ...(config.inboxLinkSecret !== undefined ? { secret: config.inboxLinkSecret } : {}) },
     ),
     { enabled: whatsappStatusEnabled, displayNumber: whatsappDisplayNumber },
-  ), pushKeys?.publicKey ?? null), pushKeys?.publicKey ?? null);
+  ), pushKeys?.publicKey ?? null), pushKeys?.publicKey ?? null), googleReady);
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const chatAlerts = makeChatAlerts({ pool: deps.db, sessions, now, keys: pushKeys, contact: 'https://mosaid.ma', fetch: deps.pushFetch, delayMs: deps.pushDelayMs });
@@ -807,6 +815,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   registerAgentRoutes(app, { pool: deps.db, sessions, now }, config, cookies,
     textChat === 'fake' ? deps.agentTestRouter : undefined);
+
+  // 1635: the trip to Google and back (browser session only); without Google set up it answers 503 google_unavailable.
+  void app.register(async (scope) => {
+    registerContactRoutes(scope, {
+      pool: deps.db, sessions, now, cookies, ipMax: config.authIpMax,
+      google, masterKey: config.filesMasterKey ?? null, appOrigin: config.webOrigins[0],
+    });
+  });
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp
   // never read cookies; the consent routes take the browser's session cookie only.

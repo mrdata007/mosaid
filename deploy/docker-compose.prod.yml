@@ -214,6 +214,10 @@ services:
       WHATSAPP_SALES_BOT: ${WHATSAPP_SALES_BOT:-on}
       WHATSAPP_SALES_BOT_MAX_PER_DAY: ${WHATSAPP_SALES_BOT_MAX_PER_DAY:-30}
       WHATSAPP_IP_MAX_PER_MIN: ${WHATSAPP_IP_MAX_PER_MIN:-300}
+      # Contacts from Google (1635, docs/contact-sources.md): off | on (needs the two keys of MOSAID's own Google project).
+      GOOGLE_CONTACTS: ${GOOGLE_CONTACTS:-off}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Malware scanning (ClamAV clamd service under --profile clamav). Unscanned override stays off by default.
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}

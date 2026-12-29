@@ -315,6 +315,7 @@ export const PRO_PLAN_PREFIXES: readonly string[] = Object.freeze([
   'crm_tags.',
   'crm_teams.',
   'crm_lost_reasons.',
+  'contact_sources.',
   // Projects & timesheets
   'projects.',
   'project_tags.',
@@ -882,6 +883,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // 1634: the assistant's alerts
   'assistant_alerts.get',
   'assistant_alerts.today',
+  // 1635: contacts from Google and the phone
+  'contact_sources.list',
+  'contact_sources.status',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 

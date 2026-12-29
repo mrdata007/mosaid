@@ -242,6 +242,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'marche_folders', op: 'marche_folders.get', expect: 'foreign_refuse', payload: (r) => ({ folderId: r.project }) },
   // 1628: Messages (the switch is on in both companies)
   { family: 'assistant_alerts', op: 'assistant_alerts.today', expect: 'own_200', payload: () => ({}) },
+  { family: 'contact_sources', op: 'contact_sources.list', expect: 'own_200', payload: () => ({ view: 'new' }) },
   { family: 'team_chat', op: 'team_chat.thread', expect: 'foreign_refuse', payload: (r) => ({ chatId: r.teamChat }) },
   { family: 'marches_reco', op: 'marches_reco.profile_get', expect: 'own_200', payload: () => ({}) },
   { family: 'me', op: 'me.company', expect: 'own_200', payload: () => ({}) },

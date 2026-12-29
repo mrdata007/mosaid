@@ -48,6 +48,9 @@ export const skippedTables = {
     'record_note_tells', // 1631: who was told of a note there
     'assistant_alert_phones', // 1634: the phones of the source company's people, and what each was last told
     'assistant_alert_state',
+    'contact_connections', // 1635: one person's Google key and unsorted phone book never follow a copy
+    'contact_connect_states',
+    'found_contacts',
     'mail_member_prefs',
     'crm_teams', // Members and leaders refer to the original company's user IDs.
     'app.weekly_money_subscriptions', // Verified personal opt-ins never follow a company copy.

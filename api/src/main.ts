@@ -18,6 +18,8 @@ import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
 import { startAssistantAlerts } from './assistant-alerts/worker.js';
 import { alertKeys } from './team-chat/alerts.js';
+import { googleFromConfig } from './contacts/from-config.js';
+import { startContactSync } from './contacts/worker.js';
 import { startActivationSender } from './auth/activation-sender.js';
 import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
 import { fakeTextChatClient, realGeminiTextChatClient } from './text-chat/client.js';
@@ -142,7 +144,13 @@ const assistantKeys = alertKeys(config.filesMasterKey ?? null);
 const stopAssistantAlerts = assistantKeys ? startAssistantAlerts({ pool: db, keys: assistantKeys, contact: 'https://mosaid.ma', log: app.log }) : null;
 console.log(`assistant_alerts: ${stopAssistantAlerts ? 'on' : 'off'}`);
 
+// 1635: the Google contacts of the people who connected them (GOOGLE_CONTACTS; needs the files master key).
+const googleContacts = googleFromConfig(config);
+const stopContactSync = googleContacts && config.filesMasterKey ? startContactSync({ pool: db, google: googleContacts, masterKey: config.filesMasterKey, log: app.log }) : null;
+console.log(`google_contacts: ${stopContactSync ? 'on' : 'off'}`);
+
 const stop = async () => {
+  await stopContactSync?.();
   await stopAssistantAlerts?.();
   stopActivationSender?.();
   if (stopInboxGate) await stopInboxGate();

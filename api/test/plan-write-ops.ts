@@ -225,6 +225,15 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'team_chat.work_read',
   // 1634: the assistant's alerts
   'assistant_alerts.set',
+  // 1635: contacts from Google and the phone
+  'contact_sources.connect_begin',
+  'contact_sources.connect_save',
+  'contact_sources.connect_take',
+  'contact_sources.disconnect',
+  'contact_sources.edit',
+  'contact_sources.import',
+  'contact_sources.refresh',
+  'contact_sources.sort',
   'files.register',
   'files.register_drive',
   'files.register_face',

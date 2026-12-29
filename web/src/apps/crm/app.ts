@@ -27,6 +27,8 @@ export const CRM: AppDef = {
       leaf('equipes', 'apercu-equipes', true),
       ...(showStubs() ? [] : [{ id: 'gestion-equipes', labelKey: m('equipes'), action: 'equipes' }]),
       leaf('clients'),
+      // 1635: what Google and the phone brought, sorted by hand into Clients or Mes opportunités
+      leaf('contacts-a-trier'),
     ]),
     head('analyse-menu', [leaf('prevision'), leaf('analyse')]),
     head('configuration-menu', [leaf('parametres'), leaf('etapes'), leaf('etiquettes'), leaf('motifs')]),
@@ -40,6 +42,7 @@ export const CRM: AppDef = {
     // the Ventes screens (opened in Ventes)
     'mes-devis': act(m('mes-devis'), ['crm.view', 'sales.view']),
     clients: act(m('clients'), ['crm.view', 'sales.view']),
+    'contacts-a-trier': act(m('contacts-a-trier'), ['crm.view', 'crm.manage']),
     // CR-20: cards by month of expected close
     prevision: act(m('prevision'), ['crm.view'], ['kanban', 'list'], { refViews: ['kanban', 'list'], initialQuery: 'g=close_month' }),
     // CR-21: the pipeline grouped by stage (count and expected revenue per group from the server)

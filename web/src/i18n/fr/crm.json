@@ -14,6 +14,7 @@
     "mes-devis": "Mes devis",
     "equipes": "Équipes",
     "clients": "Clients",
+    "contacts-a-trier": "Contacts à trier",
     "analyse-menu": "Analyse",
     "prevision": "Prévisions",
     "analyse": "Opportunités",
@@ -303,5 +304,145 @@
   "listEmpty": {
     "activitiesTitle": "Aucune activité planifiée",
     "activitiesHelp": "Les opportunités avec un appel, un rendez-vous ou une relance à faire apparaîtront ici."
+  },
+  "found": {
+    "intro": "Vos contacts arrivent ici d’abord. Rien n’entre dans vos clients sans votre choix, et vous seul voyez cette liste.",
+    "view": {
+      "label": "Contacts trouvés",
+      "new": "À trier",
+      "known": "Déjà dans MOSAID",
+      "ignored": "Ignorés"
+    },
+    "search": "Rechercher un nom, un téléphone, un e-mail",
+    "source": {
+      "google": "Google",
+      "phone": "Téléphone"
+    },
+    "noName": "Sans nom",
+    "row": {
+      "select": "Sélectionner {{name}}",
+      "edit": "Modifier {{name}}",
+      "knownCustomer": "Client : {{name}}",
+      "knownOpportunity": "Opportunité : {{name}}",
+      "actions": "Trier {{name}}"
+    },
+    "as": {
+      "client": "Client",
+      "prospect": "Prospect",
+      "ignore": "Ignorer",
+      "restore": "Remettre à trier"
+    },
+    "selectPage": "Tout sélectionner sur cette page",
+    "clearSelection": "Annuler la sélection",
+    "note": {
+      "same_name": "Un autre client porte déjà ce nom. Changez le nom, puis recommencez.",
+      "invalid": "Il manque un nom, ou une coordonnée n’est pas valide. Modifiez le contact, puis recommencez."
+    },
+    "confirm": {
+      "yes": "Ajouter",
+      "prospectHelp": "Une opportunité sera créée pour chaque contact, dans Mes opportunités.",
+      "clientHelp": "Une fiche client sera créée pour chaque contact.",
+      "client_one": "Ajouter 1 client ?",
+      "client_other": "Ajouter {{count}} clients ?",
+      "prospect_one": "Ajouter 1 prospect ?",
+      "prospect_other": "Ajouter {{count}} prospects ?"
+    },
+    "empty": {
+      "newTitle": "Aucun contact à trier",
+      "newHelp": "Ajoutez les contacts de votre téléphone. Vous choisirez ensuite qui est un client.",
+      "newHelpGoogle": "Connectez Google ou ajoutez les contacts de votre téléphone. Vous choisirez ensuite qui est un client.",
+      "knownTitle": "Aucun contact en double",
+      "knownHelp": "Les contacts trouvés qui sont déjà des clients ou des opportunités apparaissent ici.",
+      "ignoredTitle": "Aucun contact ignoré",
+      "ignoredHelp": "Les contacts ignorés restent ici 30 jours, puis leurs coordonnées sont effacées.",
+      "searchTitle": "Aucun résultat",
+      "searchHelp": "Vérifiez l’orthographe ou essayez un autre mot."
+    },
+    "edit": {
+      "title": "Modifier le contact",
+      "name": "Nom",
+      "company": "Entreprise",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "city": "Ville",
+      "companyHelp": "Si l’entreprise est remplie, le client porte son nom et la personne devient son contact.",
+      "failed": "Ces coordonnées ne sont pas acceptées. Vérifiez le téléphone et l’e-mail."
+    },
+    "google": {
+      "title": "Contacts Google",
+      "help": "MOSAID lit vos contacts Google et les adresses que Gmail a gardées. Il ne lit jamais vos e-mails.",
+      "connect": "Connecter Google",
+      "connected": "Connecté : {{email}}",
+      "syncing": "Lecture de vos contacts en cours…",
+      "last": "Dernière lecture : {{when}}",
+      "failing": "Google ne répond pas pour le moment. MOSAID réessaie tout seul.",
+      "broken": "Google a coupé l’accès. Reconnectez votre compte pour continuer.",
+      "reconnect": "Reconnecter",
+      "refresh": "Actualiser",
+      "disconnect": "Déconnecter",
+      "disconnectTitle": "Déconnecter Google ?",
+      "disconnectHelp": "Les contacts Google pas encore triés seront effacés de MOSAID. Vos clients et vos opportunités restent.",
+      "disconnected": "Google est déconnecté.",
+      "noContacts": "Vous n’avez pas autorisé vos contacts enregistrés : seules les adresses gardées par Gmail sont lues.",
+      "noOther": "Vous n’avez pas autorisé les adresses gardées par Gmail : seuls vos contacts enregistrés sont lus.",
+      "badAddress": "L’adresse de Google n’est pas valide. Réessayez."
+    },
+    "import": {
+      "open": "Ajouter depuis le téléphone",
+      "title": "Ajouter les contacts du téléphone",
+      "pick": "Choisir sur ce téléphone",
+      "pickHelp": "Vous cochez les contacts à envoyer. MOSAID ne voit pas les autres.",
+      "file": "Fichier de contacts (.vcf)",
+      "iphone": "iPhone : ouvrez Contacts, touchez Listes, appuyez longuement sur Tous les contacts, puis Exporter.",
+      "android": "Android : ouvrez Contacts, puis Organiser (ou Gérer), puis Exporter vers un fichier.",
+      "privacy": "Seuls les noms, les entreprises, les téléphones, les e-mails et les villes sont envoyés. Les photos et les notes restent sur votre appareil.",
+      "ready_one": "1 contact trouvé dans le fichier.",
+      "ready_other": "{{count}} contacts trouvés dans le fichier.",
+      "send": "Envoyer",
+      "sending": "Envoi : {{done}} sur {{total}}",
+      "none": "Aucun contact dans ce fichier. Choisissez un fichier .vcf exporté depuis vos contacts.",
+      "tooBig": "Ce fichier est trop gros. Exportez vos contacts sans les photos, ou en plusieurs fichiers.",
+      "unreadable": "Ce fichier n’a pas pu être lu. Choisissez-le à nouveau.",
+      "pickFailed": "Le téléphone n’a pas donné les contacts. Réessayez ou choisissez un fichier.",
+      "stopped": "L’envoi s’est arrêté. Recommencez : aucun contact ne sera ajouté deux fois.",
+      "done": "Terminé",
+      "see": "Voir la liste",
+      "added_zero": "Aucun nouveau contact.",
+      "added_one": "1 contact ajouté à la liste.",
+      "added_other": "{{count}} contacts ajoutés à la liste.",
+      "same_one": "1 contact était déjà dans la liste ou déjà trié.",
+      "same_other": "{{count}} contacts étaient déjà dans la liste ou déjà triés.",
+      "empty_one": "1 contact sans téléphone ni e-mail n’a pas été ajouté.",
+      "empty_other": "{{count}} contacts sans téléphone ni e-mail n’ont pas été ajoutés.",
+      "full_one": "La liste est pleine : 1 contact n’a pas été ajouté. Triez des contacts, puis recommencez.",
+      "full_other": "La liste est pleine : {{count}} contacts n’ont pas été ajoutés. Triez des contacts, puis recommencez."
+    },
+    "back": {
+      "title": "Connexion à Google",
+      "working": "Connexion en cours…",
+      "cancelled": "Vous n’avez pas donné l’accès. Rien n’a été connecté.",
+      "stale": "Cette demande n’est plus valable. Recommencez depuis Contacts à trier.",
+      "google_failed": "Google n’a pas confirmé la connexion. Recommencez.",
+      "google_rights_missing": "Aucun accès aux contacts n’a été coché. Recommencez et cochez au moins une case.",
+      "google_unavailable": "La connexion à Google n’est pas disponible pour le moment.",
+      "list": "Ouvrir Contacts à trier",
+      "ok": "Google est connecté. Vos contacts arrivent."
+    },
+    "selected_one": "1 contact sélectionné",
+    "selected_other": "{{count}} contacts sélectionnés",
+    "result": {
+      "client_one": "1 client ajouté.",
+      "client_other": "{{count}} clients ajoutés.",
+      "prospect_one": "1 opportunité ajoutée dans Mes opportunités.",
+      "prospect_other": "{{count}} opportunités ajoutées dans Mes opportunités.",
+      "ignore_one": "1 contact ignoré.",
+      "ignore_other": "{{count}} contacts ignorés.",
+      "restore_one": "1 contact remis à trier.",
+      "restore_other": "{{count}} contacts remis à trier.",
+      "known_one": "1 contact est déjà dans MOSAID.",
+      "known_other": "{{count}} contacts sont déjà dans MOSAID.",
+      "problem_one": "1 contact à corriger dans la liste.",
+      "problem_other": "{{count}} contacts à corriger dans la liste."
+    }
   }
 }

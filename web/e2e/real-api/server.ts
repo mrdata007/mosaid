@@ -15,6 +15,8 @@ import { buildServer } from '../../../api/src/server.js';
 import { parseMasterKey } from '../../../api/src/files/crypto.js';
 import { ensureSilhouette, SILHOUETTE_MIME, SILHOUETTE_PNG, SILHOUETTE_SHA256 } from '../../../api/src/files/silhouette.js';
 import { diskStore } from '../../../api/src/files/store.js';
+import { fakeGoogleClient } from '../../../api/src/contacts/google.js';
+import { makeContactRound } from '../../../api/src/contacts/worker.js';
 import { makeAssistantRound } from '../../../api/src/assistant-alerts/worker.js';
 import { alertKeys } from '../../../api/src/team-chat/alerts.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
@@ -222,6 +224,26 @@ createServer((req, res) => {
     );
     return;
   }
+  // Google and phone contacts (contacts.spec.ts): a company whose client is already known, and one read of the invented Google
+  if (req.method === 'POST' && (req.url === '/contacts/setup' || req.url === '/contacts/round')) {
+    (async () => {
+      if (req.url === '/contacts/round') return makeContactRound({ pool: singleConnectionPool(t.db), google: fakeGoogleClient(), masterKey: filesMasterKey })();
+      const co = await seedCompany(t, 'Atlas Contacts E2E');
+      const { customer } = await seedPartners(t, co);
+      await t.asAdmin((q) => q(`UPDATE customers SET phone = '0661000003' WHERE id = $1`, [customer]));
+      return { owner: await adminEnrolment(t.db, { companyId: co.companyId, userId: co.userIds.owner, isShop: false, label: 'e2e contacts owner' }), customer };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   // Release Top 12: on-demand isolated company with fresh enrolment codes (zero extra boot time, never expires after earlier specs)
   if (req.method === 'POST' && req.url === '/top12/setup') {
     (async () => {
@@ -309,6 +331,7 @@ const app = buildServer({
     return { status: 201 };
   },
   pushDelayMs: 4_000,
+  googleContacts: fakeGoogleClient(),
   files,
   db: singleConnectionPool(t.db),
   config: {
