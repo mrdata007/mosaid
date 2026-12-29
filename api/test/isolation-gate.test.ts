@@ -241,6 +241,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   // 1627: Dossiers (a folder is a project)
   { family: 'marche_folders', op: 'marche_folders.get', expect: 'foreign_refuse', payload: (r) => ({ folderId: r.project }) },
   // 1628: Messages (the switch is on in both companies)
+  { family: 'assistant_alerts', op: 'assistant_alerts.today', expect: 'own_200', payload: () => ({}) },
   { family: 'team_chat', op: 'team_chat.thread', expect: 'foreign_refuse', payload: (r) => ({ chatId: r.teamChat }) },
   { family: 'marches_reco', op: 'marches_reco.profile_get', expect: 'own_200', payload: () => ({}) },
   { family: 'me', op: 'me.company', expect: 'own_200', payload: () => ({}) },
@@ -404,6 +405,7 @@ const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payloa
   { op: 'tenders.list', expect: 'own_200', payload: () => ({}) },
   { op: 'guarantees.list', expect: 'own_200', payload: () => ({}) },
   { op: 'contracts.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'assistant_alerts.get', expect: 'own_200', payload: () => ({}) },
   { op: 'team_chat.list', expect: 'own_200', payload: () => ({}) },
   { op: 'team_chat.people', expect: 'own_200', payload: () => ({}) },
   { op: 'team_chat.monitor_list', expect: 'own_200', payload: () => ({}) },

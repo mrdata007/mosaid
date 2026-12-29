@@ -1142,3 +1142,69 @@ html[data-customer] .mo-asst-panel {
   .mo-asst-panel .mo-asst-empty { padding-block: 0; }
   .mo-asst-panel .mo-asst-suggestion { font-size: var(--mo-text-sm); }
 }
+
+/* "À voir aujourd'hui" (Today.tsx): the morning alert's list, one full-width line per screen. */
+.mo-asst-today {
+  inline-size: 100%;
+  text-align: start;
+}
+
+.mo-asst-today__title {
+  margin: 0 0 var(--mo-s-2);
+  color: var(--asst-ink);
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+}
+
+.mo-asst-today ul {
+  margin: 0;
+  padding: 0;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+  background: var(--asst-surface);
+  list-style: none;
+}
+
+.mo-asst-today li + li {
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+}
+
+.mo-asst-today__row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: var(--asst-target);
+  padding-block: 8px;
+  padding-inline: 12px;
+  color: var(--asst-ink);
+  font-size: var(--mo-text-md);
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.mo-asst-today__row:hover {
+  background: var(--asst-accent-soft);
+}
+
+.mo-asst-today__n {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mo-asst-today__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--asst-target);
+  color: var(--asst-accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mo-asst-today__more svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}

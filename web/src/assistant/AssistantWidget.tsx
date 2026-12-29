@@ -176,6 +176,13 @@ export function AssistantWidget({ slot = null }: { slot?: HTMLElement | null }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pendingKey tracks the exact pending ids
   }, [pendingKey, client, open, updateItem]);
 
+  // a tap on an alert (PhoneAlerts.tsx)
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener('mosaid:assistant', show);
+    return () => window.removeEventListener('mosaid:assistant', show);
+  }, []);
+
   if (hiddenByMode || !hasAnyRight) return null;
 
   const openPanel = () => {

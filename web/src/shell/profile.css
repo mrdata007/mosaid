@@ -174,3 +174,20 @@
 @media (pointer: fine) and (width >= 64em) {
   html[data-customer] .mo-profile.mo-profile { --shell-target: var(--design-target); }
 }
+
+/* Alertes sur cet appareil (PhoneBox.tsx): the whole line is the target. */
+.mo-profile__check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: calc(var(--mo-s-9) + var(--mo-s-2));
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mo-profile__check input {
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
+  margin: 0;
+}

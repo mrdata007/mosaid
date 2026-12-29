@@ -879,6 +879,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'team_chat.thread',
   'team_chat.work',
   'team_chat.work_people',
+  // 1634: the assistant's alerts
+  'assistant_alerts.get',
+  'assistant_alerts.today',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 

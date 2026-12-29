@@ -52,7 +52,7 @@ The open screen asks `team_chat.state` every 3 seconds and the counter in the ba
 - **Quiet when it should be.** The server waits 5 seconds, then alerts only the people who have not read. One alert until the chat is read, then at most one a minute.
 - **A lost alert is only an alert.** It never delays or fails the message. An address its phone service calls dead is forgotten.
 - **No new secret.** The key that signs the alerts is derived from `FILES_MASTER_KEY`. Changing that key ends the alerts on every phone until the person opens MOSAID again, which turns them back on.
-- **Its own worker.** `web/public/alerts-sw.js` shows the alert and opens the chat. It keeps no file and answers no page; the offline mode has a separate one (`sw.js`), and turning offline off leaves the alerts alone.
+- **Its own worker.** `web/public/alerts-sw.js` shows the alert and opens the chat. It keeps no file and answers no page; the offline mode has a separate one (`sw.js`), and turning offline off leaves the alerts alone. The assistant's alerts (1634, `docs/assistant-alerts.md`) use the same file under their own scope: turning one off leaves the other on.
 - **iPhone:** iOS 16.4 or later, and only once MOSAID is added to the home screen. The app says so.
 
 ## Chat on the work (1630, 1631)
