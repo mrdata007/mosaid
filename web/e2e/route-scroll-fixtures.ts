@@ -1,7 +1,7 @@
 // The standard screenshot fixtures plus the feature servers used by the individual specs.
 // A single answer per operation keeps repeated visits independent of navigation order.
 import {
-  accountGet, bankAccountsList, bankStatementsList, calcStats, collectionQueue, collectionSettingsGet, financeAlertsList,
+  accountGet, assistantAlertsGet, bankAccountsList, bankStatementsList, calcStats, collectionQueue, collectionSettingsGet, financeAlertsList,
   contactClassificationGet, contactDirectoryList, crmTeamsList, expensesList,
   instrumentBookAccounts, instrumentBooksList, issuedList, ledgerJournals, ledgerEntries, ledgerChecks, noticesOwnerAdmins, noticesOwnerNotActivated,
   payablesAging, paymentsProposals, statementAccounts, stockCountsList, supplierReturnsList, vatSummary,
@@ -120,6 +120,7 @@ export async function scrollFixtures(page: Page) {
       posted: { payslips: 0, days: 0, realCentimes: 0, cappedCentimes: 0 }, ceilingCentimes: 600_000,
     }),
     fixture(accountGet, { email: 'demo@example.test', emailVerified: true, emailClaim: null, hasPassword: true }),
+    fixture(assistantAlertsGet, { me: '00000000-0000-4000-8000-000000000001', company: '00000000-0000-4000-8000-000000000002', key: 'B'.repeat(87), canMarches: true, canBusiness: true, marches: false, business: false }),
     fixture(noticesOwnerAdmins, []), fixture(noticesOwnerNotActivated, []),
     fixture(calcStats, {
       total: 0, openCount: 0, waitingCount: 0, wonCount: 0, lostCount: 0, decidedCount: 0, windowMonths: 12, winRateBp: null,
