@@ -9,6 +9,7 @@ import { useSession } from '../../../auth/session';
 import { i18n } from '../../../i18n';
 import { useLabel } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
+import { formatDateValue } from '../../../views/list/widgets';
 import { RefreshIcon } from '../../../views/icons';
 import { ErrorState, useToast } from '../../../views/states/states';
 import { Shape } from '../../../mosaid/Shape';
@@ -17,12 +18,8 @@ import { googleDisconnect, googleStart } from './google-api';
 
 type Status = OpOutput<typeof contactSourcesStatus>;
 
-/** dd/mm/yyyy hh:mm, the numbers left to right in both languages. */
-export function whenText(iso: string): string {
-  const d = new Date(iso);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `\u2066${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}\u2069`;
-}
+/** dd/mm/yyyy hh:mm in Morocco, the numbers left to right in both languages. */
+const whenText = (iso: string) => `\u2066${formatDateValue(iso)}\u2069`;
 
 export function GoogleCard({ status }: { status: Status }) {
   const label = useLabel();

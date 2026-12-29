@@ -154,6 +154,8 @@ describe('the Google card', () => {
     expect(await screen.findByText(/patron@example.com/)).toBeInTheDocument();
     expect(screen.getByText(/seuls vos contacts enregistrés sont lus/)).toBeInTheDocument();
     expect(screen.getByText(/Votre liste est pleine/)).toBeInTheDocument();
+    // Morocco's clock, whatever the device says
+    expect(screen.getByText(/29\/12\/2026 10:05/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Actualiser' }));
     await waitFor(() => expect(bodies(contactSourcesRefresh.name)).toHaveLength(1));
     await user.click(screen.getByRole('button', { name: 'Déconnecter' }));
