@@ -2001,6 +2001,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   it('read-only (trial ended 5 days ago): every read op runs; devices.revoke works; every other write is refused (one per module changes no row)', async () => {
     expect([...PLAN_READ_ONLY_WRITE_ALLOW]).toEqual([
       'devices.revoke', 'people.set_active', 'whatsapp.link_revoke',
+      // 1635
+      'contact_sources.disconnect',
       // Onboarding
       'onboarding.set_later', 'onboarding.hide', 'onboarding.welcome_once',
     ]);

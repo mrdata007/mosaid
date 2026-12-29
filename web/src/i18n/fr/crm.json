@@ -376,6 +376,7 @@
       "syncing": "Lecture de vos contacts en cours…",
       "last": "Dernière lecture : {{when}}",
       "failing": "Google ne répond pas pour le moment. MOSAID réessaie tout seul.",
+      "listFull": "Votre liste est pleine : il reste des contacts chez Google. Triez des contacts, la suite arrivera toute seule.",
       "broken": "Google a coupé l’accès. Reconnectez votre compte pour continuer.",
       "reconnect": "Reconnecter",
       "refresh": "Actualiser",

@@ -16,7 +16,11 @@ const statusEntry = (googleAvailable: boolean): RegistryEntry =>
     sql: `SELECT app.contact_sources_status() AS v`,
     params: () => [],
     guard,
-    map: (rows) => ({ googleAvailable, google: (rows[0]?.v ?? null) as never }),
+    map: (rows) => {
+      const google = (rows[0]?.v ?? null) as { syncing: boolean } | null;
+      // Google switched off on this server: nobody is reading
+      return { googleAvailable, google: (google && { ...google, syncing: google.syncing && googleAvailable }) as never };
+    },
   });
 
 export function withContactSources(registry: ReadonlyMap<string, RegistryEntry>, googleAvailable: boolean): ReadonlyMap<string, RegistryEntry> {
@@ -62,5 +66,5 @@ export const CONTACT_SOURCES_INTERNAL_ENTRIES = [
     guard,
     map: revoked,
   }),
-  registerOp(contactSourcesDisconnect, { sql: `SELECT app.contact_sources_disconnect() AS revoke, app.current_company_id()::text AS company_id, app.current_user_id()::text AS user_id`, params: () => [], guard, map: revoked }),
+  registerOp(contactSourcesDisconnect, { sql: `SELECT app.contact_sources_disconnect() AS revoke, app.current_company_id()::text AS company_id, app.current_user_id()::text AS user_id`, params: () => [], guard: 'member_no_shop', map: revoked }),
 ];

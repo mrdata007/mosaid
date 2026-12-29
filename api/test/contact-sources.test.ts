@@ -50,7 +50,12 @@ describe('small rules', () => {
       ],
       nextSyncToken: 's1',
     }, true);
-    expect(p).toEqual({ rows: [{ key: 'people/1', name: 'Karim', company: 'Atlas', phones: ['+212661000001'], emails: [], city: 'Rabat' }], deleted: ['people/2'], next: null, sync: 's1' });
+    expect(p).toEqual({ rows: [{ key: 'people/1', name: 'Karim', company: 'Atlas', phones: ['+212661000001'], emails: [], city: 'Rabat' }], deleted: ['people/2', 'people/3', 'people/4'], next: null, sync: 's1' });
+  });
+
+  it('an odd contact (hidden characters, half an emoji) is cleaned, never a reason to stop', () => {
+    const p = pageOf({ connections: [{ resourceName: 'people/1', names: [{ displayName: 'Ka\u0000rim \ud83d' }], phoneNumbers: [{ value: '0661\u0000000001' }] }] }, true);
+    expect(p.rows[0]).toMatchObject({ name: 'Ka rim', phones: ['0661 000001'] });
   });
 
   it('the settings: off by default, fake never in production, on only with both keys', () => {
@@ -400,7 +405,7 @@ describe('from the phone and from Google to the CRM', () => {
     expect((await list('owner')).rows.map((r) => r.name)).toEqual(['achats@hotel.example', 'Karim corrigé', 'Nouveau']);
     // Google forgot where we were: a full read, and what is no longer there leaves
     await admin(`UPDATE contact_connections SET contacts_sync = 'old', other_sync = 'old', next_at = now()`);
-    await admin(`UPDATE found_contacts SET seen_at = now() - interval '1 hour'`);
+    await admin(`UPDATE found_contact_origins SET seen_at = now() - interval '1 hour'`);
     world.google = [{ key: 'people/9', ...row('Nouveau', '0661000099') }];
     await round();
     expect((await list('owner')).rows.map((r) => r.name)).toEqual(['Nouveau']);
@@ -501,6 +506,151 @@ describe('from the phone and from Google to the CRM', () => {
     expect((await route('start', 'owner')).body.code).toBe('plan_module_locked');
   });
 
+  it('a contact the phone brought too outlives Google: disconnected, removed there, or absent from a full read', async () => {
+    for (const how of ['disconnect', 'removed', 'full'] as const) {
+      await admin('DELETE FROM found_contacts');
+      await admin('DELETE FROM contact_connections');
+      gone = [];
+      world.google = [{ key: 'people/1', ...row('Karim', '0661000001') }, { key: 'people/2', ...row('Maman', '0661000002') }];
+      world.google_other = [];
+      await connect();
+      await round();
+      await load('owner', [row('Karim', '0661000001')]);
+      if (how === 'disconnect') await route('disconnect', 'owner');
+      else {
+        world.google = [];
+        if (how === 'removed') gone = ['people/1', 'people/2'];
+        else {
+          await admin(`UPDATE contact_connections SET contacts_sync = NULL`);
+          await admin(`UPDATE found_contact_origins SET seen_at = now() - interval '1 hour'`);
+        }
+        await due();
+        await round();
+      }
+      expect((await list('owner')).rows.map((r) => [r.name, r.source]), how).toEqual([['Karim', 'phone']]);
+    }
+  });
+
+  it('two entries at Google for one person: it leaves only when both are gone', async () => {
+    world.google = [{ key: 'people/1', ...row('Karim', '0661000001') }, { key: 'people/2', ...row('Karim pro', '0661000001') }];
+    world.google_other = [];
+    await connect();
+    await round();
+    expect((await list('owner')).total).toBe(1);
+    // a full read where only the second is left
+    await admin(`UPDATE contact_connections SET contacts_sync = NULL`);
+    await admin(`UPDATE found_contact_origins SET seen_at = now() - interval '1 hour'`);
+    world.google = [world.google[1]!];
+    await due();
+    await round();
+    expect((await list('owner')).total).toBe(1);
+    world.google = [];
+    gone = ['people/2'];
+    await due();
+    await round();
+    expect((await list('owner')).total).toBe(0);
+  });
+
+  it('a change at Google never wipes what the phone gave', async () => {
+    world.google = [{ key: 'people/1', ...row('Karim', '', { emails: ['karim@atlas.example'] }) }];
+    world.google_other = [];
+    await connect();
+    await round();
+    await load('owner', [row('Karim', '0661000001', { emails: ['karim@atlas.example'] })]);
+    world.google = [{ key: 'people/1', ...row('Karim Alami', '', { emails: ['karim@new.example'] }) }];
+    await due();
+    await round();
+    expect((await list('owner')).rows).toMatchObject([{ name: 'Karim Alami', phone: '0661000001', email: 'karim@new.example' }]);
+    expect((await load('owner', [row('K', '0661000001')])).data).toMatchObject({ added: 0, same: 1 });
+  });
+
+  it('emptied at Google (no number, no address left, or only my own): leaves the list', async () => {
+    world.google_other = [];
+    await connect();
+    await round();
+    world.google = [{ key: 'people/1', ...row('Karim Alami', '', { emails: ['patron@example.com'] }) }];
+    await due();
+    await round();
+    expect((await list('owner')).rows.map((r) => r.name)).toEqual(['Maman']);
+  });
+
+  it('a full list: said on the screen, and the next look is complete again so nothing is lost', async () => {
+    await admin(`INSERT INTO found_contacts (company_id, user_id, source, name, phone, phone_keys, keys)
+                 SELECT $1, $2, 'phone', 'N' || i, '07' || lpad(i::text, 8, '0'), ARRAY['7' || lpad(i::text, 8, '0')], ARRAY['h' || i] FROM generate_series(1, 9999) i`, [A.companyId, A.userIds.owner]);
+    world.google_other = [];
+    await connect();
+    expect(await round()).toMatchObject({ read: 1, added: 1 });
+    expect((await op<{ google: object }>('contact_sources.status', 'owner')).data.google).toMatchObject({ listFull: true });
+    await admin(`DELETE FROM found_contacts WHERE source = 'phone'`);
+    sync = [];
+    await due();
+    expect(await round()).toMatchObject({ read: 1, added: 1 });
+    expect(sync[0]).toEqual({ source: 'google', s: null });
+    expect((await op<{ google: object }>('contact_sources.status', 'owner')).data.google).toMatchObject({ listFull: false });
+    expect((await list('owner')).total).toBe(2);
+  });
+
+  it('anyone can disconnect their own account: without the right, on a lower plan, on a read-only account', async () => {
+    const lose = `UPDATE role_permissions rp SET permission_code = $3 FROM memberships m WHERE m.company_id = $1 AND m.user_id = $2 AND rp.role_id = m.role_id AND rp.permission_code = $4`;
+    await connect('ventes');
+    await admin(lose, [A.companyId, A.userIds.ventes, 'crm.view_all', 'crm.manage']);
+    expect((await route('disconnect', 'ventes')).status).toBe(200);
+    await admin(lose, [A.companyId, A.userIds.ventes, 'crm.manage', 'crm.view_all']);
+    await connect('owner');
+    await admin(`UPDATE companies SET plan_tier = 'atelier' WHERE id = $1`, [A.companyId]);
+    expect((await op<{ google: object }>('contact_sources.status', 'owner')).data.google).toMatchObject({ syncing: false });
+    expect((await route('disconnect', 'owner')).status).toBe(200);
+    await admin(`UPDATE companies SET plan_tier = 'marches' WHERE id = $1`, [A.companyId]);
+    await connect('owner');
+    const [was] = await admin<{ s: string; e: string | null }>('SELECT plan_state AS s, trial_ends_on::text AS e FROM companies WHERE id = $1', [A.companyId]);
+    await admin(`UPDATE companies SET plan_state = 'trial', trial_ends_on = current_date - 3 WHERE id = $1`, [A.companyId]);
+    try {
+      expect((await load('owner', [row('X', '0661080001')])).code).toBe('account_read_only');
+      expect((await op<{ google: object }>('contact_sources.status', 'owner')).data.google).toMatchObject({ syncing: false });
+      expect((await route('disconnect', 'owner')).status).toBe(200);
+    } finally {
+      await admin(`UPDATE companies SET plan_state = $2, trial_ends_on = $3::date WHERE id = $1`, [A.companyId, was!.s, was!.e]);
+    }
+    expect(await admin('SELECT 1 FROM contact_connections')).toHaveLength(0);
+    expect(revoked).toEqual(['rt-1', 'rt-1', 'rt-1']);
+  });
+
+  it('30 days without a single read: the key goes back and the unsorted Google contacts leave', async () => {
+    await connect();
+    await round();
+    await admin(`UPDATE contact_connections SET last_sync_at = now() - interval '29 days', next_at = now() + interval '1 day'`);
+    await makeContactRound({ pool, google, masterKey: master })();
+    expect(revoked).toEqual([]);
+    await admin(`UPDATE contact_connections SET last_sync_at = now() - interval '31 days'`);
+    await makeContactRound({ pool, google, masterKey: master })();
+    expect(revoked).toEqual(['rt-1']);
+    expect((await list('owner')).total).toBe(0);
+  });
+
+  it('a connection we could not keep is given back to Google, unless the account is still used elsewhere', async () => {
+    grant = { ...grant, hasContacts: false, hasOther: false };
+    expect((await connect()).body.code).toBe('google_rights_missing');
+    expect(revoked).toEqual(['rt-1']);
+    revoked = [];
+    grant = { ...grant, hasContacts: true };
+    await connect('bOwner');
+    grant = { ...grant, hasContacts: false };
+    expect((await connect()).body.code).toBe('google_rights_missing');
+    expect(revoked).toEqual([]);
+  });
+
+  it('the server closes in the middle of a read: it does not wait for Google, and the next one starts again', async () => {
+    await connect();
+    const closing = new AbortController();
+    onPage = () => { closing.abort(); return new Promise(() => undefined); };
+    const start = Date.now();
+    expect(await makeContactRound({ pool, google, masterKey: master }, closing.signal)()).toEqual({ read: 0, added: 0, failed: 0 });
+    expect(Date.now() - start).toBeLessThan(5000);
+    expect((await op<{ google: object }>('contact_sources.status', 'owner')).data.google).toMatchObject({ failing: false, syncing: true });
+    onPage = null;
+    expect(await round()).toMatchObject({ read: 1, added: 3 });
+  });
+
   it('refresh: at most once a minute', async () => {
     await connect();
     await round();
@@ -512,8 +662,8 @@ describe('from the phone and from Google to the CRM', () => {
   });
 
   it('a list that nobody could sort stops at 10 000', async () => {
-    await admin(`INSERT INTO found_contacts (company_id, user_id, source, external_key, name, phone, phone_keys, keys)
-                 SELECT $1, $2, 'phone', 'k' || i, 'N' || i, '07' || lpad(i::text, 8, '0'), ARRAY['7' || lpad(i::text, 8, '0')], ARRAY['h' || i] FROM generate_series(1, 9999) i`, [A.companyId, A.userIds.owner]);
+    await admin(`INSERT INTO found_contacts (company_id, user_id, source, name, phone, phone_keys, keys)
+                 SELECT $1, $2, 'phone', 'N' || i, '07' || lpad(i::text, 8, '0'), ARRAY['7' || lpad(i::text, 8, '0')], ARRAY['h' || i] FROM generate_series(1, 9999) i`, [A.companyId, A.userIds.owner]);
     expect((await load('owner', [row('Un', '0661090001'), row('Deux', '0661090002')])).data).toEqual({ added: 1, same: 0, empty: 0, full: 1 });
     const start = Date.now();
     expect((await list('owner', 'new', { search: 'N99' })).total).toBeGreaterThan(100);

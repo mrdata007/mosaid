@@ -69,6 +69,7 @@ export function GoogleCard({ status }: { status: Status }) {
   };
   const notes = !g || g.broken ? [] : [
     ...(g.failing ? ['failing'] : []),
+    ...(g.listFull ? ['listFull'] : []),
     ...(!g.hasContacts ? ['noContacts'] : []),
     ...(!g.hasOther ? ['noOther'] : []),
   ];

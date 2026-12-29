@@ -51,6 +51,7 @@ export const skippedTables = {
     'contact_connections', // 1635: one person's Google key and unsorted phone book never follow a copy
     'contact_connect_states',
     'found_contacts',
+    'found_contact_origins',
     'mail_member_prefs',
     'crm_teams', // Members and leaders refer to the original company's user IDs.
     'app.weekly_money_subscriptions', // Verified personal opt-ins never follow a company copy.

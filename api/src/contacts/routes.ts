@@ -12,7 +12,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { runOp, type SessionResolver } from '../executor.js';
+import { inTransaction, runOp, type SessionResolver } from '../executor.js';
 import type { MasterKey } from '../files/crypto.js';
 import { cookieValue, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
@@ -79,14 +79,25 @@ export function registerContactRoutes(app: FastifyInstance, deps: ContactRoutesD
       req.log.warn({ code: e instanceof GoogleError ? e.message : 'failed' }, 'google_connect_failed');
       throw new ApiError(502, 'google_failed');
     });
+    // from here Google counts MOSAID as connected: if we cannot keep the key, it is given back
+    const sealed = seal(masterKey, 'google-refresh', ownerOf(s.companyId, s.userId), grant.refreshToken);
+    const giveBack = async (e: unknown): Promise<never> => {
+      const free = await inTransaction(deps.pool, async (c) => {
+        await c.query('SET LOCAL ROLE app_auth');
+        return c.query<{ v: boolean }>('SELECT auth.contact_account_free($1) AS v', [grant.email]);
+      }).catch(() => []);
+      // the same account is still connected somewhere: taking the key back would cut that one too
+      if (free[0]?.v === true) await revokeSealed({ pool: deps.pool, google, masterKey, log: req.log }, s.companyId, s.userId, sealed);
+      throw e;
+    };
     // Google lets the person untick a right: without either of the two there is nothing to read
-    if (!grant.hasContacts && !grant.hasOther) throw new ApiError(409, 'google_rights_missing');
+    if (!grant.hasContacts && !grant.hasOther) return giveBack(new ApiError(409, 'google_rights_missing'));
     const r = (await runOp(exec, save, token, {
       email: grant.email,
-      tokenSealed: seal(masterKey, 'google-refresh', ownerOf(s.companyId, s.userId), grant.refreshToken),
+      tokenSealed: sealed,
       hasContacts: grant.hasContacts,
       hasOther: grant.hasOther,
-    })) as OpOutput<typeof contactSourcesConnectSave>;
+    }).catch(giveBack)) as OpOutput<typeof contactSourcesConnectSave>;
     await takeBack(r, req.log);
     return noStore(reply).send({ ok: true });
   });

@@ -27,6 +27,8 @@ export const GoogleContactsState = z.strictObject({
   /** The last look failed; tried again by itself. */
   failing: z.boolean(),
   syncing: z.boolean(),
+  /** More contacts at Google than the list can hold: sort some, the rest comes at the next look. */
+  listFull: z.boolean(),
   lastSyncAt: z.string().nullable(),
   hasContacts: z.boolean(),
   hasOther: z.boolean(),

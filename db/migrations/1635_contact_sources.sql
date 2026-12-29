@@ -16,7 +16,7 @@
 --   * Not for a shop account, a connector or an AI.
 --
 -- Errors: not_member, forbidden_role, invalid_input, not_found, stale.
--- Rollback: drop the functions and the three tables; nothing else reads them.
+-- Rollback: drop the functions and the four tables; nothing else reads them.
 
 SET LOCAL lock_timeout = '5s';
 
@@ -37,6 +37,8 @@ CREATE TABLE public.contact_connections (
   next_at        timestamptz NOT NULL DEFAULT now(),
   last_sync_at   timestamptz,
   fails          integer NOT NULL DEFAULT 0,
+  -- the last look found more contacts than the list can hold
+  list_full      boolean NOT NULL DEFAULT false,
   created_at     timestamptz NOT NULL DEFAULT now(),
   CHECK (has_contacts OR has_other),
   UNIQUE (company_id, user_id),
@@ -59,8 +61,8 @@ CREATE TABLE public.found_contacts (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id     uuid NOT NULL REFERENCES public.companies (id),
   user_id        uuid NOT NULL,
-  source         text NOT NULL CHECK (source IN ('google', 'google_other', 'phone')),
-  external_key   text NOT NULL CHECK (length(external_key) BETWEEN 1 AND 200),
+  -- shown on the screen; everything that brought it is in found_contact_origins
+  source         text NOT NULL CHECK (source IN ('google', 'phone')),
   status         text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'client', 'prospect', 'ignored')),
   -- null: wiped (kept, or ignored for 30 days)
   name           text CHECK (length(name) BETWEEN 1 AND 120),
@@ -76,13 +78,12 @@ CREATE TABLE public.found_contacts (
   edited         boolean NOT NULL DEFAULT false,
   customer_id    uuid,
   opportunity_id uuid,
-  seen_at        timestamptz NOT NULL DEFAULT now(),
   decided_at     timestamptz,
   created_at     timestamptz NOT NULL DEFAULT now(),
   CHECK ((status = 'new') = (decided_at IS NULL)),
   CHECK (status <> 'new' OR name IS NOT NULL),
   CHECK (name IS NOT NULL OR (company_name = '' AND phone = '' AND email = '' AND city = '' AND phone_keys = '{}' AND emails = '{}')),
-  UNIQUE (company_id, user_id, source, external_key),
+  UNIQUE (company_id, user_id, id),
   FOREIGN KEY (company_id, user_id) REFERENCES public.memberships (company_id, user_id),
   FOREIGN KEY (company_id, customer_id) REFERENCES public.customers (company_id, id),
   FOREIGN KEY (company_id, opportunity_id) REFERENCES public.opportunities (company_id, id) ON DELETE SET NULL (opportunity_id)
@@ -93,11 +94,26 @@ CREATE INDEX found_contacts_wipe_idx ON public.found_contacts (decided_at) WHERE
 CREATE INDEX found_contacts_customer_idx ON public.found_contacts (company_id, customer_id) WHERE customer_id IS NOT NULL;
 CREATE INDEX found_contacts_opportunity_idx ON public.found_contacts (company_id, opportunity_id) WHERE opportunity_id IS NOT NULL;
 
+-- Who brought a contact: one contact can come from the phone and from several entries at Google. It leaves the list only when
+-- nobody brings it any more.
+CREATE TABLE public.found_contact_origins (
+  company_id   uuid NOT NULL REFERENCES public.companies (id),
+  user_id      uuid NOT NULL,
+  source       text NOT NULL CHECK (source IN ('google', 'google_other', 'phone')),
+  -- Google's own name for it; for the phone, the id of the contact
+  external_key text NOT NULL CHECK (length(external_key) BETWEEN 1 AND 200),
+  contact_id   uuid NOT NULL,
+  seen_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (company_id, user_id, source, external_key),
+  FOREIGN KEY (company_id, user_id, contact_id) REFERENCES public.found_contacts (company_id, user_id, id) ON DELETE CASCADE
+);
+CREATE INDEX found_contact_origins_contact_idx ON public.found_contact_origins (contact_id);
+
 DO $tables$
 DECLARE
   t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['contact_connections', 'contact_connect_states', 'found_contacts'] LOOP
+  FOREACH t IN ARRAY ARRAY['contact_connections', 'contact_connect_states', 'found_contacts', 'found_contact_origins'] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO app_owner', t);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO app_user USING (company_id = (SELECT app.current_company_id()) AND false)', t || '_no_direct', t);
@@ -158,6 +174,34 @@ CREATE FUNCTION app._contact_prints(p_company uuid, p_user uuid, p_phone_keys te
 
 -- ---- what comes in ---------------------------------------------------------------------------------------
 
+-- After some origins were taken away: an unsorted contact nobody brings any more leaves, one the phone still brings is the phone's.
+CREATE FUNCTION app._found_settle(p_ids uuid[]) RETURNS void
+  LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    DELETE FROM public.found_contacts x WHERE x.id = ANY (p_ids) AND x.status = 'new' AND NOT EXISTS (SELECT 1 FROM public.found_contact_origins o WHERE o.contact_id = x.id);
+    UPDATE public.found_contacts x SET source = 'phone'
+     WHERE x.id = ANY (p_ids) AND x.source <> 'phone' AND EXISTS (SELECT 1 FROM public.found_contact_origins o WHERE o.contact_id = x.id)
+       AND NOT EXISTS (SELECT 1 FROM public.found_contact_origins o WHERE o.contact_id = x.id AND o.source <> 'phone');
+  $$;
+
+-- Google no longer has these entries, or nothing usable in them. A sorted contact keeps its origins: it must not come back.
+CREATE FUNCTION app._found_unlink(p_company uuid, p_user uuid, p_source text, p_keys text[]) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v uuid[];
+  BEGIN
+    WITH gone AS (
+      DELETE FROM public.found_contact_origins o USING public.found_contacts x
+       WHERE o.company_id = p_company AND o.user_id = p_user AND o.source = p_source AND o.external_key = ANY (p_keys) AND x.id = o.contact_id AND x.status = 'new'
+      RETURNING o.contact_id)
+    SELECT array_agg(g.contact_id) INTO v FROM gone g;
+    PERFORM app._found_settle(v);
+  END
+  $$;
+
 -- Rows: [{key?, name, company, phones[], emails[], city}]. A contact with neither a usable phone nor an e-mail is dropped.
 CREATE FUNCTION app._found_put(p_source text, p_rows jsonb) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -178,6 +222,8 @@ CREATE FUNCTION app._found_put(p_source text, p_rows jsonb) RETURNS jsonb
     v_org text;
     v_city text;
     v_phone text;
+    v_real text;
+    v_alone boolean;
     n_added integer := 0;
     n_same integer := 0;
     n_empty integer := 0;
@@ -197,26 +243,41 @@ CREATE FUNCTION app._found_put(p_source text, p_rows jsonb) RETURNS jsonb
       v_keys := app._contact_prints(c, u, v_pk, v_em);
       IF cardinality(v_keys) = 0 THEN
         n_empty := n_empty + 1;
+        IF r ->> 'key' <> '' THEN
+          PERFORM app._found_unlink(c, u, p_source, ARRAY[left(r ->> 'key', 200)]);
+        END IF;
         CONTINUE;
       END IF;
       -- the first usable number
       v_phone := coalesce((SELECT x FROM unnest(v_phones) WITH ORDINALITY e(x, o) WHERE length(app.phone_digits(x)) BETWEEN 6 AND 15 ORDER BY o LIMIT 1), '');
       v_org := app._contact_text(r ->> 'company', 120);
       v_city := app._contact_text(r ->> 'city', 80);
-      v_name := app._contact_text(coalesce(nullif(app._contact_text(r ->> 'name', 120), ''), nullif(v_org, ''), v_em[1], v_phone), 120);
+      v_real := coalesce(nullif(app._contact_text(r ->> 'name', 120), ''), v_org);
+      v_name := app._contact_text(coalesce(nullif(v_real, ''), v_em[1], v_phone), 120);
       -- Google names its contacts; a phone does not: there the number and the address decide
       v_key := nullif(left(r ->> 'key', 200), '');
 
-      SELECT * INTO f FROM public.found_contacts x WHERE x.company_id = c AND x.user_id = u AND x.source = p_source AND x.external_key = v_key;
+      SELECT x.* INTO f FROM public.found_contact_origins o JOIN public.found_contacts x ON x.id = o.contact_id
+       WHERE o.company_id = c AND o.user_id = u AND o.source = p_source AND o.external_key = v_key;
       IF FOUND THEN
         n_same := n_same + 1;
+        UPDATE public.found_contact_origins o SET seen_at = now() WHERE o.company_id = c AND o.user_id = u AND o.source = p_source AND o.external_key = v_key;
         IF f.status = 'new' AND NOT f.edited THEN
-          UPDATE public.found_contacts x
-             SET name = v_name, company_name = v_org, phone = v_phone, email = coalesce(v_em[1], ''), city = v_city,
-                 phone_keys = v_pk, emails = v_em, keys = v_keys, seen_at = now()
-           WHERE x.id = f.id;
-        ELSE
-          UPDATE public.found_contacts x SET seen_at = now() WHERE x.id = f.id;
+          v_alone := NOT EXISTS (SELECT 1 FROM public.found_contact_origins o WHERE o.contact_id = f.id AND (o.source, o.external_key) <> (p_source, v_key));
+          IF v_alone THEN
+            UPDATE public.found_contacts x
+               SET name = v_name, company_name = v_org, phone = v_phone, email = coalesce(v_em[1], ''), city = v_city, phone_keys = v_pk, emails = v_em, keys = v_keys
+             WHERE x.id = f.id;
+          ELSIF f.keys @> v_keys OR cardinality(f.keys) < 40 THEN
+            -- somebody else brings it too: what they gave stays
+            UPDATE public.found_contacts x
+               SET name = coalesce(nullif(v_real, ''), x.name), company_name = coalesce(nullif(v_org, ''), x.company_name), phone = coalesce(nullif(v_phone, ''), x.phone),
+                   email = coalesce(v_em[1], x.email), city = coalesce(nullif(v_city, ''), x.city),
+                   phone_keys = ARRAY(SELECT DISTINCT k FROM unnest(x.phone_keys || v_pk) k),
+                   emails = ARRAY(SELECT DISTINCT k FROM unnest(x.emails || v_em) k),
+                   keys = ARRAY(SELECT DISTINCT k FROM unnest(x.keys || v_keys) k)
+             WHERE x.id = f.id;
+          END IF;
         END IF;
         CONTINUE;
       END IF;
@@ -240,6 +301,8 @@ CREATE FUNCTION app._found_put(p_source text, p_rows jsonb) RETURNS jsonb
                  keys = ARRAY(SELECT DISTINCT k FROM unnest(x.keys || v_keys) k)
            WHERE x.id = f.id;
         END IF;
+        INSERT INTO public.found_contact_origins (company_id, user_id, source, external_key, contact_id) VALUES (c, u, p_source, coalesce(v_key, f.id::text), f.id)
+        ON CONFLICT ON CONSTRAINT found_contact_origins_pkey DO UPDATE SET seen_at = now();
         CONTINUE;
       END IF;
 
@@ -247,8 +310,10 @@ CREATE FUNCTION app._found_put(p_source text, p_rows jsonb) RETURNS jsonb
         n_full := n_full + 1;
         CONTINUE;
       END IF;
-      INSERT INTO public.found_contacts (company_id, user_id, source, external_key, name, company_name, phone, email, city, phone_keys, emails, keys)
-      VALUES (c, u, p_source, coalesce(v_key, gen_random_uuid()::text), v_name, v_org, v_phone, coalesce(v_em[1], ''), v_city, v_pk, v_em, v_keys);
+      INSERT INTO public.found_contacts (company_id, user_id, source, name, company_name, phone, email, city, phone_keys, emails, keys)
+      VALUES (c, u, CASE WHEN p_source = 'phone' THEN 'phone' ELSE 'google' END, v_name, v_org, v_phone, coalesce(v_em[1], ''), v_city, v_pk, v_em, v_keys)
+      RETURNING * INTO f;
+      INSERT INTO public.found_contact_origins (company_id, user_id, source, external_key, contact_id) VALUES (c, u, p_source, coalesce(v_key, f.id::text), f.id);
       n_added := n_added + 1;
     END LOOP;
     RETURN jsonb_build_object('added', n_added, 'same', n_same, 'empty', n_empty, 'full', n_full);
@@ -317,7 +382,7 @@ CREATE FUNCTION app.contact_sources_list(p_view text, p_search text, p_limit int
              'counts', jsonb_build_object('new', (SELECT count(*) FROM rows WHERE part = 'new'), 'known', (SELECT count(*) FROM rows WHERE part = 'known'),
                                           'ignored', (SELECT count(*) FROM rows WHERE part = 'ignored')),
              'total', (SELECT count(*) FROM hit),
-             'rows', coalesce((SELECT jsonb_agg(jsonb_build_object('id', h.id, 'source', CASE WHEN h.source = 'phone' THEN 'phone' ELSE 'google' END,
+             'rows', coalesce((SELECT jsonb_agg(jsonb_build_object('id', h.id, 'source', h.source,
                                                                    'name', h.name, 'companyName', h.company_name, 'phone', h.phone, 'email', h.email, 'city', h.city,
                                                                    'known', CASE WHEN h.kind IS NOT NULL THEN jsonb_build_object('kind', h.kind, 'id', h.record_id, 'name', h.record_name) END)
                                                 ORDER BY h.fold, h.id)
@@ -486,8 +551,11 @@ CREATE FUNCTION app.contact_sources_status() RETURNS jsonb
   AS $$
   BEGIN
     PERFORM app._contacts_guard();
+    -- reading: only when a round can really take it (same conditions as auth.contact_sync_claim)
     RETURN (SELECT jsonb_build_object('email', x.account_email, 'broken', x.token_sealed IS NULL, 'lastSyncAt', x.last_sync_at, 'hasContacts', x.has_contacts, 'hasOther', x.has_other,
-                                      'syncing', x.token_sealed IS NOT NULL AND x.fails = 0 AND (x.next_at <= now() OR coalesce(x.claim_until > now(), false)), 'failing', x.fails > 0)
+                                      'syncing', x.token_sealed IS NOT NULL AND x.fails = 0 AND (x.next_at <= now() OR coalesce(x.claim_until > now(), false))
+                                                 AND app._job_access_ok(x.company_id) AND EXISTS (SELECT 1 FROM public.companies c WHERE c.id = x.company_id AND c.plan_tier IN ('pro', 'marches')),
+                                      'failing', x.fails > 0, 'listFull', x.list_full)
               FROM public.contact_connections x WHERE x.company_id = app.current_company_id() AND x.user_id = app.current_user_id());
   END
   $$;
@@ -527,14 +595,25 @@ CREATE FUNCTION app.contact_connect_take(p_state_hash text) RETURNS text
   END
   $$;
 
--- What Google gave goes with the connection: contacts not sorted yet leave, ignored ones lose their details.
+-- What Google gave goes with the connection: contacts not sorted yet leave, ignored ones lose their details. A contact the phone
+-- brought too stays: the person added it themselves.
 CREATE FUNCTION app._contact_google_forget(p_company uuid, p_user uuid) RETURNS void
-  LANGUAGE sql VOLATILE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
-    DELETE FROM public.found_contacts x WHERE x.company_id = p_company AND x.user_id = p_user AND x.source <> 'phone' AND x.status = 'new';
+  DECLARE
+    v uuid[];
+  BEGIN
     UPDATE public.found_contacts x SET name = NULL, company_name = '', phone = '', email = '', city = '', phone_keys = '{}', emails = '{}'
-     WHERE x.company_id = p_company AND x.user_id = p_user AND x.source <> 'phone' AND x.status = 'ignored' AND x.name IS NOT NULL;
+     WHERE x.company_id = p_company AND x.user_id = p_user AND x.status = 'ignored' AND x.name IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM public.found_contact_origins o WHERE o.contact_id = x.id AND o.source = 'phone');
+    WITH gone AS (
+      DELETE FROM public.found_contact_origins o USING public.found_contacts x
+       WHERE o.company_id = p_company AND o.user_id = p_user AND o.source <> 'phone' AND x.id = o.contact_id AND x.name IS NOT NULL
+      RETURNING o.contact_id)
+    SELECT array_agg(g.contact_id) INTO v FROM gone g;
+    PERFORM app._found_settle(v);
+  END
   $$;
 
 -- Taking the key back at Google ends it for the whole account: only when no other company of the same person still uses it.
@@ -542,7 +621,7 @@ CREATE FUNCTION app._contact_revocable(p_connection uuid, p_email text) RETURNS 
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
-    SELECT NOT EXISTS (SELECT 1 FROM public.contact_connections x WHERE x.id <> p_connection AND lower(x.account_email) = lower(p_email) AND x.token_sealed IS NOT NULL)
+    SELECT NOT EXISTS (SELECT 1 FROM public.contact_connections x WHERE x.id IS DISTINCT FROM p_connection AND lower(x.account_email) = lower(p_email) AND x.token_sealed IS NOT NULL)
   $$;
 
 -- Returns the old key to take back at Google, if another account was connected before.
@@ -575,6 +654,7 @@ CREATE FUNCTION app.contact_connect_save(p_email text, p_token_sealed text, p_ha
   END
   $$;
 
+-- Taking one's own key back is always possible: without the right on the CRM any more, on a lower plan, on a read-only account.
 CREATE FUNCTION app.contact_sources_disconnect() RETURNS text
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -582,7 +662,7 @@ CREATE FUNCTION app.contact_sources_disconnect() RETURNS text
   DECLARE
     o public.contact_connections;
   BEGIN
-    PERFORM app._contacts_guard();
+    PERFORM app.require_member();
     DELETE FROM public.contact_connections x WHERE x.company_id = app.current_company_id() AND x.user_id = app.current_user_id() RETURNING * INTO o;
     IF NOT FOUND THEN
       RETURN NULL;
@@ -638,19 +718,20 @@ CREATE FUNCTION app.contact_sync_page(p_id uuid, p_claim uuid, p_source text, p_
     IF NOT FOUND THEN
       RAISE EXCEPTION 'stale';
     END IF;
-    DELETE FROM public.found_contacts f
-     WHERE f.company_id = app.current_company_id() AND f.user_id = app.current_user_id() AND f.source = p_source AND f.status = 'new' AND f.external_key = ANY (p_deleted);
+    PERFORM app._found_unlink(app.current_company_id(), app.current_user_id(), p_source, p_deleted);
     RETURN app._found_put(p_source, p_rows);
   END
   $$;
 
--- p_result: ok | retry | broken (Google refuses the key) | no_right (the person lost the right: looked at again tomorrow).
-CREATE FUNCTION auth.contact_sync_done(p_id uuid, p_claim uuid, p_result text, p_contacts_sync text, p_other_sync text, p_full text[]) RETURNS boolean
+-- p_result: ok | retry | broken (Google refuses the key) | no_right (the person lost the right: looked at again tomorrow)
+-- | stopped (this server is closing: the next one starts again at once).
+CREATE FUNCTION auth.contact_sync_done(p_id uuid, p_claim uuid, p_result text, p_contacts_sync text, p_other_sync text, p_full text[], p_list_full boolean) RETURNS boolean
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
     x public.contact_connections;
+    v uuid[];
   BEGIN
     SELECT * INTO x FROM public.contact_connections y WHERE y.id = p_id AND y.claim = p_claim FOR UPDATE;
     IF NOT FOUND THEN
@@ -658,8 +739,13 @@ CREATE FUNCTION auth.contact_sync_done(p_id uuid, p_claim uuid, p_result text, p
     END IF;
     IF p_result = 'ok' THEN
       -- a full read: what Google no longer has leaves the list
-      DELETE FROM public.found_contacts f
-       WHERE f.company_id = x.company_id AND f.user_id = x.user_id AND f.status = 'new' AND f.source = ANY (p_full) AND f.seen_at < x.claimed_at;
+      WITH gone AS (
+        DELETE FROM public.found_contact_origins o USING public.found_contacts f
+         WHERE o.company_id = x.company_id AND o.user_id = x.user_id AND o.source = ANY (p_full) AND o.source <> 'phone' AND o.seen_at < x.claimed_at
+           AND f.id = o.contact_id AND f.status = 'new'
+        RETURNING o.contact_id)
+      SELECT array_agg(g.contact_id) INTO v FROM gone g;
+      PERFORM app._found_settle(v);
     END IF;
     UPDATE public.contact_connections y
        SET claim = NULL, claimed_at = NULL, claim_until = NULL,
@@ -667,14 +753,22 @@ CREATE FUNCTION auth.contact_sync_done(p_id uuid, p_claim uuid, p_result text, p
            other_sync = CASE WHEN p_result = 'ok' THEN p_other_sync ELSE y.other_sync END,
            last_sync_at = CASE WHEN p_result = 'ok' THEN now() ELSE y.last_sync_at END,
            token_sealed = CASE WHEN p_result = 'broken' THEN NULL ELSE y.token_sealed END,
-           fails = CASE WHEN p_result = 'ok' THEN 0 ELSE y.fails + 1 END,
-           next_at = now() + CASE p_result WHEN 'ok' THEN interval '1 hour' WHEN 'retry' THEN least(interval '5 minutes' * power(2, least(y.fails, 9)), interval '1 day') ELSE interval '1 day' END
+           fails = CASE p_result WHEN 'ok' THEN 0 WHEN 'stopped' THEN y.fails ELSE y.fails + 1 END,
+           list_full = CASE WHEN p_result = 'ok' THEN p_list_full ELSE y.list_full END,
+           next_at = now() + CASE p_result WHEN 'ok' THEN interval '1 hour' WHEN 'stopped' THEN interval '0' WHEN 'retry' THEN least(interval '5 minutes' * power(2, least(y.fails, 9)), interval '1 day') ELSE interval '1 day' END
      WHERE y.id = p_id;
     RETURN true;
   END
   $$;
 
--- Every hour: ignored for 30 days -> only the fingerprints stay; people who left -> their list and their key go. Returns the keys to take back.
+-- May this account's key be taken back at Google? Asked when a connection could not be finished.
+CREATE FUNCTION auth.contact_account_free(p_email text) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$ SELECT app._contact_revocable(NULL, p_email) $$;
+
+-- Every hour: ignored for 30 days -> only the fingerprints stay; people who left -> their list and their key go; an account that
+-- could not be read for 30 days (right lost, plan ended, access cut) -> as if disconnected. Returns the keys to take back.
 CREATE FUNCTION auth.contact_sources_purge() RETURNS TABLE (company_id uuid, user_id uuid, token_sealed text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -690,6 +784,16 @@ CREATE FUNCTION auth.contact_sources_purge() RETURNS TABLE (company_id uuid, use
      WHERE m.company_id = f.company_id AND m.user_id = f.user_id AND u.id = f.user_id AND NOT (m.active AND u.active);
     FOR x IN DELETE FROM public.contact_connections y USING public.memberships m, public.users u
               WHERE m.company_id = y.company_id AND m.user_id = y.user_id AND u.id = y.user_id AND NOT (m.active AND u.active) RETURNING y.* LOOP
+      IF x.token_sealed IS NOT NULL AND app._contact_revocable(x.id, x.account_email) THEN
+        company_id := x.company_id;
+        user_id := x.user_id;
+        token_sealed := x.token_sealed;
+        RETURN NEXT;
+      END IF;
+    END LOOP;
+    FOR x IN DELETE FROM public.contact_connections y
+              WHERE coalesce(y.last_sync_at, y.created_at) < now() - interval '30 days' AND coalesce(y.claim_until <= now(), true) RETURNING y.* LOOP
+      PERFORM app._contact_google_forget(x.company_id, x.user_id);
       IF x.token_sealed IS NOT NULL AND app._contact_revocable(x.id, x.account_email) THEN
         company_id := x.company_id;
         user_id := x.user_id;
@@ -714,11 +818,11 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION app.%s TO app_user', f);
   END LOOP;
   FOREACH f IN ARRAY ARRAY['_contact_text(text,integer)', '_contact_phone(text)', '_contact_phone_keys(text[])', '_contact_emails(text[])', '_contact_prints(uuid,uuid,text[],text[])',
-                           '_found_put(text,jsonb)', '_contact_google_forget(uuid,uuid)', '_contact_revocable(uuid,text)'] LOOP
+                           '_found_put(text,jsonb)', '_found_settle(uuid[])', '_found_unlink(uuid,uuid,text,text[])', '_contact_google_forget(uuid,uuid)', '_contact_revocable(uuid,text)'] LOOP
     EXECUTE format('ALTER FUNCTION app.%s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION app.%s FROM PUBLIC', f);
   END LOOP;
-  FOREACH f IN ARRAY ARRAY['contact_sync_claim(integer)', 'contact_sync_done(uuid,uuid,text,text,text,text[])', 'contact_sources_purge()'] LOOP
+  FOREACH f IN ARRAY ARRAY['contact_sync_claim(integer)', 'contact_sync_done(uuid,uuid,text,text,text,text[],boolean)', 'contact_account_free(text)', 'contact_sources_purge()'] LOOP
     EXECUTE format('ALTER FUNCTION auth.%s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION auth.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION auth.%s TO app_auth', f);

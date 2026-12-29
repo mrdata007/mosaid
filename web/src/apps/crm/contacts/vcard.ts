@@ -83,12 +83,18 @@ const WANTED = /^(?:[A-Za-z0-9-]+\.)?(?:BEGIN|END|FN|N|TEL|EMAIL|ORG|ADR|KIND|X-
 function* lines(text: string): Generator<string> {
   let cur: string | null = null;
   let qp = false;
+  /** Inside a quoted-printable field we do not keep (a note): its next lines are not fields, whatever they look like. */
+  let skip = false;
   let from = 0;
   while (from < text.length) {
     let to = from;
     while (to < text.length && text[to] !== '\n' && text[to] !== '\r') to++;
     const raw = text.slice(from, to);
     from = to + (text[to] === '\r' && text[to + 1] === '\n' ? 2 : 1);
+    if (skip) {
+      skip = raw.endsWith('=');
+      continue;
+    }
     if (cur !== null && qp && cur.endsWith('=')) {
       cur = cur.slice(0, -1) + raw;
       continue;
@@ -99,7 +105,9 @@ function* lines(text: string): Generator<string> {
     }
     if (cur !== null) yield cur;
     cur = WANTED.test(raw) ? raw : null;
-    qp = cur !== null && /QUOTED-PRINTABLE/i.test(raw.slice(0, raw.indexOf(':')));
+    const quoted = /QUOTED-PRINTABLE/i.test(raw.slice(0, Math.max(0, raw.indexOf(':'))));
+    qp = cur !== null && quoted;
+    skip = cur === null && quoted && raw.endsWith('=');
   }
   if (cur !== null) yield cur;
 }

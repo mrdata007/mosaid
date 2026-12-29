@@ -16,6 +16,11 @@ describe('the phone contacts file', () => {
     expect(rows).toEqual([{ name: 'محمد ب', company: '', phones: ['0612345678'], emails: [], city: '' }]);
   });
 
+  it('a long note of an old Android is skipped to its end, even when a line of it looks like a phone', () => {
+    const rows = parseVcards(card('VERSION:2.1', 'FN:Sara', 'NOTE;ENCODING=QUOTED-PRINTABLE:appeler=\r\nTEL:0600000000=\r\nEND:VCARD', 'TEL;CELL:0612345678'));
+    expect(rows).toMatchObject([{ name: 'Sara', phones: ['0612345678'] }]);
+  });
+
   it('reads 4.0: tel: and mailto: addresses, a quoted parameter with a colon, folded lines', () => {
     const rows = parseVcards(card('VERSION:4.0', 'FN;X-A="a:b;c":Karim', '  Tazi', 'TEL;VALUE=uri;TYPE="voice,cell":tel:+212-661-000-003;ext=5', 'EMAIL:mailto:karim@example.com'));
     expect(rows[0]).toMatchObject({ name: 'Karim Tazi', phones: ['+212-661-000-003'], emails: ['karim@example.com'] });

@@ -19,7 +19,7 @@ const OWNER = ['crm.view', 'crm.view_all', 'crm.manage', 'partners.view', 'partn
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const person = (n: number, o: Partial<FoundContact> = {}): FoundContact => ({ id: uid(n), source: 'phone', name: `Contact ${n}`, companyName: '', phone: `+21266100000${n}`, email: '', city: '', known: null, ...o });
 const listed = (rows: FoundContact[], o = {}) => ({ counts: { new: rows.length, known: 1, ignored: 0 }, total: rows.length, rows, ...o });
-const google = (o = {}) => ({ email: 'patron@example.com', broken: false, failing: false, syncing: false, lastSyncAt: '2026-12-29T10:05:00Z', hasContacts: true, hasOther: true, ...o });
+const google = (o = {}) => ({ email: 'patron@example.com', broken: false, failing: false, syncing: false, listFull: false, lastSyncAt: '2026-12-29T10:05:00Z', hasContacts: true, hasOther: true, ...o });
 
 function open(o: { codes?: string[]; first?: FixtureEntry[]; routes?: Record<string, { status: number; body: unknown }>; path?: string; rows?: FoundContact[]; status?: object } = {}) {
   const transport = fixtureTransport(
@@ -150,9 +150,10 @@ describe('the Google card', () => {
   });
 
   it('connected: the account, refresh, and disconnect asked first', async () => {
-    const { user, calls, bodies } = open({ status: { google: google({ hasOther: false }) }, first: [fixture(contactSourcesRefresh, { ok: true } as never)], routes: { 'POST /v1/contact-sources/google/disconnect': { status: 200, body: { ok: true } } } });
+    const { user, calls, bodies } = open({ status: { google: google({ hasOther: false, listFull: true }) }, first: [fixture(contactSourcesRefresh, { ok: true } as never)], routes: { 'POST /v1/contact-sources/google/disconnect': { status: 200, body: { ok: true } } } });
     expect(await screen.findByText(/patron@example.com/)).toBeInTheDocument();
     expect(screen.getByText(/seuls vos contacts enregistrés sont lus/)).toBeInTheDocument();
+    expect(screen.getByText(/Votre liste est pleine/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Actualiser' }));
     await waitFor(() => expect(bodies(contactSourcesRefresh.name)).toHaveLength(1));
     await user.click(screen.getByRole('button', { name: 'Déconnecter' }));

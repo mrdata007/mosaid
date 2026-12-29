@@ -24,7 +24,10 @@ Where: CRM > Ventes > Contacts à trier. Code: migration 1635, `contract/src/ops
 2. Google sends the person back to `/google/retour`. The page empties the address bar, then sends the answer once in a POST body (`…/finish`).
 3. The server exchanges it and keeps the refresh key sealed with `FILES_MASTER_KEY`, tied to this company and person.
 4. A round every 15 seconds reads the accounts that are due: at once after connecting, then every hour, only what changed. The rows are written as the person, who must still hold `crm.manage`.
-5. « Déconnecter »: the key is deleted here first, then taken back at Google; Google contacts not sorted yet are erased.
+5. « Déconnecter »: the key is deleted here first, then taken back at Google; Google contacts not sorted yet are erased, except those the phone brought too. Everyone can always disconnect their own account, even without `crm.manage`, on a lower plan or on a read-only account.
+6. If a connection cannot be kept (rights unticked, an error on our side), the key is taken back at Google at once, unless the same account is connected elsewhere.
+7. A list holds 10 000 contacts to sort. When it is full the card says so, and the next look is complete again, so nothing is lost.
+8. 30 days without a successful read (right lost, plan ended, access cut): as if disconnected.
 
 ## Threats
 
@@ -36,6 +39,7 @@ Where: CRM > Ventes > Contacts à trier. Code: migration 1635, `contract/src/ops
 | The key or Google's answer in a log or an address | POST bodies, codes and counts in the logs, address bar emptied | same, `web/e2e/real-api/contacts.spec.ts` |
 | The « Connecter » button sends the browser elsewhere | only `https://accounts.google.com`, checked in the browser too | `web/src/apps/crm/__tests__/contacts.test.tsx` |
 | Somebody loses the right, or leaves | loses the right: nothing more is read (looked at again the next day); leaves: the list and the key are deleted | `api/test/contact-sources.test.ts` |
+| A contact that came from two places disappears with one of them | every origin is kept (`found_contact_origins`); it leaves when nobody brings it any more | same |
 | An assistant or a connector reads private contacts | refused in the database | same |
 | A hostile contacts file | cut, cleaned, counted (200 a call, 10 000 a list), never run | `web/src/apps/crm/contacts/__tests__/vcard.test.ts` |
 | A sort touches somebody else's contact | answered « gone », nothing written | `api/test/contact-sources.test.ts` |

@@ -31,7 +31,22 @@ interface Due {
   contacts_sync: string | null;
   other_sync: string | null;
 }
-type Outcome = 'ok' | 'retry' | 'broken' | 'no_right';
+type Outcome = 'ok' | 'retry' | 'broken' | 'no_right' | 'stopped';
+/** What one source gave: where to start next time, whether all of it was seen, whether the list had no room left. */
+interface SourceRead {
+  sync: string | null;
+  full: boolean;
+  added: number;
+  crowded: boolean;
+}
+interface AccountRead {
+  contacts: string | null;
+  other: string | null;
+  full: GoogleSource[];
+  added: number;
+  crowded: boolean;
+}
+const nothing = (): AccountRead => ({ contacts: null, other: null, full: [], added: 0, crowded: false });
 
 const EVERY_MS = 15_000;
 const PURGE_MS = 3_600_000;
@@ -44,9 +59,21 @@ const dbCode = (e: unknown): string => {
   return /^[a-z_]{3,40}$/.test(m) ? m : 'failed';
 };
 
-export function makeContactRound(deps: ContactSyncDeps): () => Promise<SyncReport> {
+/** `stop`: the server is closing. Google is no longer waited for, and the account is given back for the next server. */
+export function makeContactRound(deps: ContactSyncDeps, stop?: AbortSignal): () => Promise<SyncReport> {
   const { pool, google, masterKey, log } = deps;
   let purgedAt = 0;
+
+  /** Google's answer, or `stopping` as soon as the server closes. */
+  const orStop = <T>(ask: () => Promise<T>): Promise<T> => {
+    if (!stop) return ask();
+    return new Promise<T>((resolve, reject) => {
+      const end = () => reject(new Error('stopping'));
+      if (stop.aborted) return end();
+      stop.addEventListener('abort', end, { once: true });
+      ask().then(resolve, reject).finally(() => stop.removeEventListener('abort', end));
+    });
+  };
 
   const asServer = <T extends object>(sql: string, params: unknown[]) =>
     inTransaction(pool, async (c) => {
@@ -54,27 +81,31 @@ export function makeContactRound(deps: ContactSyncDeps): () => Promise<SyncRepor
       return c.query<T>(sql, params);
     });
 
-  async function readSource(d: Due, access: string, source: GoogleSource, sync: string | null): Promise<{ sync: string | null; full: boolean; added: number }> {
+  async function readSource(d: Due, access: string, source: GoogleSource, sync: string | null): Promise<SourceRead> {
     let page: string | null = null;
     let added = 0;
+    let crowded = false;
     for (let n = 0; n < MAX_PAGES; n++) {
-      const p = await google.page({ access, source, page, sync });
+      const p = await orStop(() => google.page({ access, source, page, sync }));
       const own = d.account_email.toLowerCase();
       const rows = p.rows.map((r) => ({ ...r, emails: r.emails.filter((e) => e.toLowerCase() !== own) }));
-      added += await inTransaction(pool, async (c) => {
+      const put = await inTransaction(pool, async (c) => {
         await setUserContext(c, { userId: d.user_id, companyId: d.company_id, deviceId: '', pinVerifiedAt: null, isShop: false });
-        const r = await c.query<{ v: { added: number } }>('SELECT app.contact_sync_page($1, $2, $3, $4::jsonb, $5::text[]) AS v', [d.id, d.claim, source, JSON.stringify(rows), p.deleted]);
-        return r[0]?.v.added ?? 0;
+        const r = await c.query<{ v: { added: number; full: number } }>('SELECT app.contact_sync_page($1, $2, $3, $4::jsonb, $5::text[]) AS v', [d.id, d.claim, source, JSON.stringify(rows), p.deleted]);
+        return r[0]?.v ?? { added: 0, full: 0 };
       });
-      if (!p.next) return { sync: p.sync, full: sync === null, added };
+      added += put.added;
+      crowded ||= put.full > 0;
+      // the list was full: some contacts were left out, so the next look must be complete again
+      if (!p.next) return { sync: crowded ? null : p.sync, full: sync === null, added, crowded };
       page = p.next;
     }
     // more pages than we read: nothing may be taken away on that basis, and the next look starts again
-    return { sync: null, full: false, added };
+    return { sync: null, full: false, added, crowded };
   }
 
-  async function readAll(d: Due, access: string): Promise<{ contacts: string | null; other: string | null; full: GoogleSource[]; added: number }> {
-    const out = { contacts: null as string | null, other: null as string | null, full: [] as GoogleSource[], added: 0 };
+  async function readAll(d: Due, access: string): Promise<AccountRead> {
+    const out = nothing();
     for (const [source, has, old] of [['google', d.has_contacts, d.contacts_sync], ['google_other', d.has_other, d.other_sync]] as const) {
       if (!has) continue;
       const r = await readSource(d, access, source, old).catch((e: unknown) => {
@@ -83,6 +114,7 @@ export function makeContactRound(deps: ContactSyncDeps): () => Promise<SyncRepor
       });
       out[source === 'google' ? 'contacts' : 'other'] = r.sync;
       out.added += r.added;
+      out.crowded ||= r.crowded;
       if (r.full) out.full.push(source);
     }
     return out;
@@ -94,7 +126,7 @@ export function makeContactRound(deps: ContactSyncDeps): () => Promise<SyncRepor
     if (at - purgedAt >= PURGE_MS) {
       purgedAt = at;
       for (const p of await asServer<{ company_id: string; user_id: string; token_sealed: string }>('SELECT company_id::text, user_id::text, token_sealed FROM auth.contact_sources_purge()', [])) {
-        await revokeSealed(deps, p.company_id, p.user_id, p.token_sealed);
+        await orStop(() => revokeSealed(deps, p.company_id, p.user_id, p.token_sealed));
       }
     }
     const due = await asServer<Due>(
@@ -102,20 +134,22 @@ export function makeContactRound(deps: ContactSyncDeps): () => Promise<SyncRepor
          FROM auth.contact_sync_claim($1)`, [BATCH]);
     await Promise.all(due.map(async (d) => {
       let outcome: Outcome = 'ok';
-      let got: Awaited<ReturnType<typeof readAll>> = { contacts: null, other: null, full: [], added: 0 };
+      let got = nothing();
       try {
-        got = await readAll(d, await google.access(unseal(masterKey, 'google-refresh', ownerOf(d.company_id, d.user_id), d.token_sealed)));
+        got = await readAll(d, await orStop(async () => google.access(unseal(masterKey, 'google-refresh', ownerOf(d.company_id, d.user_id), d.token_sealed))));
         report.read++;
         report.added += got.added;
       } catch (e) {
         const code = e instanceof GoogleError ? e.message : dbCode(e);
         // disconnected, or taken by another server, while we were reading
         if (code === 'stale') return;
-        outcome = code === 'google_broken' || code === 'seal_broken' ? 'broken' : code === 'forbidden_role' || code === 'not_member' ? 'no_right' : 'retry';
-        report.failed++;
-        log?.warn({ code }, 'contact_sync_failed');
+        outcome = code === 'stopping' ? 'stopped' : code === 'google_broken' || code === 'seal_broken' ? 'broken' : code === 'forbidden_role' || code === 'not_member' ? 'no_right' : 'retry';
+        if (outcome !== 'stopped') {
+          report.failed++;
+          log?.warn({ code }, 'contact_sync_failed');
+        }
       }
-      await asServer('SELECT auth.contact_sync_done($1, $2, $3, $4, $5, $6::text[])', [d.id, d.claim, outcome, got.contacts, got.other, got.full]);
+      await asServer('SELECT auth.contact_sync_done($1, $2, $3, $4, $5, $6::text[], $7)', [d.id, d.claim, outcome, got.contacts, got.other, got.full, got.crowded]);
     }));
     return report;
   };
@@ -130,9 +164,10 @@ export async function revokeSealed(deps: ContactSyncDeps, companyId: string, use
   }
 }
 
-/** Returns the stop function: it waits for the round that is running. */
+/** Returns the stop function: it ends the round that is running without waiting for Google. */
 export function startContactSync(deps: ContactSyncDeps, everyMs = EVERY_MS): () => Promise<void> {
-  const round = makeContactRound(deps);
+  const closing = new AbortController();
+  const round = makeContactRound(deps, closing.signal);
   let running: Promise<unknown> | null = null;
   const timer = setInterval(() => {
     running ??= round()
@@ -142,6 +177,7 @@ export function startContactSync(deps: ContactSyncDeps, everyMs = EVERY_MS): () 
   timer.unref?.();
   return async () => {
     clearInterval(timer);
+    closing.abort();
     await running;
   };
 }

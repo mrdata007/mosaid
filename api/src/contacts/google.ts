@@ -53,7 +53,8 @@ const PAGE = 500;
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v !== null && typeof v === 'object' ? (v as Obj) : {});
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
-const text = (v: unknown, max = 300): string => (typeof v === 'string' ? v.slice(0, max) : '');
+/** Without control characters or half of an emoji: the database refuses both, and one odd contact must not stop the others. */
+const text = (v: unknown, max = 300): string => (typeof v === 'string' ? v.replace(/\p{Cc}+/gu, ' ').slice(0, max).replace(/\p{Cs}/gu, '').trim() : '');
 const token = (v: unknown): string | null => (typeof v === 'string' && v !== '' && v.length <= 4000 ? v : null);
 
 export function realGoogleClient(o: { clientId: string; clientSecret: string; fetch?: GoogleFetch }): GoogleClient {
@@ -150,7 +151,11 @@ export function pageOf(body: Obj, own: boolean): GooglePage {
     const org = list(p.organizations)[0] ?? {};
     const emails = list(p.emailAddresses).map((e) => text(e.value, 320)).filter((e) => e !== '' && !isAutomatic(e)).slice(0, 20);
     const phones = list(p.phoneNumbers).map((n) => text(n.canonicalForm, 80) || text(n.value, 80)).filter((n) => n !== '').slice(0, 20);
-    if (emails.length === 0 && phones.length === 0) continue;
+    // nothing usable (any more): if it was in the list, it leaves
+    if (emails.length === 0 && phones.length === 0) {
+      deleted.push(key);
+      continue;
+    }
     rows.push({ key, name: text(list(p.names)[0]?.displayName), company: text(org.name), phones, emails, city: text(list(p.addresses)[0]?.city, 200) });
   }
   return { rows, deleted, next: token(body.nextPageToken), sync: token(body.nextSyncToken) };
