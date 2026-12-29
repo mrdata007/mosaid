@@ -3,7 +3,7 @@
 // the screen does not flicker while the connection is down. Reads only: never hand it a write (it would be sent twice).
 import { useEffect, useRef, useState } from 'react';
 import { ApiFailure } from '../api/errors';
-import { isRecord, readPref, writePref } from './prefs';
+import { isRecord, readPref, tryWritePref } from './prefs';
 
 /** Wait before each new try (ms); the last one repeats. */
 export const WAITS_MS = [3_000, 5_000, 10_000, 20_000, 30_000];
@@ -41,9 +41,12 @@ function reloads(): number {
   return Date.now() - seen.at < RELOADS_FORGET_MS ? seen.n : 0;
 }
 
-/** Opens the same address again. The count is kept by the browser: a reload empties the page's memory. */
+/** Counts one more reload. The browser keeps the count, a reload empties the page's memory; false = it could not (storage full or off). */
+const countReload = (): boolean => tryWritePref(`recover.reloads`, { n: reloads() + 1, at: Date.now() });
+
+/** "Réessayer": opens the same address again. */
 export function reloadPage(): void {
-  writePref(`recover.reloads`, { n: reloads() + 1, at: Date.now() });
+  countReload();
   window.location.reload();
 }
 
@@ -152,7 +155,14 @@ export function useAutoRetry(error: unknown, retry: (() => void) | undefined): b
   const on = wanted && !stopped;
   useEffect(() => {
     if (!on) return undefined;
-    return join({ key, retry: () => (file ? reloadPage() : latest.current?.()), stop: () => setStopped(true) });
+    const stop = () => setStopped(true);
+    const read = () => {
+      if (!file) latest.current?.();
+      // not counted = no limit: it would reload for ever, so the person decides
+      else if (countReload()) window.location.reload();
+      else stop();
+    };
+    return join({ key, retry: read, stop });
   }, [on, key, file]);
   return on;
 }

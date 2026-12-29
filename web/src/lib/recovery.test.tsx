@@ -125,4 +125,18 @@ describe('ErrorState', () => {
     }
     expect(reload).toHaveBeenCalledTimes(3);
   });
+
+  it('never reloads by itself when the browser cannot keep the count (storage full or off); the button still does', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, pathname: '/', reload });
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    render(<ErrorState error={new TypeError('Failed to fetch dynamically imported module: /assets/a.js')} />);
+    expect(loop()).not.toBeNull();
+    await pass(120_000);
+    expect(reload).not.toHaveBeenCalled();
+    expect(loop()).toBeNull();
+    act(() => screen.getByRole('button', { name: 'Réessayer' }).click());
+    expect(reload).toHaveBeenCalledTimes(1);
+    full.mockRestore();
+  });
 });
