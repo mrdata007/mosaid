@@ -1,7 +1,7 @@
 // Alerts of Messages (1629): the encryption against the example of RFC 8291, the server's key, and the whole way from a
 // message to the phone's service: who is rung, what the alert says, a dead address, a service that is down.
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isPushAddress } from '@erp/contract';
 import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -75,6 +75,8 @@ describe('from a message to the phone', () => {
     return { status: res.statusCode, data: j.data, code: j.code };
   };
   const write = (body: string) => op<{ id: string }>('team_chat.send', 'achats', { chatId: chat, clientEventId: crypto.randomUUID(), body, files: [] });
+  /** Alerts leave after the answer: on a busy machine what must come is waited for, not timed. */
+  const SLOW = { timeout: 15_000, interval: 50 };
   const settle = () => new Promise((r) => setTimeout(r, 400));
   const open = (body: Uint8Array) => {
     const b = Buffer.from(body);
@@ -159,15 +161,13 @@ describe('from a message to the phone', () => {
       await read();
       answer = status;
       expect((await write('encore')).status).toBe(200);
-      await settle();
-      expect(logs).toContain(code);
+      await vi.waitFor(() => expect(logs).toContain(code), SLOW);
     }
     expect(logs).not.toContain('ventes-phone');
     await read();
     answer = 410;
     await write('encore');
-    await settle();
-    expect(await t.asAdmin((q) => q('SELECT 1 FROM team_chat_push'))).toHaveLength(0);
+    await vi.waitFor(async () => expect(await t.asAdmin((q) => q('SELECT 1 FROM team_chat_push'))).toHaveLength(0), SLOW);
     const before = sent.length;
     await read();
     await write('encore');
