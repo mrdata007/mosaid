@@ -46,6 +46,7 @@ import { pageContext } from './page-context';
 import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
 import { useAiGate, useAiGateClosed } from '../terms/ai-gate';
 import { sectionHref } from '../apps/parametres/sections';
+import { Today } from './Today';
 import { UsageMeter } from './UsageMeter';
 import { showsUsage, textBlock } from './text-reason';
 import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT } from './usage';
@@ -758,6 +759,7 @@ export default function AssistantPanel({
       >
         {items.length === 0 && (
           <div className="mo-asst-empty">
+            <Today onLink={handleLinkClick} />
             <Mascot s={voiceActive ? VOICE_MASCOT[voicePhase] : 'idle'} size={64} />
             <p className="mo-asst-empty__greeting">{t('greeting')}</p>
             <p className="mo-asst-empty__hint">{t('welcome')}</p>

@@ -69,6 +69,37 @@ export function vapidHeader(keys: AlertKeys, endpoint: string, contact: string, 
   return `vapid t=${claims}.${b64(sign('sha256', Buffer.from(claims), { key: keys.privateKey, dsaEncoding: 'ieee-p1363' }))}, k=${keys.publicKey}`;
 }
 
+/** One alert to one phone, sealed for it. 'gone' = its service says that the address is dead; a refusal throws push_<status>. */
+export async function pushTo(
+  how: { keys: AlertKeys; contact: string; send: PushFetch },
+  to: { endpoint: string; p256dh: string; auth: string },
+  alert: { text: object; topic: string; ttl: number; urgency: 'normal' | 'high' },
+): Promise<'sent' | 'gone'> {
+  const { status } = await how.send(to.endpoint, {
+    method: 'POST',
+    headers: {
+      authorization: vapidHeader(how.keys, to.endpoint, how.contact, new Date()),
+      'content-encoding': 'aes128gcm',
+      'content-type': 'application/octet-stream',
+      ttl: String(alert.ttl),
+      urgency: alert.urgency,
+      topic: alert.topic,
+    },
+    body: encryptAlert(JSON.stringify(alert.text), to),
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (status === 404 || status === 410) return 'gone';
+  if (status >= 300) throw new Error(`push_${status}`);
+  return 'sent';
+}
+
+/** The code of a failed alert for the log: never an address or a name. */
+export function alertErrorCode(err: unknown): string {
+  const e = err as { code?: unknown; name?: unknown; message?: unknown };
+  return typeof e?.code === 'string' ? e.code : typeof e?.message === 'string' && /^push_\d+$/.test(e.message) ? e.message : String(e?.name ?? 'unknown');
+}
+
 /** What the phone shows. web/public/alerts-sw.js only displays it. */
 export function alertText(t: Pick<Target, 'lang' | 'authorName'> & About): { title: string; body: string; chat?: string; work?: string; lang: string } {
   const ar = t.lang === 'ar';
@@ -101,31 +132,14 @@ export function makeChatAlerts(
 
   async function ring(token: string, to: Target): Promise<void> {
     if (!isPushAddress(to.endpoint)) return;
-    const { status } = await send(to.endpoint, {
-      method: 'POST',
-      headers: {
-        authorization: vapidHeader(keys!, to.endpoint, contact, new Date()),
-        'content-encoding': 'aes128gcm',
-        'content-type': 'application/octet-stream',
-        ttl: String(TTL_S),
-        urgency: 'high',
-        // a phone that was off receives one alert per chat or record, the last one
-        topic: ('chatId' in to ? to.chatId : to.recordId).replaceAll('-', ''),
-      },
-      body: encryptAlert(JSON.stringify(alertText(to)), to),
-      redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (status === 404 || status === 410) await runOp(exec, gone!, token, { id: to.id, endpoint: to.endpoint });
-    else if (status >= 300) throw new Error(`push_${status}`);
+    // a phone that was off receives one alert per chat or record, the last one
+    const topic = ('chatId' in to ? to.chatId : to.recordId).replaceAll('-', '');
+    const answer = await pushTo({ keys: keys!, contact, send }, to, { text: alertText(to), topic, ttl: TTL_S, urgency: 'high' });
+    if (answer === 'gone') await runOp(exec, gone!, token, { id: to.id, endpoint: to.endpoint });
   }
 
   return (token, what, id, log) => {
-    const warn = (err: unknown) => {
-      const e = err as { code?: unknown; name?: unknown; message?: unknown };
-      const code = typeof e?.code === 'string' ? e.code : typeof e?.message === 'string' && /^push_\d+$/.test(e.message) ? e.message : String(e?.name ?? 'unknown');
-      log.warn({ code }, 'team_chat_alert_failed');
-    };
+    const warn = (err: unknown) => log.warn({ code: alertErrorCode(err) }, 'team_chat_alert_failed');
     setTimeout(() => {
       void (async () => {
         const to = (await (what === 'message' ? runOp(exec, alerts, token, { messageId: id }) : runOp(exec, workAlerts, token, { noteId: id }))) as Target[];

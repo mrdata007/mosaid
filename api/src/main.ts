@@ -16,6 +16,8 @@ import { FakeDocReader } from './inbox/reader.js';
 import { startInboxGateWorker } from './inbox/gate-worker.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
+import { startAssistantAlerts } from './assistant-alerts/worker.js';
+import { alertKeys } from './team-chat/alerts.js';
 import { startActivationSender } from './auth/activation-sender.js';
 import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
 import { fakeTextChatClient, realGeminiTextChatClient } from './text-chat/client.js';
@@ -135,7 +137,13 @@ const stopActivationSender =
     : null;
 console.log(`activation_sender: ${stopActivationSender ? 'on' : 'off'}`);
 
+// 1634: the assistant's alerts on the phones that asked for them (no key pair without the files master key: off).
+const assistantKeys = alertKeys(config.filesMasterKey ?? null);
+const stopAssistantAlerts = assistantKeys ? startAssistantAlerts({ pool: db, keys: assistantKeys, contact: 'https://mosaid.ma', log: app.log }) : null;
+console.log(`assistant_alerts: ${stopAssistantAlerts ? 'on' : 'off'}`);
+
 const stop = async () => {
+  await stopAssistantAlerts?.();
   stopActivationSender?.();
   if (stopInboxGate) await stopInboxGate();
   if (stopInbox) await stopInbox();

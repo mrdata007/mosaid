@@ -223,6 +223,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   // 1631: chat on the work
   'team_chat.work_alerts',
   'team_chat.work_read',
+  // 1634: the assistant's alerts
+  'assistant_alerts.set',
   'files.register',
   'files.register_drive',
   'files.register_face',

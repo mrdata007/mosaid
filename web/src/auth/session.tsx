@@ -104,7 +104,7 @@ const offlineMark = () => readPref(`offline.start`, '', isText);
  *  disk at once). A page run by the worker is one opened without a connection, or one that could be: the copies are looked at. */
 const mayOpenOffline = (mark: string) => mark === 'on' || (mark === '' && typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller);
 const offlineStart = () => import('../offline/start');
-/** Alerts of Messages on this phone end with the person's session. */
+/** Alerts on this phone end with the person's session. */
 const dropAlerts = () => void import('./alerts-drop').then((m) => m.dropAlerts()).catch(() => undefined);
 /** With an offline copy at hand, how long the opening waits for the server. */
 const OPEN_MS = 6_000;

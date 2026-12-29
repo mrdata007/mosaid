@@ -15,12 +15,15 @@ import { buildServer } from '../../../api/src/server.js';
 import { parseMasterKey } from '../../../api/src/files/crypto.js';
 import { ensureSilhouette, SILHOUETTE_MIME, SILHOUETTE_PNG, SILHOUETTE_SHA256 } from '../../../api/src/files/silhouette.js';
 import { diskStore } from '../../../api/src/files/store.js';
+import { makeAssistantRound } from '../../../api/src/assistant-alerts/worker.js';
+import { alertKeys } from '../../../api/src/team-chat/alerts.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
 // Ports, origin and state file can be moved so a worktree runs its own copy beside another one; the defaults are the
 // ones of playwright.real-api.config.ts. MOSAID_E2E_* (playwright.reco-api.config.ts) first, then E2E_* (imports.spec.ts).
 const alertsSent: string[] = [];
+const filesMasterKey = parseMasterKey(randomBytes(32).toString('base64'), 'e2e');
 const PORT = Number(process.env.MOSAID_E2E_API_PORT ?? process.env.E2E_API_PORT ?? 8080);
 const CONTROL_PORT = Number(process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081);
 const ORIGIN = process.env.MOSAID_E2E_WEB_ORIGIN ?? process.env.E2E_WEB_ORIGIN ?? 'http://localhost:4173';
@@ -186,6 +189,39 @@ createServer((req, res) => {
     );
     return;
   }
+  // the assistant's alerts (assistant-alerts.spec.ts): a company with something to look at, and one round of the server at a given time
+  const round = /^\/assistant\/round\?at=([0-9TZ:.-]+)$/.exec(req.url ?? '');
+  if (req.method === 'POST' && (round || req.url === '/assistant/setup')) {
+    (async () => {
+      if (round)
+        return makeAssistantRound({
+          pool: singleConnectionPool(t.db), keys: alertKeys(filesMasterKey)!, contact: 'https://mosaid.ma', now: () => new Date(round[1]!),
+          fetch: async (url) => (alertsSent.push(url), { status: 201 }),
+        })();
+      const co = await seedCompany(t, 'Atlas Alertes E2E');
+      const { wood } = await seedCatalog(t, co.companyId);
+      await t.asAdmin(async (q) => {
+        await q('UPDATE items SET min_qty_base = 5 WHERE id = $1', [wood]);
+        await q(`INSERT INTO drive_documents (company_id, folder_id, name, owner_id, doc_type, expires_on)
+                 SELECT $1, f.id, 'Attestation CNSS', $2, 'attestation_cnss', app._casablanca_day(now()) + 10 FROM drive_folders f WHERE f.company_id = $1 AND f.system_key = 'societe'`, [co.companyId, co.userIds.owner]);
+        await q(`INSERT INTO tenders (company_id, reference, buyer_name, object, nature, stage, submission_deadline, created_by)
+                 VALUES ($1, 'AO-12/2026', 'Commune de Salé', 'Réfection de la voirie', 'travaux', 'etude',
+                         ((app._casablanca_day(now()) + 7) + interval '10 hours') AT TIME ZONE 'Africa/Casablanca', $2)`, [co.companyId, co.userIds.owner]);
+      });
+      const code = (who: 'owner' | 'worker') => adminEnrolment(t.db, { companyId: co.companyId, userId: co.userIds[who], isShop: false, label: `e2e alerts ${who}` });
+      return { owner: await code('owner'), worker: await code('worker') };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   // Release Top 12: on-demand isolated company with fresh enrolment codes (zero extra boot time, never expires after earlier specs)
   if (req.method === 'POST' && req.url === '/top12/setup') {
     (async () => {
@@ -295,7 +331,7 @@ const app = buildServer({
     pwaMode: process.env.MOSAID_E2E_PWA === 'on' ? 'on' : 'off',
     cookieSecure: false, // dev mode on loopback only (plain cookie names, still httpOnly + SameSite=Strict)
     // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
-    filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 'e2e'),
+    filesMasterKey,
   },
   pins,
   recoverySender: {

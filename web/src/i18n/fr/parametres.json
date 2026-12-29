@@ -879,6 +879,19 @@
     "daysBad": "Le délai est un nombre de jours, de 0 à 365.",
     "empty": "Aucun type d'activité."
   },
+  "phone": {
+    "title": "Alertes sur cet appareil",
+    "help": "Mosaid IA vous prévient ici, même quand l'application est fermée. Seuls des nombres s'affichent, jamais un nom ni un montant.",
+    "marches": "Marchés publics : nouveaux marchés pour la société vers midi, dates limites 7 jours et 2 jours avant",
+    "business": "Chaque matin à 8 h : paiements en retard, stock bas, documents qui expirent",
+    "none": "Cet appareil ne peut pas recevoir d'alertes. Ouvrez Mosaid sur votre téléphone.",
+    "blocked": "Les alertes de Mosaid sont bloquées sur cet appareil. Autorisez-les dans ses réglages.",
+    "install": "Pour recevoir les alertes sur iPhone, ajoutez d'abord Mosaid à l'écran d'accueil.",
+    "how": "Voir comment faire",
+    "on": "C'est enregistré. Une alerte d'essai arrive dans la minute.",
+    "failed": "Les alertes n'ont pas pu être changées. Réessayez.",
+    "saved": "C'est enregistré."
+  },
   "mail": {
     "section": "E-mails automatiques",
     "companyTitle": "E-mails automatiques de la société",

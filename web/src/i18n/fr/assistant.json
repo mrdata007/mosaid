@@ -29,6 +29,14 @@
   },
   "welcome": "Posez une question, parlez à Mosaid IA ou envoyez une photo ou un PDF.",
   "greeting": "Questions et analyses",
+  "today": {
+    "title": "À voir aujourd'hui",
+    "late": "Clients en retard de paiement",
+    "stock": "Produits à commander",
+    "papers": "Documents à renouveler",
+    "deadlines": "Marchés suivis à rendre sous 7 jours",
+    "alerts": "Être prévenu sur cet appareil"
+  },
   "suggestionsLabel": "Analyses suggérées",
   "suggestions": {
     "debts": "Créances clients",

@@ -31,6 +31,7 @@ const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default:
 
 // the owner's notices: lazy, out of the first load (they ask the server first anyway)
 const OwnerNotices = lazy(() => import('./OwnerNotices').then((m) => ({ default: m.OwnerNotices })));
+const PhoneAlerts = lazy(() => import('../assistant/PhoneAlerts').then((m) => ({ default: m.PhoneAlerts })));
 const OfflineBar = lazy(() => withArabic(import('../offline/OfflineBar')).then((m) => ({ default: m.OfflineBar })));
 
 function RoutedContent() {
@@ -142,6 +143,9 @@ function Frame() {
         </LegacyPermissions>
         <ErrorBoundary fallback={() => null}>
           <AssistantWidget slot={assistantSlot} />
+          <Suspense fallback={null}>
+            <PhoneAlerts />
+          </Suspense>
         </ErrorBoundary>
       </div>
     </VoiceChatProvider>

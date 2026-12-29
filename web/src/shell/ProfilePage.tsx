@@ -23,6 +23,7 @@ import '../views/settings/settings.css';
 import './profile.css';
 import { ErrorState, Loading } from '../views/states/states';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
+import { PhoneBox } from './PhoneBox';
 
 const isPinRequired = (e: unknown) => e instanceof ApiFailure && e.code === 'pin_required';
 
@@ -396,6 +397,7 @@ export function ProfilePage() {
             </h2>
             <LanguageButtons />
           </section>
+          <PhoneBox />
           <EmailSection email={q.data.email} verified={q.data.emailVerified} claim={q.data.emailClaim} mailOn={mailOn} onChanged={refresh} />
           <PasswordSection hasPassword={q.data.hasPassword} />
         </div>
