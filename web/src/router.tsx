@@ -32,6 +32,9 @@ const InstallGuidePage = lazy(() => withArabic(import('./pwa/InstallGuidePage'))
 // Work without internet: what waits on this phone, what needs a decision (offline/OfflinePage), its own chunk
 const OfflinePage = lazy(() => withArabic(import('./offline/OfflinePage')).then((m) => ({ default: m.OfflinePage })));
 
+// 1635: where Google sends the person back after "Connecter Google" (contract GOOGLE_RETURN_PATH), its own chunk
+const GoogleReturnPage = lazy(() => withArabic(import('./apps/crm/contacts/GoogleReturnPage')).then((m) => ({ default: m.GoogleReturnPage })));
+
 const GuidePage = lazy(() => withArabic(import('./onboarding/GuidePage')).then((m) => ({ default: m.GuidePage })));
 
 export function appRoutes(): RouteObject[] {
@@ -62,6 +65,7 @@ export function appRoutes(): RouteObject[] {
         { path: 'premiers-pas', element: <Suspense fallback={<SessionLoading />}><GuidePage /></Suspense> },
         { path: 'installer', element: <Suspense fallback={<SessionLoading />}><InstallGuidePage /></Suspense> },
         { path: 'hors-ligne', element: <Suspense fallback={<Loading rows={4} />}><OfflinePage /></Suspense> },
+        { path: 'google/retour', element: <Suspense fallback={<SessionLoading />}><GoogleReturnPage /></Suspense> },
         { path: 'abonnement', element: <SubscriptionPage /> },
         {
           path: 'profil',

@@ -106,6 +106,10 @@ export const API_ONLY_CODES = [
   // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
   'mail_unavailable',
   'mail_send_failed',
+  // 1635: connect Google contacts (503: not set up on this server; 502: Google refused or did not answer; 409: no right ticked)
+  'google_unavailable',
+  'google_failed',
+  'google_rights_missing',
   // 1452: send a quote / invoice by e-mail from Ventes (409: the company has no e-mail;
   // a send of the same document is running or has just left)
   'company_email_missing',

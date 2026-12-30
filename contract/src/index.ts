@@ -46,6 +46,7 @@ import { RECO_OPS } from './ops/reco.js';
 import { MARCHE_FOLDERS_OPS } from './ops/marche-folders.js';
 import { TEAM_CHAT_OPS } from './ops/team-chat.js';
 import { ASSISTANT_ALERTS_OPS } from './ops/assistant-alerts.js';
+import { CONTACT_SOURCES_OPS } from './ops/contact-sources.js';
 import { NOTICE_AI_OPS } from './ops/notice-ai.js';
 import { WHOLESALE_OPS } from './ops/wholesale.js';
 import { MAIL_OPS } from './ops/mail.js';
@@ -112,6 +113,7 @@ export * from './ops/reco.js';
 export * from './ops/marche-folders.js';
 export * from './ops/team-chat.js';
 export * from './ops/assistant-alerts.js';
+export * from './ops/contact-sources.js';
 export * from './ops/notice-ai.js';
 export * from './ops/reco-geo.js';
 export * from './ops/wholesale.js';
@@ -313,6 +315,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   // Messages (1628)
   ...TEAM_CHAT_OPS,
   ...ASSISTANT_ALERTS_OPS,
+  // 1635: contacts from Google and the phone
+  ...CONTACT_SOURCES_OPS,
 ];
 
 export * from './procurement.js';

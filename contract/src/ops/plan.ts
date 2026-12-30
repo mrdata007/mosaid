@@ -167,13 +167,15 @@ export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze([
 /** The only writes a read-only company may make directly. */
 export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze([
   'devices.revoke', 'people.set_active', 'whatsapp.link_revoke',
+  // 1635: taking one's own Google access back is always possible
+  'contact_sources.disconnect',
   // Onboarding
   ...PLAN_ONBOARDING_WRITES,
 ]);
 
 /** True when this op with this (already validated) input may write for a read-only company. */
 export function planReadOnlyWriteAllowed(opName: string, input: unknown): boolean {
-  if (opName === 'devices.revoke' || planOnboardingWriteAllowed(opName)) return true;
+  if (opName === 'devices.revoke' || opName === 'contact_sources.disconnect' || planOnboardingWriteAllowed(opName)) return true;
   if (opName === 'whatsapp.link_revoke') {
     // Only self-revoke (userId omitted) is permitted on read-only accounts.
     return typeof input === 'object' && input !== null && (input as { userId?: unknown }).userId === undefined;
@@ -315,6 +317,7 @@ export const PRO_PLAN_PREFIXES: readonly string[] = Object.freeze([
   'crm_tags.',
   'crm_teams.',
   'crm_lost_reasons.',
+  'contact_sources.',
   // Projects & timesheets
   'projects.',
   'project_tags.',
@@ -345,7 +348,7 @@ export const PRO_PLAN_OPS: readonly string[] = Object.freeze([
  * never gated. prices.for_line answers the item's own sale price on Atelier (0424: no price list, no
  * customer price), so a downgraded company's old lists never price a new line.
  */
-export const PLAN_CORE_OPS: readonly string[] = Object.freeze(['prices.for_line', 'instruments.rejection_reasons']);
+export const PLAN_CORE_OPS: readonly string[] = Object.freeze(['prices.for_line', 'instruments.rejection_reasons', 'contact_sources.disconnect']);
 
 export const PRO_IMPORT_TARGETS: readonly string[] = Object.freeze(['site_opening_stock']);
 
@@ -882,6 +885,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // 1634: the assistant's alerts
   'assistant_alerts.get',
   'assistant_alerts.today',
+  // 1635: contacts from Google and the phone
+  'contact_sources.list',
+  'contact_sources.status',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 

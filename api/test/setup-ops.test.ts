@@ -1193,6 +1193,13 @@ const BODIES: Record<string, () => Promise<object>> = {
   'team_chat.work_read': async () => ITEM(),
   'team_chat.push_key': async () => ({}),
   'team_chat.push_on': async () => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${uniq()}`, p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22), lang: 'fr' }),
+  // 1635: unknown contacts, the right is what matters
+  'contact_sources.status': async () => ({}),
+  'contact_sources.list': async () => ({ view: 'new' }),
+  'contact_sources.import': async () => ({ rows: [{ name: 'Essai', company: '', phones: ['0661000001'], emails: [], city: '' }] }),
+  'contact_sources.edit': async () => ({ id: crypto.randomUUID(), name: 'Essai', companyName: '', phone: '', email: '', city: '' }),
+  'contact_sources.sort': async () => ({ ids: [crypto.randomUUID()], as: 'ignore' }),
+  'contact_sources.refresh': async () => ({}),
   'assistant_alerts.get': async () => ({}),
   'assistant_alerts.today': async () => ({}),
   'assistant_alerts.set': async () => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${uniq()}`, p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22), lang: 'fr', marches: false, business: false, hello: false }),
@@ -1994,6 +2001,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   it('read-only (trial ended 5 days ago): every read op runs; devices.revoke works; every other write is refused (one per module changes no row)', async () => {
     expect([...PLAN_READ_ONLY_WRITE_ALLOW]).toEqual([
       'devices.revoke', 'people.set_active', 'whatsapp.link_revoke',
+      // 1635
+      'contact_sources.disconnect',
       // Onboarding
       'onboarding.set_later', 'onboarding.hide', 'onboarding.welcome_once',
     ]);

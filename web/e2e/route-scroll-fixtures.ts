@@ -2,7 +2,7 @@
 // A single answer per operation keeps repeated visits independent of navigation order.
 import {
   accountGet, assistantAlertsGet, bankAccountsList, bankStatementsList, calcStats, collectionQueue, collectionSettingsGet, financeAlertsList,
-  contactClassificationGet, contactDirectoryList, crmTeamsList, expensesList,
+  contactClassificationGet, contactDirectoryList, contactSourcesList, contactSourcesStatus, crmTeamsList, expensesList,
   instrumentBookAccounts, instrumentBooksList, issuedList, ledgerJournals, ledgerEntries, ledgerChecks, noticesOwnerAdmins, noticesOwnerNotActivated,
   payablesAging, paymentsProposals, statementAccounts, stockCountsList, supplierReturnsList, vatSummary,
   aiConnectionsList, aiConnectionsMine, aiCreditsStatus, aiToolCallsList, driveRetention, payrollRunsList,
@@ -138,6 +138,8 @@ export async function scrollFixtures(page: Page) {
     fixture(aiConnectionsList, []), fixture(aiConnectionsMine, []), fixture(aiToolCallsList, []),
     fixture(payrollRunsList, []),
     fixture(crmTeamsList, { teams: [], members: [] }),
+    fixture(contactSourcesStatus, { googleAvailable: false, google: null }),
+    fixture(contactSourcesList, { counts: { new: 0, known: 0, ignored: 0 }, total: 0, rows: [] }),
     fixture(contactDirectoryList, []),
     fixture(contactClassificationGet, {
       revision: null,

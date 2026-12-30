@@ -71,6 +71,12 @@ const EnvSchema = z.object({
   WHATSAPP_SALES_BOT: z.enum(['on', 'off']).default('on'),
   WHATSAPP_SALES_BOT_MAX_PER_DAY: z.coerce.number().int().min(1).max(1000).default(30),
   WHATSAPP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(300),
+  // Contacts from Google (1635, docs/contact-sources.md): 'off' (default: only the phone import), 'fake' (invented people, no
+  // network; refused in production), 'on' (needs the two keys of MOSAID's own Google project and FILES_MASTER_KEY). The page
+  // Google sends people back to is <first of WEB_ORIGINS>/google/retour, declared word for word in that project.
+  GOOGLE_CONTACTS: z.enum(['off', 'fake', 'on']).default('off'),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
   // Voice slice 6: the ElevenLabs key for names spoken at run time (POST /v1/voice/name). Optional:
   // without it new names answer 503 voice_off and voice.status says available false; stored clips
@@ -328,6 +334,8 @@ export interface Config {
   whatsappSalesBot?: 'on' | 'off';
   whatsappSalesBotMaxPerDay?: number;
   whatsappIpMaxPerMin?: number;
+  /** Contacts from Google (1635); absent or null = off. The secret is never logged. */
+  googleContacts?: 'fake' | { clientId: string; clientSecret: string } | null;
   /** Inbox reader 'gemini' (GEMINI_API_KEY); null or absent = none. */
   geminiApiKey?: string | null;
   inboxPollMs?: number;
@@ -607,6 +615,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     if (!whatsappPhoneNumberId && !bad.includes('WHATSAPP_PHONE_NUMBER_ID')) bad.push('WHATSAPP_PHONE_NUMBER_ID');
     if (!clamav && e.INBOX_PUBLIC_ALLOW_UNSCANNED !== 'on' && !bad.includes('CLAMAV_HOST')) bad.push('CLAMAV_HOST');
   }
+  const googleClientId = e.GOOGLE_CLIENT_ID?.trim() || '';
+  const googleClientSecret = e.GOOGLE_CLIENT_SECRET?.trim() || '';
+  if (e.GOOGLE_CONTACTS === 'fake' && e.NODE_ENV === 'production') bad.push('GOOGLE_CONTACTS');
+  if (e.GOOGLE_CONTACTS !== 'off' && webOrigins.length === 0) bad.push('WEB_ORIGINS');
+  if (e.GOOGLE_CONTACTS === 'on') {
+    if (!/^[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(googleClientId)) bad.push('GOOGLE_CLIENT_ID');
+    if (googleClientSecret.length < 10) bad.push('GOOGLE_CLIENT_SECRET');
+  }
   const portalOrigins = e.PORTAL_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
   if (portalOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) {
     bad.push('PORTAL_ORIGINS');
@@ -683,6 +699,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     whatsappSalesBot: e.WHATSAPP_SALES_BOT,
     whatsappSalesBotMaxPerDay: e.WHATSAPP_SALES_BOT_MAX_PER_DAY,
     whatsappIpMaxPerMin: e.WHATSAPP_IP_MAX_PER_MIN,
+    googleContacts: e.GOOGLE_CONTACTS === 'on' ? { clientId: googleClientId, clientSecret: googleClientSecret } : e.GOOGLE_CONTACTS === 'fake' ? 'fake' : null,
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,
     demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,
