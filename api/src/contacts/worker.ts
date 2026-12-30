@@ -1,5 +1,6 @@
 // Reads the connected Google contacts (1635, docs/contact-sources.md). A round every 15 seconds, inside the API: right after a
-// person connects or asks to refresh, then once an hour. The first read is complete, the next ones bring only what changed.
+// person connects or asks to refresh, then once an hour. The clean-up (ignored for 30 days, people who left) runs every hour on
+// EVERY server, Google on or off: the phone's contacts need it too. The first read is complete, the next ones bring only what changed.
 // The contacts are written AS THAT PERSON (app_user, their company): without the right crm.manage nothing is written.
 // Logs: short codes and counts, never a name, an address or what Google said.
 import type { DbPool } from '../db.js';
@@ -8,10 +9,14 @@ import type { MasterKey } from '../files/crypto.js';
 import { GoogleError, type GoogleClient, type GoogleSource } from './google.js';
 import { ownerOf, unseal } from './seal.js';
 
-export interface ContactSyncDeps {
-  pool: DbPool;
+/** Google and its master key: both or nothing. Without them only the clean-up runs. */
+export interface GoogleSide {
   google: GoogleClient;
   masterKey: MasterKey;
+}
+export interface ContactSyncDeps {
+  pool: DbPool;
+  side: GoogleSide | null;
   log?: { warn: (o: object, msg: string) => void };
 }
 export interface SyncReport {
@@ -61,7 +66,7 @@ const dbCode = (e: unknown): string => {
 
 /** `stop`: the server is closing. Google is no longer waited for, and the account is given back for the next server. */
 export function makeContactRound(deps: ContactSyncDeps, stop?: AbortSignal): () => Promise<SyncReport> {
-  const { pool, google, masterKey, log } = deps;
+  const { pool, side, log } = deps;
   let purgedAt = 0;
 
   /** Google's answer, or `stopping` as soon as the server closes. */
@@ -81,7 +86,7 @@ export function makeContactRound(deps: ContactSyncDeps, stop?: AbortSignal): () 
       return c.query<T>(sql, params);
     });
 
-  async function readSource(d: Due, access: string, source: GoogleSource, sync: string | null): Promise<SourceRead> {
+  async function readSource(google: GoogleClient, d: Due, access: string, source: GoogleSource, sync: string | null): Promise<SourceRead> {
     let page: string | null = null;
     let added = 0;
     let crowded = false;
@@ -104,12 +109,12 @@ export function makeContactRound(deps: ContactSyncDeps, stop?: AbortSignal): () 
     return { sync: null, full: false, added, crowded };
   }
 
-  async function readAll(d: Due, access: string): Promise<AccountRead> {
+  async function readAll(google: GoogleClient, d: Due, access: string): Promise<AccountRead> {
     const out = nothing();
     for (const [source, has, old] of [['google', d.has_contacts, d.contacts_sync], ['google_other', d.has_other, d.other_sync]] as const) {
       if (!has) continue;
-      const r = await readSource(d, access, source, old).catch((e: unknown) => {
-        if (e instanceof GoogleError && e.code === 'expired' && old !== null) return readSource(d, access, source, null);
+      const r = await readSource(google, d, access, source, old).catch((e: unknown) => {
+        if (e instanceof GoogleError && e.code === 'expired' && old !== null) return readSource(google, d, access, source, null);
         throw e;
       });
       out[source === 'google' ? 'contacts' : 'other'] = r.sync;
@@ -125,10 +130,12 @@ export function makeContactRound(deps: ContactSyncDeps, stop?: AbortSignal): () 
     const at = Date.now();
     if (at - purgedAt >= PURGE_MS) {
       purgedAt = at;
-      for (const p of await asServer<{ company_id: string; user_id: string; token_sealed: string }>('SELECT company_id::text, user_id::text, token_sealed FROM auth.contact_sources_purge()', [])) {
-        await orStop(() => revokeSealed(deps, p.company_id, p.user_id, p.token_sealed));
+      for (const p of await asServer<{ company_id: string; user_id: string; token_sealed: string }>('SELECT company_id::text, user_id::text, token_sealed FROM auth.contact_sources_purge($1)', [side !== null])) {
+        if (side) await orStop(() => revokeSealed(side, log, p.company_id, p.user_id, p.token_sealed));
       }
     }
+    if (!side) return report;
+    const { google, masterKey } = side;
     const due = await asServer<Due>(
       `SELECT id::text, claim::text, company_id::text, user_id::text, account_email, token_sealed, has_contacts, has_other, contacts_sync, other_sync
          FROM auth.contact_sync_claim($1)`, [BATCH]);
@@ -136,7 +143,7 @@ export function makeContactRound(deps: ContactSyncDeps, stop?: AbortSignal): () 
       let outcome: Outcome = 'ok';
       let got = nothing();
       try {
-        got = await readAll(d, await orStop(async () => google.access(unseal(masterKey, 'google-refresh', ownerOf(d.company_id, d.user_id), d.token_sealed))));
+        got = await readAll(google, d, await orStop(async () => google.access(unseal(masterKey, 'google-refresh', ownerOf(d.company_id, d.user_id), d.token_sealed))));
         report.read++;
         report.added += got.added;
       } catch (e) {
@@ -156,11 +163,11 @@ export function makeContactRound(deps: ContactSyncDeps, stop?: AbortSignal): () 
 }
 
 /** Takes the key back at Google. Best effort: ours is already gone from the database. */
-export async function revokeSealed(deps: ContactSyncDeps, companyId: string, userId: string, sealed: string): Promise<void> {
+export async function revokeSealed(side: GoogleSide, log: ContactSyncDeps['log'], companyId: string, userId: string, sealed: string): Promise<void> {
   try {
-    await deps.google.revoke(unseal(deps.masterKey, 'google-refresh', ownerOf(companyId, userId), sealed));
+    await side.google.revoke(unseal(side.masterKey, 'google-refresh', ownerOf(companyId, userId), sealed));
   } catch (e) {
-    deps.log?.warn({ code: e instanceof GoogleError ? e.message : dbCode(e) }, 'contact_revoke_failed');
+    log?.warn({ code: e instanceof GoogleError ? e.message : dbCode(e) }, 'contact_revoke_failed');
   }
 }
 

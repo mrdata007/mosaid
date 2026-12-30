@@ -57,7 +57,7 @@ export function registerContactRoutes(app: FastifyInstance, deps: ContactRoutesD
     return { google: deps.google, masterKey: deps.masterKey, redirectUri: `${deps.appOrigin}${GOOGLE_RETURN_PATH}` };
   };
   const takeBack = (r: OpOutput<typeof contactSourcesDisconnect>, log: FastifyRequest['log']) =>
-    r.revoke && deps.google && deps.masterKey ? revokeSealed({ pool: deps.pool, google: deps.google, masterKey: deps.masterKey, log }, r.companyId, r.userId, r.revoke) : Promise.resolve();
+    r.revoke && deps.google && deps.masterKey ? revokeSealed({ google: deps.google, masterKey: deps.masterKey }, log, r.companyId, r.userId, r.revoke) : Promise.resolve();
 
   app.post('/v1/contact-sources/google/start', limited, async (req, reply) => {
     const token = session(req);
@@ -87,7 +87,7 @@ export function registerContactRoutes(app: FastifyInstance, deps: ContactRoutesD
         return c.query<{ v: boolean }>('SELECT auth.contact_account_free($1) AS v', [grant.email]);
       }).catch(() => []);
       // the same account is still connected somewhere: taking the key back would cut that one too
-      if (free[0]?.v === true) await revokeSealed({ pool: deps.pool, google, masterKey, log: req.log }, s.companyId, s.userId, sealed);
+      if (free[0]?.v === true) await revokeSealed({ google, masterKey }, req.log, s.companyId, s.userId, sealed);
       throw e;
     };
     // Google lets the person untick a right: without either of the two there is nothing to read

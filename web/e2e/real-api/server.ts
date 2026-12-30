@@ -227,7 +227,7 @@ createServer((req, res) => {
   // Google and phone contacts (contacts.spec.ts): a company whose client is already known, and one read of the invented Google
   if (req.method === 'POST' && (req.url === '/contacts/setup' || req.url === '/contacts/round')) {
     (async () => {
-      if (req.url === '/contacts/round') return makeContactRound({ pool: singleConnectionPool(t.db), google: fakeGoogleClient(), masterKey: filesMasterKey })();
+      if (req.url === '/contacts/round') return makeContactRound({ pool: singleConnectionPool(t.db), side: { google: fakeGoogleClient(), masterKey: filesMasterKey } })();
       const co = await seedCompany(t, 'Atlas Contacts E2E');
       const { customer } = await seedPartners(t, co);
       await t.asAdmin((q) => q(`UPDATE customers SET phone = '0661000003' WHERE id = $1`, [customer]));

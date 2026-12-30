@@ -769,7 +769,9 @@ CREATE FUNCTION auth.contact_account_free(p_email text) RETURNS boolean
 
 -- Every hour: ignored for 30 days -> only the fingerprints stay; people who left -> their list and their key go; an account that
 -- could not be read for 30 days (right lost, plan ended, access cut) -> as if disconnected. Returns the keys to take back.
-CREATE FUNCTION auth.contact_sources_purge() RETURNS TABLE (company_id uuid, user_id uuid, token_sealed text)
+-- p_google false (Google is off on this server): the lists are cleaned all the same, but no key is dropped that could not be taken
+-- back at Google; the connections wait for the day Google is on again.
+CREATE FUNCTION auth.contact_sources_purge(p_google boolean) RETURNS TABLE (company_id uuid, user_id uuid, token_sealed text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -782,6 +784,9 @@ CREATE FUNCTION auth.contact_sources_purge() RETURNS TABLE (company_id uuid, use
     DELETE FROM public.contact_connect_states s WHERE s.expires_at <= now();
     DELETE FROM public.found_contacts f USING public.memberships m, public.users u
      WHERE m.company_id = f.company_id AND m.user_id = f.user_id AND u.id = f.user_id AND NOT (m.active AND u.active);
+    IF NOT coalesce(p_google, false) THEN
+      RETURN;
+    END IF;
     FOR x IN DELETE FROM public.contact_connections y USING public.memberships m, public.users u
               WHERE m.company_id = y.company_id AND m.user_id = y.user_id AND u.id = y.user_id AND NOT (m.active AND u.active) RETURNING y.* LOOP
       IF x.token_sealed IS NOT NULL AND app._contact_revocable(x.id, x.account_email) THEN
@@ -822,7 +827,7 @@ BEGIN
     EXECUTE format('ALTER FUNCTION app.%s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION app.%s FROM PUBLIC', f);
   END LOOP;
-  FOREACH f IN ARRAY ARRAY['contact_sync_claim(integer)', 'contact_sync_done(uuid,uuid,text,text,text,text[],boolean)', 'contact_account_free(text)', 'contact_sources_purge()'] LOOP
+  FOREACH f IN ARRAY ARRAY['contact_sync_claim(integer)', 'contact_sync_done(uuid,uuid,text,text,text,text[],boolean)', 'contact_account_free(text)', 'contact_sources_purge(boolean)'] LOOP
     EXECUTE format('ALTER FUNCTION auth.%s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION auth.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION auth.%s TO app_auth', f);

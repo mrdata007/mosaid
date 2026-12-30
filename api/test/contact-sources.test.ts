@@ -201,7 +201,7 @@ describe('from the phone and from Google to the CRM', () => {
       })),
     });
     await app.ready();
-    round = makeContactRound({ pool, google, masterKey: master, log: { warn: (o, m) => void logs.push(JSON.stringify([m, o])) } });
+    round = makeContactRound({ pool, side: { google, masterKey: master }, log: { warn: (o, m) => void logs.push(JSON.stringify([m, o])) } });
   });
   afterAll(async () => {
     await app.close();
@@ -343,7 +343,7 @@ describe('from the phone and from Google to the CRM', () => {
     expect(await results('owner', 'restore', [await id('owner', 'Tante', 'ignored')])).toEqual(['done']);
     expect((await list('owner')).rows.map((r) => r.name)).toEqual(['Tante']);
     await admin(`UPDATE found_contacts SET decided_at = now() - interval '31 days' WHERE status = 'ignored'`);
-    await makeContactRound({ pool, google, masterKey: master })();
+    await makeContactRound({ pool, side: { google, masterKey: master } })();
     expect((await list('owner', 'ignored')).total).toBe(0);
     expect(JSON.stringify(await admin(`SELECT * FROM found_contacts WHERE status = 'ignored'`))).not.toMatch(/Oncle|661040002/);
     expect((await load('owner', [row('Oncle', '0661040002')])).data).toMatchObject({ added: 0, same: 1 });
@@ -490,7 +490,7 @@ describe('from the phone and from Google to the CRM', () => {
     await admin(`UPDATE role_permissions rp SET permission_code = 'crm.manage' FROM memberships m WHERE m.company_id = $1 AND m.user_id = $2 AND rp.role_id = m.role_id AND rp.permission_code = 'crm.view_all'`, [A.companyId, A.userIds.ventes]);
     await admin(`UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.ventes]);
     await due();
-    expect(await makeContactRound({ pool, google, masterKey: master })()).toEqual({ read: 0, added: 0, failed: 0 });
+    expect(await makeContactRound({ pool, side: { google, masterKey: master } })()).toEqual({ read: 0, added: 0, failed: 0 });
     expect(revoked).toEqual(['rt-1']);
     expect(await admin('SELECT 1 FROM found_contacts')).toHaveLength(0);
     expect(await admin('SELECT 1 FROM contact_connections')).toHaveLength(0);
@@ -619,10 +619,10 @@ describe('from the phone and from Google to the CRM', () => {
     await connect();
     await round();
     await admin(`UPDATE contact_connections SET last_sync_at = now() - interval '29 days', next_at = now() + interval '1 day'`);
-    await makeContactRound({ pool, google, masterKey: master })();
+    await makeContactRound({ pool, side: { google, masterKey: master } })();
     expect(revoked).toEqual([]);
     await admin(`UPDATE contact_connections SET last_sync_at = now() - interval '31 days'`);
-    await makeContactRound({ pool, google, masterKey: master })();
+    await makeContactRound({ pool, side: { google, masterKey: master } })();
     expect(revoked).toEqual(['rt-1']);
     expect((await list('owner')).total).toBe(0);
   });
@@ -644,7 +644,7 @@ describe('from the phone and from Google to the CRM', () => {
     const closing = new AbortController();
     onPage = () => { closing.abort(); return new Promise(() => undefined); };
     const start = Date.now();
-    expect(await makeContactRound({ pool, google, masterKey: master }, closing.signal)()).toEqual({ read: 0, added: 0, failed: 0 });
+    expect(await makeContactRound({ pool, side: { google, masterKey: master } }, closing.signal)()).toEqual({ read: 0, added: 0, failed: 0 });
     expect(Date.now() - start).toBeLessThan(5000);
     expect((await op<{ google: object }>('contact_sources.status', 'owner')).data.google).toMatchObject({ failing: false, syncing: true });
     onPage = null;
@@ -683,6 +683,32 @@ describe('a server without Google', () => {
     const start = await app.inject({ method: 'POST', url: '/v1/contact-sources/google/start', headers: { cookie: `mo_sess=${cookieOf('owner')}`, 'x-mosaid-web': '1', origin: ORIGIN }, payload: {} });
     expect([start.statusCode, (start.json() as { code: string }).code]).toEqual([503, 'google_unavailable']);
     await app.close();
+    await pool.end();
+    await t.db.close();
+  });
+
+  it('still cleans up: ignored for 31 days, and the list of a person who left; keeps a key it could not take back', async () => {
+    const t = await createTestDb();
+    const co = await seedCompany(t, 'Solo');
+    const pool = poolFor(t, 2);
+    const q = <R = Record<string, unknown>>(sql: string, params: unknown[] = []) => t.asAdmin((run) => run<R>(sql, params));
+    const add = (user: string, name: string, days: number | null) =>
+      q(`INSERT INTO found_contacts (company_id, user_id, source, status, decided_at, name, phone, phone_keys, keys)
+         VALUES ($1, $2, 'phone', CASE WHEN $4::int IS NULL THEN 'new' ELSE 'ignored' END, now() - make_interval(days => $4::int), $3, '0661000001', '{661000001}', ARRAY[$3])`, [co.companyId, user, name, days]);
+    await add(co.userIds.owner, 'Vieux', 31);
+    await add(co.userIds.owner, 'Recent', 29);
+    await add(co.userIds.owner, 'A trier', null);
+    await add(co.userIds.ventes, 'De parti', null);
+    await q(`INSERT INTO contact_connections (company_id, user_id, account_email, token_sealed, has_contacts, has_other) VALUES ($1, $2, 'x@example.com', repeat('s', 30), true, true)`, [co.companyId, co.userIds.ventes]);
+    await q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [co.companyId, co.userIds.ventes]);
+    expect(await makeContactRound({ pool, side: null })()).toEqual({ read: 0, added: 0, failed: 0 });
+    const left = await q('SELECT name, phone, phone_keys FROM found_contacts ORDER BY name NULLS LAST');
+    expect(left.map((r) => r.name)).toEqual(['A trier', 'Recent', null]);
+    expect(left[2]).toEqual({ name: null, phone: '', phone_keys: [] });
+    // Google on again: the key of who left goes, and is taken back
+    expect(await q('SELECT 1 FROM contact_connections')).toHaveLength(1);
+    await makeContactRound({ pool, side: { google: fakeGoogleClient(), masterKey: master } })();
+    expect(await q('SELECT 1 FROM contact_connections')).toHaveLength(0);
     await pool.end();
     await t.db.close();
   });

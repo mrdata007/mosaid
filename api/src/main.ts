@@ -144,13 +144,15 @@ const assistantKeys = alertKeys(config.filesMasterKey ?? null);
 const stopAssistantAlerts = assistantKeys ? startAssistantAlerts({ pool: db, keys: assistantKeys, contact: 'https://mosaid.ma', log: app.log }) : null;
 console.log(`assistant_alerts: ${stopAssistantAlerts ? 'on' : 'off'}`);
 
-// 1635: the Google contacts of the people who connected them (GOOGLE_CONTACTS; needs the files master key).
+// 1635: the Google contacts of the people who connected them (GOOGLE_CONTACTS; needs the files master key), and, always, the
+// hourly clean-up of the contacts to sort: the phone's too, with Google off.
 const googleContacts = googleFromConfig(config);
-const stopContactSync = googleContacts && config.filesMasterKey ? startContactSync({ pool: db, google: googleContacts, masterKey: config.filesMasterKey, log: app.log }) : null;
-console.log(`google_contacts: ${stopContactSync ? 'on' : 'off'}`);
+const googleSide = googleContacts && config.filesMasterKey ? { google: googleContacts, masterKey: config.filesMasterKey } : null;
+const stopContactSync = startContactSync({ pool: db, side: googleSide, log: app.log });
+console.log(`google_contacts: ${googleSide ? 'on' : 'off'}`);
 
 const stop = async () => {
-  await stopContactSync?.();
+  await stopContactSync();
   await stopAssistantAlerts?.();
   stopActivationSender?.();
   if (stopInboxGate) await stopInboxGate();

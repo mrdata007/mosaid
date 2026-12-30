@@ -67,7 +67,7 @@ Needs a Google account of MOSAID, not a personal one.
 
 Why each right, for the form: « Contacts: the user picks which of their saved contacts become customers in their own CRM. Other contacts: the same for the people they already write to. Read only. Nothing is imported without the user's choice, nothing is shared or used for advertising. »
 
-With `GOOGLE_CONTACTS=off` the Google card is hidden and the phone's file works.
+With `GOOGLE_CONTACTS=off` the Google card is hidden and the phone's file works. The hourly clean-up (ignored for 30 days, people who left) runs on every server, Google on or off.
 
 ## WhatsApp, later
 
