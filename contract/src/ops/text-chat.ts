@@ -153,18 +153,35 @@ export const TextChatPage = z
   })
   .refine((p) => isTextChatPage(p.app, p.action), { message: 'unknown_page' });
 
+/**
+ * A card of figures the assistant opens under its answer: margins, the 13-week cash forecast, the period's VAT.
+ * It names the QUESTION only. The browser reads the figures itself (money.margins, money.cash_thirteen_weeks,
+ * money.tax_social) with the person's own session and rights: they never reach the AI, which the database refuses anyway.
+ */
+export const TextChatCard = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('margins'), scope: z.enum(['site', 'contract', 'product']), search: z.string().max(100) }),
+  z.strictObject({ kind: z.literal('cash') }),
+  z.strictObject({ kind: z.literal('vat') }),
+]);
+export type TextChatCard = z.infer<typeof TextChatCard>;
+export const TEXT_CHAT_MAX_CARDS = 3;
+
 export const TextChatMessageBody = z.strictObject({
   conversationId: z.uuid(),
   message: z.string().trim().min(1).max(TEXT_CHAT_MAX_MESSAGE),
   language: z.enum(['fr', 'ar']).default('fr'),
   history: z.array(TextChatHistoryItem).max(TEXT_CHAT_MAX_HISTORY).default([]),
   page: TextChatPage.optional(),
+  /** The browser can draw cards. An older one does not send it, and its strict answer shape would refuse them. */
+  cards: z.literal(true).optional(),
 });
 
 export const TextChatMessageAnswer = z.strictObject({
   reply: z.string(),
   links: z.array(TextChatLink).max(6),
   toolCount: z.number().int().min(0),
+  /** Only when the body asked for cards, and only when there is one. */
+  cards: z.array(TextChatCard).min(1).max(TEXT_CHAT_MAX_CARDS).optional(),
 });
 
 // ---------------------------------------------------------------------------------------------

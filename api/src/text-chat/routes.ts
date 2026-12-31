@@ -3,6 +3,7 @@ import { creditStatus, exhausted } from '../ai/credits.js';
 //
 // Reuses the voice assistant's read-only brain:
 //   - Same 9 read-only tools (voiceToolSet / runVoiceTool, forced READ ONLY, pinVerifiedAt null, no shop)
+//   - Margins, future cash and VAT: cards only (cards.ts). No figure of theirs passes through this file or the AI
 //   - Same limits (VOICE_LIMITS: 8/min, 40/conversation, 300/company/day in auth.text_tool_begin)
 //   - Same audit table (ai_tool_calls, vendor 'mosaid_text', args_summary NULL)
 //   - Same monthly AI budget (ai_usage, task 'text_chat', app._ai_budget_reserve)
@@ -13,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import {
   TEXT_CHAT_MODEL,
   TextChatMessageBody,
+  type TextChatCard,
   WEB_HEADER,
   type z,
 } from '@erp/contract';
@@ -36,6 +38,7 @@ import {
   voiceToolSet,
   type VoiceLimits,
 } from '../voice-chat/tools.js';
+import { addCard, cardDeclarations, cardOf, CARD_SHOWN, CARDS_INTRO } from './cards.js';
 import { textSystemPrompt, type TextLanguage } from './prompt.js';
 import type { TextChatModelClient, TextChatModelUsage, TextChatTurnMessage } from './client.js';
 
@@ -212,7 +215,7 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
     const input: z.output<typeof TextChatMessageBody> = parsed.data;
 
     // 1. Read company name & check role / plan / switch / turn limits / AI budget.
-    const co = (await runOp(exec, companyEntry, token, {})) as { name: string };
+    const co = (await runOp(exec, companyEntry, token, {})) as { name: string; constructionPack: boolean };
     const turnId = randomUUID(); // Never reuse the client conversation ID for admission.
     const reserve = async (model: string) => (await runOp(exec, beginEntry, token, {
       model, turnId,
@@ -246,7 +249,9 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
       { role: 'user', parts: [{ kind: 'text', text: input.message }] },
     ];
     // The page (route ids + title) is untrusted context: validated by TextChatPage, re-checked in the prompt.
-    const systemText = textSystemPrompt({ company: co.name, language: input.language, now: deps.now(), page: input.page });
+    const systemText = textSystemPrompt({ company: co.name, language: input.language, now: deps.now(), page: input.page, cards: input.cards === true });
+    const offered = input.cards ? [...declarations, ...cardDeclarations(co.constructionPack)] : declarations;
+    const cards: TextChatCard[] = [];
 
     let totalIn = 0;
     let totalOut = 0;
@@ -306,7 +311,7 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
           metered = true;
         };
         const answer = await deps.client.complete(
-          { model: deps.client.modelFor?.(messages) ?? initialModel, systemText, messages, tools: declarations,
+          { model: deps.client.modelFor?.(messages) ?? initialModel, systemText, messages, tools: offered,
             language: input.language, accounting: { reserve: reserveAttempt, meter, credits: balance } },
           ac.signal,
         );
@@ -328,6 +333,13 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
         for (const call of calls) {
           toolCount++;
           toolNames.push(call.name);
+          // A card reads nothing here: the browser does, with the person's own rights. The model is told it is shown, no figure.
+          const card = input.cards ? cardOf(call.name, call.args, co.constructionPack) : null;
+          if (card) {
+            addCard(cards, card);
+            responseParts.push({ kind: 'functionResponse', result: { id: call.id, name: call.name, response: { reponse: CARD_SHOWN } } });
+            continue;
+          }
           const r = await runVoiceTool(call.name, call.args, {
             tools,
             token,
@@ -349,6 +361,7 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
         messages.push({ role: 'user', parts: responseParts });
       }
 
+      if (!finalReply && cards.length > 0) finalReply = CARDS_INTRO[input.language];
       if (!finalReply) {
         finalReply =
           input.language === 'ar'
@@ -373,6 +386,7 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
         reply: cleanText,
         links: mergedLinks,
         toolCount,
+        ...(cards.length > 0 ? { cards } : {}),
       };
     } catch (e) {
       if (e instanceof ApiError) throw e;

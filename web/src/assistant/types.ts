@@ -1,6 +1,6 @@
 // Unified conversation thread types for the floating Mosaid assistant (voice + text + file).
 // Session-only in browser memory: never persisted to browser storage or sent to external hosts.
-import type { InboxItem, z } from '@erp/contract';
+import type { InboxItem, TextChatCard, z } from '@erp/contract';
 
 export type AssistantInboxItem = z.infer<typeof InboxItem>;
 
@@ -16,6 +16,8 @@ export type ThreadItem =
       role: 'user' | 'assistant';
       text: string;
       links?: AssistantLink[];
+      /** Which figures to draw under the text: never the figures themselves (MoneyCard.tsx reads them). */
+      cards?: TextChatCard[];
       isError?: boolean;
     }
   | {

@@ -43,7 +43,9 @@
     "debts": "Créances clients",
     "late": "Factures en retard",
     "lowStock": "Stock bas",
-    "monthSales": "Ventes de ce mois"
+    "monthSales": "Ventes de ce mois",
+    "futureCash": "Trésorerie à venir",
+    "vat": "TVA à déclarer"
   },
   "threadLabel": "Conversation avec Mosaid IA",
   "inputPlaceholder": "Écrivez votre question…",
@@ -164,5 +166,19 @@
     "manual": "La validation se fait dans la fiche de la facture.",
     "unavailable": "Cette proposition n’est plus disponible.",
     "new": "Autre demande"
+  },
+  "money": {
+    "title": {
+      "margins": "Marge",
+      "cash": "Trésorerie à venir",
+      "vat": "TVA de la période"
+    },
+    "open": "Voir le détail",
+    "closed": "Ces chiffres ne sont pas ouverts pour votre compte.",
+    "error": "Impossible de lire ces chiffres. Vérifiez votre connexion puis réessayez.",
+    "none": "Rien à afficher pour le moment.",
+    "pick": "Choisissez dans la liste.",
+    "notFound": "Nom introuvable. Choisissez dans la liste",
+    "more": "Le reste de la liste est dans le détail."
   }
 }

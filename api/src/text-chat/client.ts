@@ -18,6 +18,7 @@ import { loadEndpoints } from '../ai/router/endpoints.js';
 import { createRouter, RouterError, type CallPolicy, type RoutedAnswer } from '../ai/router/router.js';
 import { DEFAULT_PRICES, DEFAULT_ROUTES, loadPrices, loadRoutes, type Price } from '../ai/router/routes.js';
 import type { ChatAdapter, ChatMessage, ChatRequest, EndpointTable, ProviderName, RouteTable, WorkflowName } from '../ai/router/types.js';
+import { CARDS_INTRO } from './cards.js';
 import type { TextLanguage } from './prompt.js';
 
 export const GEMINI_GENERATE_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -215,6 +216,9 @@ const WRITE_INTENT =
 const CASH_INTENT = /\b(caisse|caisses|tr[eé]sorerie|banque|solde)\b|خزينة|صندوق|رصيد|بنك/iu;
 const RECEIVABLES_INTENT = /\b(cr[eé]ances?|impay[eé]s?|clients?\s+doivent|tableau\s+de\s+bord|on\s+nous\s+doit)\b|مستحقات|فواتير\s+غير|ذمم|لوحة/iu;
 const PAYABLES_INTENT = /\b(dettes?|fournisseurs?\s+[àa]\s+payer)\b|ديون|موردين/iu;
+const MARGIN_INTENT = /\bmarges?\b|هامش|الهوامش/iu;
+const FORECAST_INTENT = /pr[eé]vision|[àa]\s+venir|prochaines?\s+semaines|توقعات|المقبلة/iu;
+const VAT_INTENT = /\bTVA\b|الضريبة/iu;
 const STOCK_INTENT = /\b(stock|articles?|rupture)\b|مخزون|سلع/iu;
 const SEARCH_INVOICE = /\b(FA-\d{4}-\d+|DEV-\d{4}-\d+|BC-\d{4}-\d+)\b/i;
 
@@ -267,6 +271,7 @@ export function fakeTextChatClient(opts: { forceTool?: { name: string; args: Rec
             usage,
           };
         }
+        if (toolResult.name.startsWith('afficher_')) return { text: CARDS_INTRO[lang], toolCalls: [], usage };
         return {
           text:
             lang === 'ar'
@@ -313,6 +318,19 @@ export function fakeTextChatClient(opts: { forceTool?: { name: string; args: Rec
           toolCalls: [{ id: 'fake-search', name: 'rechercher', args: { type: 'factures', texte: invoiceRef[1]! } }],
           usage,
         };
+      }
+      // Cards, only when the browser asked for them (their tools are declared then). A name goes between « » in the fake.
+      const offers = (name: string) => req.tools.some((x) => x.name === name);
+      if (MARGIN_INTENT.test(userText) && offers('afficher_marge')) {
+        const nom = /«\s*(.+?)\s*»/u.exec(userText)?.[1];
+        const sur = /produit|منتج/iu.test(userText) ? 'produit' : 'chantier';
+        return { text: '', toolCalls: [{ id: 'fake-margin', name: 'afficher_marge', args: { sur, ...(nom ? { nom } : {}) } }], usage };
+      }
+      if (FORECAST_INTENT.test(userText) && offers('afficher_tresorerie_a_venir')) {
+        return { text: '', toolCalls: [{ id: 'fake-weeks', name: 'afficher_tresorerie_a_venir', args: {} }], usage };
+      }
+      if (VAT_INTENT.test(userText) && offers('afficher_tva')) {
+        return { text: '', toolCalls: [{ id: 'fake-vat', name: 'afficher_tva', args: {} }], usage };
       }
       if (CASH_INTENT.test(userText)) {
         return { text: '', toolCalls: [{ id: 'fake-cash', name: 'caisses', args: {} }], usage };

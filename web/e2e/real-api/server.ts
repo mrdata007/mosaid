@@ -20,7 +20,8 @@ import { makeContactRound } from '../../../api/src/contacts/worker.js';
 import { makeAssistantRound } from '../../../api/src/assistant-alerts/worker.js';
 import { alertKeys } from '../../../api/src/team-chat/alerts.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
-import { createTestDb } from '../../../db/src/testing.js';
+import { createTestDb, ledgerOn } from '../../../db/src/testing.js';
+import { approveInvoiceText, postInvoice, seedInvoicing, serviceLine } from '../../../db/test/fixtures/invoicing.js';
 
 // Ports, origin and state file can be moved so a worktree runs its own copy beside another one; the defaults are the
 // ones of playwright.real-api.config.ts. MOSAID_E2E_* (playwright.reco-api.config.ts) first, then E2E_* (imports.spec.ts).
@@ -237,6 +238,51 @@ createServer((req, res) => {
     );
     return;
   }
+  // the assistant's cards (assistant-cards.spec.ts): a site sold 10 000 DH HT with 7 500 DH of labour, 5 000 DH in the bank,
+  // 20 000 DH to pay in 20 days, last month's VAT; a second company without Finance
+  if (req.method === 'POST' && req.url === '/cards/setup') {
+    (async () => {
+      const c = await seedInvoicing(t, 'Atlas Cartes E2E');
+      const as = c.as('owner');
+      const one = async (sql: string, args: unknown[]) => (await t.asUser(as, (q) => q<{ v: string }>(sql, args)))[0]!.v;
+      await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'marches', weekly_money_brief = true, cost_basis = 'ht' WHERE id = $1`, [c.co.companyId]));
+      await one('SELECT app.set_cash_forecast(true)::text AS v', []);
+      await one('SELECT app.set_bank_balance(app.today(), 500000)::text AS v', []);
+      const [day] = await t.asAdmin((q) => q<{ month: string; sold: string; due: string }>(`SELECT (date_trunc('month', app.today()) - interval '1 month')::date::text AS month,
+        ((date_trunc('month', app.today()) - interval '1 month')::date + 9)::text AS sold, (app.today() + 40)::text AS due`));
+      await ledgerOn(t, c.co.companyId, day!.month);
+      await t.asAdmin((q) => q(`UPDATE ledger_settings SET vat_regime = 'debit', vat_period = 'monthly' WHERE company_id = $1`, [c.co.companyId]));
+      const site = await one(`SELECT app.create_chantier_once($1, NULL, 'Villa Anfa', NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS v`, [randomUUID()]);
+      await one(`SELECT app.create_chantier_once($1, NULL, 'Dépôt Salé', NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS v`, [randomUUID()]);
+      const invoice = await one('SELECT app.create_invoice_once($1, $2, $3::jsonb, $4, $5, NULL)::text AS v',
+        [randomUUID(), c.p.customer, JSON.stringify([serviceLine(1_200_000)]), day!.sold, day!.due]);
+      await approveInvoiceText(t, c, invoice);
+      await postInvoice(t, as, invoice);
+      await t.asAdmin(async (q) => {
+        await q('ALTER TABLE invoices DISABLE TRIGGER USER');
+        await q('UPDATE invoices SET project_id = $1 WHERE id = $2', [site, invoice]);
+        await q('ALTER TABLE invoices ENABLE TRIGGER USER');
+        await q(`INSERT INTO timesheet_lines (company_id, project_id, employee_id, work_date, minutes, hourly_cost_centimes, status, validated_by, validated_at, created_by)
+                 VALUES ($1, $2, $3, app.today(), 600, 75000, 'validated', $4, now(), $4)`, [c.co.companyId, site, c.prod.e1, as.userId]);
+      });
+      await one(`SELECT app.record_supplier_payment_once($1, $2, 'lcn', 2000000, app.today(), jsonb_build_object('number', 'LCN-7', 'bank_name', 'Test', 'due_date', app.today() + 20), NULL, '[]'::jsonb)::text AS v`,
+        [randomUUID(), c.p.supplier]);
+      const plain = await seedCompany(t, 'Sans Finance E2E');
+      await t.asAdmin((q) => q('UPDATE companies SET weekly_money_brief = false WHERE id = $1', [plain.companyId]));
+      const code = (companyId: string, userId: string) => adminEnrolment(t.db, { companyId, userId, isShop: false, label: 'e2e cards owner' });
+      return { owner: await code(c.co.companyId, as.userId), plain: await code(plain.companyId, plain.userIds.owner) };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   // Google and phone contacts (contacts.spec.ts): a company whose client is already known, and one read of the invented Google
   if (req.method === 'POST' && (req.url === '/contacts/setup' || req.url === '/contacts/round')) {
     (async () => {
@@ -367,6 +413,8 @@ const app = buildServer({
     pwaMode: process.env.MOSAID_E2E_PWA === 'on' ? 'on' : 'off',
     // the finance agent (0706, 1636): each company's owner still has to switch it on
     financeAgent: 'on',
+    // the written assistant with its scripted model (nothing leaves this machine): each company still switches it on
+    textChat: 'fake',
     cookieSecure: false, // dev mode on loopback only (plain cookie names, still httpOnly + SameSite=Strict)
     // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
     filesMasterKey,
