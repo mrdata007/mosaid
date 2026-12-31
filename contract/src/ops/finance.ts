@@ -19,7 +19,15 @@ export const FINANCE_ALERT_RULES = [
   'A5_customer',
   'A5_supplier',
   'A6_cash_sale',
+  'B1_bill',
+  'B2_expense',
+  'B3_payment',
+  'B4_till',
 ] as const;
+
+/** The owner's own rules (1639): each has a limit in dirhams, or is off. */
+export const FINANCE_OWN_RULES = ['B1_bill', 'B2_expense', 'B3_payment', 'B4_till'] as const;
+export type FinanceOwnRule = (typeof FINANCE_OWN_RULES)[number];
 export type FinanceAlertRule = (typeof FINANCE_ALERT_RULES)[number];
 
 export const FINANCE_ALERT_STATUSES = ['nouveau', 'vu', 'normal', 'a_corriger'] as const;
@@ -96,6 +104,20 @@ export const financeAgentSettingsSave = defineOp({
     confirmVat: z.boolean().default(false),
     vatDeadlineDay: z.number().int().min(1).max(31).nullable().optional(),
   }),
+  output: Ok,
+});
+
+/** Owner only (1639). The four own rules with their limit; null = off. */
+export const financeOwnRules = defineOp({
+  name: 'finance_agent.own_rules',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ rule: z.enum(FINANCE_OWN_RULES), limitCentimes: z.number().int().nullable() })),
+});
+
+/** Owner only (1639). Sets one own rule: warned strictly above the limit, null switches it off. It blocks and sends nothing. */
+export const financeOwnRuleSave = defineOp({
+  name: 'finance_agent.own_rule_save',
+  input: z.strictObject({ rule: z.enum(FINANCE_OWN_RULES), limitCentimes: z.number().int().min(100).max(1_000_000_000_000).nullable() }),
   output: Ok,
 });
 
@@ -346,6 +368,8 @@ export const FINANCE_OPS = [
   companyEnableFinanceAgent,
   companyDisableFinanceAgent,
   financeAgentSettingsSave,
+  financeOwnRules,
+  financeOwnRuleSave,
   financeLettersLatest,
   financeLettersList,
   financeLettersGet,

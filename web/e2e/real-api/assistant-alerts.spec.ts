@@ -83,7 +83,26 @@ test('real API assistant alerts: yes on the phone, the morning round, the taps, 
     await pin.getByRole('button', { name: /Confirmer|Valider/ }).click();
   }
   await expect(page.getByRole('button', { name: 'Désactiver' })).toBeVisible();
-  expect(await (await request.post(`${CONTROL}/assistant/night`)).json()).toMatchObject([{ r: { status: 'ok', created: 1 } }]);
+  // their own rule (1639): a cash box above 20 000 DH, typed as people type it; the others stay empty
+  const own = page.locator('[data-own-rules]');
+  const till = own.getByLabel(/L’argent resté dans une caisse/);
+  await till.fill('vingt mille');
+  await expect(own.getByRole('alert')).toHaveText(/Écrivez un montant/);
+  await expect(own.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await till.fill('20 000 dh');
+  await own.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(own.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await page.reload();
+  await expect(till).toHaveValue('20000');
+  await expect(own.getByLabel(/Une dépense/)).toHaveValue('');
+  await own.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/own-rules-fr-phone.png` });
+  await page.goto('/a/comptabilite/reglages-finance?lang=ar');
+  await expect(own.getByLabel(/المال الباقي في الصندوق/)).toHaveValue('20000');
+  await own.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/own-rules-ar-phone.png` });
+  await page.goto('/a/comptabilite/reglages-finance?lang=fr');
+  expect(await (await request.post(`${CONTROL}/assistant/night`)).json()).toMatchObject([{ r: { status: 'ok', created: 2 } }]);
 
   // the hello, then the next morning at 10:00: the list, and the tender in seven days is six days away by then
   const day = (n: number, time: string) => new Date(`${new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)}T${time}:00Z`).toISOString();
@@ -100,12 +119,13 @@ test('real API assistant alerts: yes on the phone, the morning round, the taps, 
   const today = page.getByRole('region', { name: "À voir aujourd'hui" });
   await expect(today.getByRole('link', { name: /Produits à commander/ })).toBeVisible();
   await expect(today.getByRole('link', { name: /Marchés suivis/ })).toBeVisible();
-  await expect(today.getByRole('link').first()).toHaveText(/Opérations à vérifier\s*1/);
+  await expect(today.getByRole('link').first()).toHaveText(/Opérations à vérifier\s*2/);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/today-fr-phone.png` });
   await today.getByRole('link', { name: /Opérations à vérifier/ }).click();
   await expect(page).toHaveURL(/\/a\/comptabilite\/alertes-finance/);
   await expect(page.locator('main :not(option)', { hasText: /^Encaissement espèces/ }).last()).toBeVisible();
+  await expect(page.getByText(/La caisse « Caisse » contient 25\s000\sDH : au-dessus de votre limite de 20\s000\sDH/).first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/warnings-fr-phone.png`, fullPage: true });
   await page.goto('/a/comptabilite/alertes-finance?lang=ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');

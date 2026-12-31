@@ -134,6 +134,17 @@ describe('Finance agent V1 FR/AR templates & WhatsApp bidi safety', () => {
     expect(a3All.fr).toContain('à vérifier avec votre comptable');
     expect(a3All.ar).toContain('قد يفقد الأداء المعني حق خصم الضريبة');
 
+    // 1639: the owner's own rules say the amount and the limit
+    const own = (rule: 'B1_bill' | 'B2_expense' | 'B3_payment' | 'B4_till', metrics: Record<string, unknown> = {}) =>
+      renderAlertSummary({ rule, supplierName: 'Atlas Bois', itemName: null, locationName: null, amountCentimes: 700_050, metrics: { limitCentimes: 500_000, ...metrics } });
+    const NB = '\u00a0'; // an amount never breaks onto two lines
+    expect(own('B1_bill').fr).toBe(`Facture fournisseur de 7${NB}000,50${NB}DH (Atlas Bois) : au-dessus de votre limite de 5${NB}000${NB}DH.`);
+    expect(own('B2_expense').fr).toBe(`Dépense de 7${NB}000,50${NB}DH : au-dessus de votre limite de 5${NB}000${NB}DH.`);
+    expect(own('B3_payment').fr).toBe(`Paiement de 7${NB}000,50${NB}DH à Atlas Bois : au-dessus de votre limite de 5${NB}000${NB}DH.`);
+    expect(own('B4_till', { registerName: 'Caisse dépôt' }).fr).toBe(`La caisse « Caisse dépôt » contient 7${NB}000,50${NB}DH : au-dessus de votre limite de 5${NB}000${NB}DH.`);
+    expect(own('B4_till').fr).toContain('La caisse contient');
+    for (const rule of ['B1_bill', 'B2_expense', 'B3_payment', 'B4_till'] as const) expect(own(rule).ar).toContain(`${LRI}5${NB}000${NB}د.م${PDI}`);
+
     const a6 = renderAlertSummary({
       rule: 'A6_cash_sale',
       supplierName: null,
@@ -227,6 +238,15 @@ describe('Finance agent V1 HTTP API & worker end-to-end', () => {
     });
     expect(saveOff.statusCode).toBe(409);
     expect(saveOff.json().code).toBe('finance_agent_off');
+
+    // 1639: the owner's own rules, through the API; another role and a switched-off server are refused
+    const call = (app: typeof appTest, op: string, who: string, payload: object) => app.inject({ method: 'POST', url: `/v1/op/${op}`, headers: bearer(who), payload });
+    expect((await call(appOff, 'finance_agent.own_rules', 'owner-fresh', {})).json().code).toBe('finance_agent_off');
+    expect((await call(appTest, 'finance_agent.own_rule_save', 'owner-fresh', { rule: 'B4_till', limitCentimes: 2_000_000 })).json().data).toEqual({ ok: true });
+    expect((await call(appTest, 'finance_agent.own_rules', 'owner-fresh', {})).json().data).toEqual([
+      { rule: 'B1_bill', limitCentimes: null }, { rule: 'B2_expense', limitCentimes: null }, { rule: 'B3_payment', limitCentimes: null }, { rule: 'B4_till', limitCentimes: 2_000_000 },
+    ]);
+    expect((await call(appTest, 'finance_agent.own_rule_save', 'owner-fresh', { rule: 'A2_bill', limitCentimes: 5000 })).statusCode).toBe(400);
 
     // Real company refused under FINANCE_AGENT=test
     const realEnable = await appTest.inject({

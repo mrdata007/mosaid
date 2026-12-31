@@ -369,5 +369,26 @@ export function renderAlertSummary(a: AlertSummaryInput): { fr: string; ar: stri
         ar: `تحصيل نقدي بقيمة ${amtAr} (${partner}، المادة 193 من المدونة العامة للضرائب: احتمال غرامة 6% خارج الاستثناءات) — يرجى التحقق مع محاسبك.`,
       };
     }
+    // 1639: the owner's own rules, said with their limit
+    case 'B1_bill':
+    case 'B2_expense':
+    case 'B3_payment':
+    case 'B4_till': {
+      // the spaces inside an amount never break onto two lines
+      const dh = (c: number, l: 'fr' | 'ar') => formatDh(c, l).replace(/ /g, '\u00a0');
+      const amt = a.amountCentimes ?? 0;
+      const limit = Number(m.limitCentimes ?? 0);
+      const till = typeof m.registerName === 'string' ? m.registerName : null;
+      const what = {
+        B1_bill: [`Facture fournisseur de ${dh(amt, 'fr')} (${sup})`, `فاتورة مورد بقيمة ${dh(amt, 'ar')} (${sup})`],
+        B2_expense: [`Dépense de ${dh(amt, 'fr')}`, `مصروف بقيمة ${dh(amt, 'ar')}`],
+        B3_payment: [`Paiement de ${dh(amt, 'fr')} à ${sup}`, `أداء بقيمة ${dh(amt, 'ar')} للمورد ${sup}`],
+        B4_till: [`${till ? `La caisse « ${till} »` : 'La caisse'} contient ${dh(amt, 'fr')}`, `يوجد ${dh(amt, 'ar')} في الصندوق${till ? ` «${till}»` : ''}`],
+      }[a.rule];
+      return {
+        fr: `${what[0]} : au-dessus de votre limite de ${dh(limit, 'fr')}.`,
+        ar: `${what[1]}: فوق الحد الذي اخترته، ${dh(limit, 'ar')}.`,
+      };
+    }
   }
 }
