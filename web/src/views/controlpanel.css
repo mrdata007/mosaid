@@ -80,7 +80,7 @@
     background: var(--mo-surface);
     color: var(--mo-text);
     border-color: var(--design-edge);
-    box-shadow: none;
+    --btn-edge: var(--design-edge);
   }
 }
 /* Audit M6: one "Nouveau" on every page, list or not: the same height, the same "+" */
@@ -130,7 +130,6 @@ html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
       color: var(--design-on-ink);
       border-color: transparent;
       border-radius: var(--mo-r-md);
-      box-shadow: none;
     }
     .o-btn--primary:enabled:hover, a.o-btn--primary:hover { background: var(--mo-indigo-hover); }
     .o-cp__gear, .o-searchview__box, .o-searchview__toggle {

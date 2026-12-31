@@ -136,7 +136,7 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | status ink / bg (ok, warn, danger, draft) | as 3.2 | ok #9de7ba / #17382d; warn #ffb08a / #3a1a0d (fill #ff8a5b); danger #ffb4c0 / #482432; draft #a49dfb / #1b1846 (fill #2e2873) |
 
 - Theme switch: `web/src/styles/appearance.ts` (saved choice `ui.theme`, else the system `prefers-color-scheme`); sets `html[data-theme]`. The light / dark choice is one item of the user menu at every width (`shell/Navbar.tsx` `ThemeMenuItem`), never a control of the top bar.
-- Every button is flat: no gradient, no shadow. Primary is solid `--mo-indigo` (`--mo-indigo-hover` on hover); secondary and light-primary are the sheet surface with a `--design-rule` border; danger is solid `--btn-danger`; link buttons are text only. The focus ring is `--o-focus` (`customer.css`, "Buttons are flat").
+- Buttons are raised (Boss, 2026-12-31): a solid 3 px edge under the button (`--btn-edge`, `--btn-lift`), no gradient and no blur. A press moves the button down 2 px onto its edge; an open menu button or a switched-on one stays down; a disabled one lies flat. Links, tabs, filter chips, view switchers and fields have no edge: only what does something when pressed is raised. The edge is a shadow, so it takes no room: keep 4 px free under a button. Primary is solid `--mo-indigo` (`--mo-indigo-hover` on hover); secondary and light-primary are the sheet surface with a `--design-rule` border; danger is solid `--btn-danger`; link buttons are text only. The focus ring is `--o-focus` (`customer.css`, "Buttons are raised").
 - `brand-map.css` still holds legacy measured colours (teal link `#017e84`, `#dc3545` danger). They only show on screens outside the customer skin. Do not copy them into new work.
 
 ### 3.4 Type scale (`tokens.css:79-94`)
@@ -168,7 +168,7 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | Focus ring | `--mo-focus` (2 px gap + 2 px indigo), `--mo-focus-on-dark` (indigo-300), `--mo-focus-touch` (3 + 4 px) | 117-119 |
 | Motion | `--mo-ease` cubic-bezier(.2,.7,.2,1), `--mo-fast` 120 ms, `--mo-slow` 240 ms | 122-124 |
 
-- Offices sit on 1 px borders, not shadows. Shadows are only for things that float. The customer skin sets dropdown, dialog and tile shadows to `none` (`customer.css:105-107`) and uses borders instead. Buttons have no depth.
+- Offices sit on 1 px borders, not shadows. Shadows are only for things that float, plus the hard edge under a button (3.3). The customer skin sets dropdown, dialog and tile shadows to `none` (`customer.css:105-107`) and uses borders instead. 
 - Motion answers an action (press, open, enter). Screen enter is a 240 ms fade, panels a 120 ms 4 px slide (`customer-motion.css:68-86`).
 
 ### 3.6 Density (`tokens.css:126-160`)
@@ -246,7 +246,7 @@ Class prefixes: `o-*` shared components (views, shell), `mo-*` Mosaid-only (auth
 
 | Component | Use it when | Source | States and rules |
 |---|---|---|---|
-| **Button** `.o-btn` | any action | `views/states/states.css:107`; skin `customer.css:1280-1390` | `--primary` (one per screen area, solid indigo, flat), `--secondary`, `--outline`, `--light-primary`, `--danger`. Height 44 with a finger, 36 with a mouse (`--o-btn-h`). Disabled = pale, and the reason is written next to it, not only implied (QA #413: « Faire le devis » blocked says why). Busy = stays same width |
+| **Button** `.o-btn` | any action | `views/states/states.css:107`; skin `customer.css:1280-1390` | `--primary` (one per screen area, solid indigo), `--secondary`, `--outline`, `--light-primary`, `--danger`. Height 44 with a finger, 36 with a mouse (`--o-btn-h`). Disabled = pale, and the reason is written next to it, not only implied (QA #413: « Faire le devis » blocked says why). Busy = stays same width |
 | **Field** `.o-field__input` | typed value | `views/form/form.css:240-270` | rest = bottom hairline, hover darker, focus = full indigo border + ring, `aria-invalid="true"` = red border + message that says how to fix, read-only = no line. Always a visible label. Never rewrite what is typed (see 6.3) |
 | **Many2One / date / file** | pick a record, a date, a file | `views/form/Many2One.tsx`, `DateInput.tsx`, `FilePicker.tsx` | open on tap, 44 px rows, show "no result" text |
 | **Card** (`.design-*`, `.o-calc-card`, kanban card) | one thing = one card | `views/kanban/kanban.css:14`; `apps/accueil/accueil.css` | radius 10 to 18, 1 px border, picture first. Whole card is the link |
@@ -513,7 +513,7 @@ Design reviews are judged against these lines. Each is true or false on a screen
 2. A heading and its values share one edge. Only amounts and quantities are at the end.
 3. A one-line list row is 48 px with a mouse. A table is one card, without inner cards or shadow.
 4. With a mouse, controls in one row have one height, 36 px. With a finger, 44.
-5. One solid indigo button per area; every button is flat.
+5. One solid indigo button per area; buttons are raised and go down when pressed (3.3).
 6. Indigo means action, link or selection. It is never a decoration, an edge or a block background.
 7. Red, orange, green mean a state, as chip, text or pale notice; never a solid block.
 8. A card never holds another card with border or shadow. Inside a card, use space or a hairline.

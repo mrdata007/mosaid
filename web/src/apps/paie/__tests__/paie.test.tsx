@@ -345,6 +345,12 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(screen.getByRole('button', { name: 'Lire le temps et calculer' })).toBeInTheDocument();
   });
 
+  it('« Ouvrir un mois » cannot be pressed while the list has not loaded (it used to do nothing)', async () => {
+    renderAt(LIST, { first: [{ op: payrollRunsList, answer: () => ({ status: 404, body: { code: 'not_found' } }) }] });
+    await screen.findByRole('button', { name: 'Réessayer' }, T);
+    expect(screen.getByRole('button', { name: 'Ouvrir un mois' })).toBeDisabled();
+  });
+
   it('run_exists in plain words, with a way to the existing run', async () => {
     const { user } = renderAt(LIST, { first: [failure(payrollRunOpen, 409, 'run_exists')] });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));

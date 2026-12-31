@@ -193,7 +193,7 @@ function MonthList() {
         start={<>
           <Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />
           {canOpen && (
-            <button type="button" className="o-btn o-btn--primary" disabled={q.isPending} onClick={() => setOpening(true)}>
+            <button type="button" className="o-btn o-btn--primary" disabled={!q.data} onClick={() => setOpening(true)}>
               <PlusIcon />{t('list.open')}
             </button>
           )}

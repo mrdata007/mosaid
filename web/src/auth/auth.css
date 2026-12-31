@@ -515,23 +515,6 @@
   cursor: progress;
 }
 
-/* pressed: a small give under the finger or the mouse; timed only where the app allows motion (customer-motion.css:
-   a desktop with a mouse), instant on a phone; none with reduced motion */
-@media screen and (width >= 64em) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  [data-customer] .mo-auth--split .mo-auth__submit {
-    transition:
-      transform var(--mo-fast) var(--mo-ease),
-      background-color var(--mo-fast) var(--mo-ease),
-      color var(--mo-fast) var(--mo-ease);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .mo-auth--split .mo-auth__submit:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-}
-
 .mo-auth__spinner {
   inline-size: var(--mo-s-5);
   block-size: var(--mo-s-5);
