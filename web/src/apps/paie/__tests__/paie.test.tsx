@@ -672,6 +672,30 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     });
   });
 
+  it('posted run: the IR is proposed in whole dirhams, rounded up, and more is refused', async () => {
+    const { user, calls } = renderAt(at('controle'), {
+      get: () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] }),
+      first: [fixture(payrollRunPaymentsList, { ...PAYMENTS_EMPTY,
+        totals: { ...PAYMENTS_EMPTY.totals, ir: { dueCentimes: 12_345, paidCentimes: 0, remainingCentimes: 12_345 } } })],
+    });
+    const payBtn = await screen.findByRole('button', { name: 'Enregistrer le paiement' }, T);
+    await waitFor(() => expect(payBtn).toBeEnabled(), T);
+    await user.click(payBtn);
+    const dialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.selectOptions(within(dialog).getByLabelText('Objet'), 'ir');
+    expect(within(dialog).getByText(/dirhams entiers/)).toBeInTheDocument();
+    const amount = within(dialog).getByLabelText('Montant (DH)');
+    await user.clear(amount);
+    await user.type(amount, '125');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(within(dialog).getByText('Le montant saisi dépasse le montant dû.')).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText('Objet'), 'cnss');
+    await user.selectOptions(within(dialog).getByLabelText('Objet'), 'ir');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_pay')).toHaveLength(1));
+    expect(calls('payroll.run_pay')[0]!.input).toMatchObject({ kind: 'ir', amountCentimes: 12_400 });
+  });
+
   it('person card (C8): gives a mid-month advance on 3431 and displays open advances with Reçu PDF', async () => {
     const advances: OpOutput<typeof payrollAdvancesList> = [{
       id: '00000000-0000-4000-8000-00000000ad10',
@@ -928,14 +952,15 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
   it('Paramètres paie: the contract in force, Al Mounassib from a month on, the rubrics read-only', async () => {
     const { user, calls } = renderAt('/a/paie/reglages');
     expect(await screen.findByText(/Al Kamil, part salariale 6 %, part patronale 7,8 %/, {}, T)).toBeInTheDocument();
+    const cimr = screen.getByRole('region', { name: 'Contrat CIMR' });
     const rubrics = screen.getByRole('list', { name: 'Rubriques de paie' });
     expect(within(rubrics).getByText(/Indemnité exonérée jusqu'au plafond légal \(transport\)/)).toBeInTheDocument();
     expect(within(rubrics).getByText(/Assurance maladie, déduite du revenu imposable/)).toBeInTheDocument();
     expect(within(rubrics).getAllByText(/Inactive/)).toHaveLength(1);
-    expect(screen.getByText("Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.")).toBeInTheDocument();
+    expect(within(cimr).getByText("Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.")).toBeInTheDocument();
     expect(document.querySelector('input[type="month"]')).toBeNull();
-    await user.selectOptions(screen.getByLabelText('À partir du mois'), '09');
-    const yearInput = screen.getByLabelText('Année');
+    await user.selectOptions(within(cimr).getByLabelText('À partir du mois'), '09');
+    const yearInput = within(cimr).getByLabelText('Année');
     await user.clear(yearInput);
     await user.type(yearInput, '2026');
     await user.clear(screen.getByLabelText('Part patronale (%)'));
@@ -957,6 +982,17 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
     await user.click(within(simtRegion).getByRole('button', { name: 'Enregistrer le code' }));
     await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(2));
     expect(calls('payroll.settings_set')[1]!.input).toMatchObject({ simtEmitterCode: 'AB1234' });
+
+    const hours = screen.getByRole('region', { name: 'Heures par jour' });
+    expect(within(hours).getByText('Une journée normale compte 8 h.')).toBeInTheDocument();
+    await user.type(within(hours).getByLabelText("Heures d'une journée normale"), '30');
+    await user.click(within(hours).getByRole('button', { name: 'Enregistrer les heures' }));
+    expect(within(hours).getByRole('alert')).toHaveTextContent('entre 1 et 24');
+    await user.clear(within(hours).getByLabelText("Heures d'une journée normale"));
+    await user.type(within(hours).getByLabelText("Heures d'une journée normale"), '7,33');
+    await user.click(within(hours).getByRole('button', { name: 'Enregistrer les heures' }));
+    await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(3));
+    expect(calls('payroll.settings_set')[2]!.input).toMatchObject({ hoursPerDay: '7.33', monthlyHours: '191.00', cimrEmployeeBp: 600, cimrEmployerBp: 780 });
   });
 
   // Fable review of #236: the IR paid back is named, and a run under a later regularisation says what to do.

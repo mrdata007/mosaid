@@ -165,6 +165,8 @@ describe('tables and wall', () => {
       { key: 'payroll_cnss', code: '4441' }, { key: 'payroll_family_allowances', code: '61741' },
       // 0974 (D2): the health insurance employee share, owed to the insurer.
       { key: 'payroll_insurance', code: '4445' }, { key: 'payroll_ir', code: '44525' },
+      // 1637: the centimes of an IR payment rounded up to the dirham.
+      { key: 'payroll_ir_rounding', code: '61678' },
       // 1010 (W4-2, C23): the gérant's pay, 61715 Rémunérations des administrateurs, gérants et associés.
       { key: 'payroll_management', code: '61715' },
       { key: 'payroll_net', code: '4432' },

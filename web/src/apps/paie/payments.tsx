@@ -29,7 +29,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { parseMoney } from '../../views/form/parse';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import { invalidatePayroll, useEventFor, useWrite } from './fill';
-import { refusalDetailOf, refusalOf, type RefusalCode, type Run } from './logic';
+import { payableCentimes, refusalDetailOf, refusalOf, type RefusalCode, type Run } from './logic';
 import { Chip, RefusalLine, useWhen } from './ui';
 
 type PaymentKind = 'wages' | 'cnss' | 'ir' | 'cimr';
@@ -358,7 +358,7 @@ export function RecordPaymentDialog({
   const [paidOn, setPaidOn] = useState('');
   const [amount, setAmount] = useState(() => {
     const rem = summary?.totals[firstOpen].remainingCentimes ?? 0;
-    return rem > 0 ? centimesToDhInput(rem) : '';
+    return rem > 0 ? centimesToDhInput(payableCentimes(firstOpen, rem)) : '';
   });
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -368,12 +368,13 @@ export function RecordPaymentDialog({
   const chosenCash = cashId || cashBoxes[0]?.id || '';
   const chosenDate = paidOn || serverToday;
   const dueRemaining = summary?.totals[kind].remainingCentimes ?? null;
+  const payable = dueRemaining === null ? null : payableCentimes(kind, dueRemaining);
 
   function changeKind(next: PaymentKind) {
     setKind(next);
     if (next !== 'wages' && method === 'especes') setMethod('virement');
     const rem = summary?.totals[next].remainingCentimes ?? 0;
-    if (rem > 0) setAmount(centimesToDhInput(rem));
+    if (rem > 0) setAmount(centimesToDhInput(payableCentimes(next, rem)));
   }
 
   function submit() {
@@ -383,7 +384,7 @@ export function RecordPaymentDialog({
       setProblem(t('payments.invalidAmount'));
       return;
     }
-    if (dueRemaining !== null && centimes > dueRemaining) {
+    if (dueRemaining !== null && centimes > dueRemaining && centimes !== payable) {
       setProblem(t('payments.exceedsDue'));
       return;
     }
@@ -447,6 +448,7 @@ export function RecordPaymentDialog({
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-amt`}>{t('payments.amount')}</label>
             <input id={`${id}-amt`} dir="ltr" inputMode="decimal" className="o-field__input" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            {kind === 'ir' && payable !== dueRemaining && <p className="o-pa-help">{t('payments.irRounded')}</p>}
           </div>
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-date`}>{t('payments.paidOn')}</label>

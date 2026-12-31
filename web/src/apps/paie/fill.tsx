@@ -34,6 +34,7 @@ import {
   type Run,
   type TimeSource,
   type Typed,
+  looksAbsentAllMonth,
 } from './logic';
 import { formatQty, RefusalLine, useCount, useHours } from './ui';
 
@@ -302,6 +303,11 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
           {shape.absenceDays && (
             <Field id={`${id}-ab`} label={t('fill.absenceDays')} help={t('fill.halfHelp')} bad={bad('absenceDays')}>
               <NumberInput id={`${id}-ab`} value={d.absenceDays} bad={bad('absenceDays')} onChange={(v) => set({ absenceDays: v })} />
+              {looksAbsentAllMonth(d.absenceDays) && (
+                <p className="o-pa-note" data-tone="info" role="status">
+                  {t('fill.absentAllMonth')}
+                </p>
+              )}
             </Field>
           )}
           {shape.daysDeclared && (

@@ -24,7 +24,7 @@ export async function checkJournalDraft(read: ReadOp, request: string, now: Date
     const account = matches[0];
     if (!account || matches.length !== 1 || !account.fromTemplate || account.partnerKind !== null
         || !account.name.trim() || account.name.length > 180 || /[\p{C}\p{Zl}\p{Zp}]|(?![0-9])\p{Nd}/u.test(account.name)
-        || rules.some(r => r.accountId === account.id && r.key !== 'expense_default' && r.key !== 'expense_category'))
+        || rules.some(r => r.accountId === account.id && r.key !== 'expense_default' && r.key !== 'expense_category' && r.key !== 'payroll_ir_rounding'))
       throw new ToolStop('invalid_input');
     return account;
   }

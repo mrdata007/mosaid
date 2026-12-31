@@ -1,4 +1,4 @@
-// Paie › Paramètres paie (0974): the company's CIMR contract from a month on (the two rates of the adhesion contract and
+// Paie › Paramètres paie (0974): the hours of a normal day and the company's CIMR contract from a month on (the two rates of the adhesion contract and
 // its product: Al Kamil on the whole taxable salary, Al Mounassib on the part above the CNSS ceiling), and the pay
 // rubrics read-only, with what each one does (exempt allowance and its exempt code, health insurance share). Reads need
 // payroll.view; the save (payroll.settings_set) needs payroll.prepare and changes nothing but the CIMR contract.
@@ -15,7 +15,10 @@ import { useEventFor, useWrite } from './fill';
 import {
   cimrDraftOf,
   cimrSettingsBody,
+  hoursPerDayText,
+  hoursSettingsBody,
   monthAt,
+  monthInputOf,
   parseMonthInput,
   ratePercentText,
   refusalOf,
@@ -131,6 +134,67 @@ function CimrCard({ rows }: { rows: SettingsRow[] }) {
   );
 }
 
+function HoursCard({ rows }: { rows: SettingsRow[] }) {
+  const { t } = useTranslation('paie');
+  const client = useApiClient();
+  const eventFor = useEventFor();
+  const write = useWrite();
+  const canEdit = usePermissions().has('payroll.prepare');
+  const [today] = useState(() => new Date());
+  const current = hoursPerDayText(settingsInEffect(rows, monthAt(today))?.hoursPerDay);
+  const [d, setD] = useState(() => ({ month: monthInputOf(monthAt(today)), hours: current }));
+  const [problem, setProblem] = useState<'month' | 'hours' | null>(null);
+  const set = (patch: Partial<typeof d>) => (setD((x) => ({ ...x, ...patch })), setProblem(null), write.clear());
+
+  function submit() {
+    const body = hoursSettingsBody(rows, d);
+    if (typeof body === 'string') return setProblem(body);
+    void write.run(() => client.callOp(payrollSettingsSet, { ...body, clientEventId: eventFor(body) }), t('reglages.hoursSaved'), () => undefined);
+  }
+
+  return (
+    <Card id="pa-hours" title={t('reglages.hoursTitle')}>
+      <p className="o-pa-help">{t('reglages.hoursCurrent', { hours: current || '8' })}</p>
+      {canEdit && (
+        <div className="o-pa-form">
+          <div className="o-field o-pa-field" data-bad={problem === 'month' || undefined}>
+            <label className="o-field__label" htmlFor="pa-hours-month">
+              {t('reglages.from')}
+            </label>
+            <div className="o-field__value">
+              <MonthInput id="pa-hours-month" invalid={problem === 'month'} value={d.month} onChange={(month) => set({ month })} />
+            </div>
+          </div>
+          <div className="o-field o-pa-field" data-bad={problem === 'hours' || undefined}>
+            <label className="o-field__label" htmlFor="pa-hours-day">
+              {t('reglages.hoursLabel')}
+            </label>
+            <div className="o-field__value">
+              <input id="pa-hours-day" className="o-field__input o-pa-num-input" dir="ltr" inputMode="decimal" autoComplete="off"
+                aria-invalid={problem === 'hours' || undefined} value={d.hours} onChange={(e) => set({ hours: e.target.value })} />
+            </div>
+            <p className="o-pa-help">{t('reglages.hoursHelp')}</p>
+          </div>
+          <p className="o-pa-note" data-tone="info">
+            {t('reglages.laterRowsNote')}
+          </p>
+          {problem && (
+            <p className="o-pa-note" data-tone="danger" role="alert">
+              {t(problem === 'month' ? 'reglages.hoursMonthBad' : 'reglages.hoursBad')}
+            </p>
+          )}
+          <RefusalLine code={write.refusal} />
+          <div className="o-pa-actions">
+            <button type="button" className="o-btn o-btn--primary" disabled={write.busy} onClick={submit}>
+              {t('reglages.hoursSave')}
+            </button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function SimtCard({ rows }: { rows: SettingsRow[] }) {
   const { t } = useTranslation('paie');
   const client = useApiClient();
@@ -222,6 +286,7 @@ export function PaieSettingsPage() {
     body = (
       <>
         <CimrCard rows={settingsQ.data} />
+        <HoursCard rows={settingsQ.data} />
         <SimtCard rows={settingsQ.data} />
         <RubricsCard rubrics={rubricsQ.data} />
       </>

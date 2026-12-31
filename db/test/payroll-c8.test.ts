@@ -272,7 +272,26 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
       await q(as(a, 'owner'), PAY_RUN, [randomUUID(), run1, 'cnss', 'virement', '2026-04-10', cnssDue, bankId, null, 'CNSS-0326', null]);
     }
     if (irDue > 0) {
-      await q(as(a, 'owner'), PAY_RUN, [randomUUID(), run1, 'ir', 'virement', '2026-04-10', irDue, bankId, null, 'IR-0326', null]);
+      // 1637 (CGI art. 167): the payment is rounded up to the dirham; never a dirham more, never other centimes, and
+      // only the IR.
+      const part = Math.floor(irDue / 200) * 100 + 1; // leaves centimes to round up
+      const payIr = (amount: number) => q<{ id: string }>(as(a, 'owner'), PAY_RUN,
+        [randomUUID(), run1, 'ir', 'virement', '2026-04-10', amount, bankId, null, 'IR-0326', null]);
+      await payIr(part);
+      const left = irDue - part;
+      const up = Math.ceil(left / 100) * 100;
+      const rounding = up - left;
+      expect(rounding).toBeGreaterThan(0);
+      await expect(payIr(up + 100)).rejects.toThrow('over_allocated');
+      if (left + 1 < up) await expect(payIr(left + 1)).rejects.toThrow('over_allocated');
+      const irPay = (await payIr(up))[0]!.id;
+      await expect(payIr(1)).rejects.toThrow('over_allocated');
+      await expect(payIr(100)).rejects.toThrow('over_allocated');
+      expect(await admin(`SELECT a.code, l.debit_centimes::int AS debit, l.credit_centimes::int AS credit
+                            FROM ledger_entries e JOIN ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+                            JOIN ledger_accounts a ON a.id = l.account_id
+                           WHERE e.company_id = $1 AND e.source_id = $2 AND a.code IN ('44525', '61678') ORDER BY a.code`, [a.companyId, irPay]))
+        .toEqual([{ code: '44525', debit: left, credit: 0 }, { code: '61678', debit: rounding, credit: 0 }]);
     }
 
     const afterPay = (await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run1])).r;
