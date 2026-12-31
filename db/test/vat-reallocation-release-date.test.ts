@@ -421,9 +421,10 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
     }>(
       c,
       `SELECT d.status, d.kind, d.vat_centimes::text AS vat, d.vat_rate_bp AS rate, d.payment_date::text, d.flag
-         FROM app.ledger_vat_deductions($1, $2) d ORDER BY d.order_no`,
+         FROM app.ledger_vat_deductions($1, $2) d ORDER BY d.vat_rate_bp`,
       [m3.y, m3.m],
     );
+    // by rate: on the last day of a month both rows carry the same date, and their order is a draw
     expect(m3Rel).toEqual([
       { status: 'deducted', kind: 'bill', rate: 1000, vat: '10909', payment_date: today, flag: null },
       { status: 'deducted', kind: 'bill', rate: 2000, vat: '-20000', payment_date: m3.end, flag: null },
