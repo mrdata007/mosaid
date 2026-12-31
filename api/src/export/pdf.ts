@@ -2,7 +2,9 @@ import PDFDocument from 'pdfkit';
 import { heightOf, text, textWidth } from '../pdf/arabic.js';
 import { LETTERHEAD_SAFE, useLetterhead, type Letterhead } from '../pdf/letterhead.js';
 import { display, localDate, type Lang } from './columns.js';
-import { disclaimer, type Report, type ReportName } from './reports.js';
+import { disclaimer, type Report, type ReportName as Fixed } from './reports.js';
+
+type ReportName = Fixed | 'assistant';
 
 export interface Stamp {
   company: string;

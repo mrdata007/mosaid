@@ -26,4 +26,5 @@ So the model cannot explain or compare these figures, and says so when asked.
 - No margin of the whole company for a month: only a chantier, a marché or a product, since the beginning.
 - VAT: the period to declare. Other months: Comptabilité > Rapport de taxes.
 - Written assistant only, not the voice.
+- Reports (« un rapport des ventes par client ») are a fourth card: docs/sentence-reports.md.
 - Needs Mosaid Finance on for the company; future cash also needs the cash forecast switched on.

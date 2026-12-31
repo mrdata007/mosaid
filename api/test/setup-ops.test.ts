@@ -1651,6 +1651,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.disable_finance_agent': async () => ({}),
   'finance_agent.settings_save': async () => ({ letterWeekday: 1, vatRegime: 'encaissement', vatPeriod: 'monthly', confirmVat: false }),
   'finance_agent.own_rules': async () => ({}),
+  'supplier_invoices.aggregate': async () => ({ rows: 'supplier' }),
+  'expenses.aggregate': async () => ({ rows: 'category' }),
   'finance_agent.own_rule_save': async () => ({ rule: 'B1_bill', limitCentimes: 1_000_000 }),
   'finance_letters.latest': async () => ({}),
   'finance_letters.list': async () => ({ limit: 10, offset: 0 }),

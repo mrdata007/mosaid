@@ -1,4 +1,4 @@
-// A card of figures under an answer: a margin, the 13-week cash forecast, the period's VAT. The assistant only named the card;
+// A card of figures under an answer: a margin, the 13-week cash forecast, the period's VAT, a report. The assistant only named the card;
 // the figures are read here, with the person's own session and rights, and never go to the AI (the text history leaves them out).
 import { moneyCashThirteenWeeks, moneyMargins, moneyTaxSocial, type MarginDetail, type OpOutput, type TextChatCard } from '@erp/contract';
 import { useState, type ReactNode } from 'react';
@@ -8,7 +8,8 @@ import { useOp } from '../api/query';
 import { formatBigIntMoney } from '../i18n/format';
 import { ArrowRightIcon } from '../views/icons';
 import { formatDateValue } from '../views/list/widgets';
-import { Loading } from '../views/states/states';
+import { ReportCard, REPORT_SCREENS } from './ReportCard';
+import { useWaiting } from './waiting';
 
 const SEP = ' · ';
 const RANGE = ' – ';
@@ -32,30 +33,6 @@ function Row({ label, children, strong }: { label: ReactNode; children: ReactNod
       <dd>{children}</dd>
     </div>
   );
-}
-
-interface Read {
-  data: unknown;
-  error: { status?: number } | null;
-  isPending: boolean;
-  isPaused: boolean;
-  refetch: () => unknown;
-}
-
-/** Loading, no access, failed: the same three sentences for every card. Null = the figures are there. */
-function useWaiting(q: Read): ReactNode {
-  const { t } = useTranslation('assistant');
-  const { t: tA } = useTranslation('accueil');
-  if (q.error?.status === 403) return <p>{t('money.closed')}</p>;
-  if (q.error || (q.isPaused && !q.data)) {
-    return (
-      <div role="alert">
-        <p>{t('money.error')}</p>
-        <button type="button" className="mo-asst-link" onClick={() => void q.refetch()}>{tA('retry')}</button>
-      </div>
-    );
-  }
-  return q.isPending ? <Loading rows={2} /> : null;
 }
 
 function MarginFigures({ data }: { data: MarginDetail }) {
@@ -192,8 +169,10 @@ export function MoneyCard({ card, onLink }: { card: TextChatCard; onLink: () => 
   return (
     <section className="mo-asst-money" aria-label={title}>
       <h3>{title}</h3>
-      {card.kind === 'margins' ? <MarginCard scope={card.scope} search={card.search} /> : card.kind === 'cash' ? <CashCard /> : <VatCard />}
-      <Link className="mo-asst-link" to={CARD_SCREENS[card.kind]} onClick={onLink}>
+      {card.kind === 'margins' ? <MarginCard scope={card.scope} search={card.search} />
+        : card.kind === 'report' ? <ReportCard spec={card.spec} />
+        : card.kind === 'cash' ? <CashCard /> : <VatCard />}
+      <Link className="mo-asst-link" to={card.kind === 'report' ? REPORT_SCREENS[card.spec.subject] : CARD_SCREENS[card.kind]} onClick={onLink}>
         {t('money.open')}
         <ArrowRightIcon className="mo-asst-link__arrow" />
       </Link>

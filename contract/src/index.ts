@@ -4,6 +4,7 @@ import type { OpDef } from './op.js';
 import { ACCOUNTING_OPS } from './ops/accounting.js';
 import { AI_OPS } from './ops/ai.js';
 import { ANALYSIS_OPS } from './ops/analysis.js';
+import { SENTENCE_REPORT_OPS } from './ops/sentence-reports.js';
 import { ATTENDANCE_OPS } from './ops/attendance.js';
 import { AUTH_OPS } from './ops/auth.js';
 import { CHATTER_OPS } from './ops/chatter.js';
@@ -89,6 +90,8 @@ export * from './ops/partners.js';
 export * from './ops/sales.js';
 export * from './ops/invoicing.js';
 export * from './ops/analysis.js';
+export * from './ops/report-spec.js';
+export * from './ops/sentence-reports.js';
 export * from './ops/chatter.js';
 export * from './ops/accounting.js';
 export * from './ops/money-director-access.js';
@@ -129,6 +132,7 @@ export * from './ops/reps.js';
 export * from './ops/voice.js';
 export * from './ops/voice-chat.js';
 export * from './ops/text-chat.js';
+export * from './ops/text-chat-message.js';
 export * from './ops/ledger.js';
 export * from './ops/checks.js';
 export * from './ops/stock-count.js';
@@ -241,7 +245,7 @@ export * from './calc/patch.js';
 export * from './calc/instantiate.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...MARCHE_FOLDERS_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...CAPTURE_OPS, ...WHATSAPP_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...SENTENCE_REPORT_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...MARCHE_FOLDERS_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...CAPTURE_OPS, ...WHATSAPP_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
   // Pre-wiring 2026-11-25 (L2, L3)
   moneyDirectorAccess,
   moneyFinanceWeekly,

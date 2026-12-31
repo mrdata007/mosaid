@@ -171,7 +171,8 @@
     "title": {
       "margins": "Marge",
       "cash": "Trésorerie à venir",
-      "vat": "TVA de la période"
+      "vat": "TVA de la période",
+      "report": "Rapport"
     },
     "open": "Voir le détail",
     "closed": "Ces chiffres ne sont pas ouverts pour votre compte.",
@@ -180,5 +181,23 @@
     "pick": "Choisissez dans la liste.",
     "notFound": "Nom introuvable. Choisissez dans la liste",
     "more": "Le reste de la liste est dans le détail."
+  },
+  "report": {
+    "today": "Aujourd’hui",
+    "from": "Du",
+    "to": "au",
+    "since": "Depuis le",
+    "until": "Jusqu’au",
+    "always": "Depuis le début",
+    "by": "Regrouper par",
+    "unknown": "Non précisé",
+    "empty": "Rien sur cette période.",
+    "total": "Total TTC",
+    "ht": "Total HT",
+    "owed": "Total dû",
+    "late": "Dont en retard",
+    "more_one": "Et {{count}} autre ligne, dans le fichier.",
+    "more_many": "Et {{count}} autres lignes, dans le fichier.",
+    "more_other": "Et {{count}} autres lignes, dans le fichier."
   }
 }

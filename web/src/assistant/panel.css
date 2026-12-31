@@ -1274,3 +1274,28 @@ html[data-customer] .mo-asst-panel {
 .mo-asst-money .mo-asst-msg__links {
   margin-block: 0 var(--mo-s-4);
 }
+
+/* a report's line: its share of the largest one, drawn under it */
+.mo-asst-money__row--bar {
+  position: relative;
+}
+
+.mo-asst-money__row--bar > span {
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline-start: 0;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--asst-accent);
+}
+
+.mo-asst-money .mo-asst-link[aria-pressed="true"] {
+  border-color: var(--asst-accent);
+  background: var(--asst-accent-soft);
+}
+
+/* on their own line, above the link to the screen */
+.mo-asst-money .o-export-buttons {
+  display: flex;
+  margin-block-end: var(--mo-s-4);
+}

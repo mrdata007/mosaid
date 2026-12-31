@@ -80,12 +80,38 @@ test('real API assistant cards: margin, future cash and VAT, read by the browser
   await card(page).getByRole('link', { name: 'Voir le détail' }).click();
   await expect(page).toHaveURL(/\/a\/finance\/fiscalite/);
 
+  // a report from one sentence: 12 000 invoiced, the same in the file
+  await page.goto('/?lang=fr');
+  await page.getByRole('button', { name: 'Mosaid IA', exact: true }).click();
+  await ask(page, 'Un rapport des ventes par client depuis 2026-01-01');
+  await expect(card(page)).toContainText('Ventes facturées par client');
+  await expect(card(page)).toContainText(/12.000,00/);
+  await card(page).getByRole('button', { name: 'Mois' }).click();
+  await expect(card(page)).toContainText('Ventes facturées par mois');
+  await card(page).getByRole('button', { name: 'Client' }).click();
+  await expect(card(page).getByText('Client 1')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 1300 }); // the whole card in one picture
+  await card(page).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/report-fr-phone.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [button, ext] of [['Excel', 'xlsx'], ['PDF', 'pdf']] as const) {
+    const [file] = await Promise.all([page.waitForEvent('download'), card(page).getByRole('button', { name: button }).click()]);
+    expect(file.suggestedFilename()).toMatch(new RegExp(`^mosaid-rapport-.*\\.${ext}$`));
+    await expect(card(page).getByRole('button', { name: button })).toBeEnabled();
+  }
+  expect(answered.at(-1)).not.toMatch(/12.?000|1200000/);
+
   // Arabic, on the phone then on a computer
   await page.goto('/?lang=ar');
   await page.getByRole('button', { name: 'Mosaid IA', exact: true }).click();
   await ask(page, 'الخزينة المقبلة');
   await expect(card(page)).toContainText(/-17.000,00/);
   await page.screenshot({ path: `${SHOTS}/cash-ar-phone.png` });
+  await ask(page, 'تقرير المبيعات حسب الشهر');
+  await expect(card(page)).toContainText('المبيعات المفوترة حسب الشهر');
+  await expect(card(page)).toContainText(/12.000,00/);
+  await card(page).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/report-ar-phone.png` });
   await page.setViewportSize({ width: 1440, height: 900 });
   await ask(page, 'هامش الورش « Villa Anfa »');
   await expect(card(page)).toContainText(/2.500,00/);

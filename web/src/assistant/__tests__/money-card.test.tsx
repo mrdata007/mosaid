@@ -1,5 +1,5 @@
 // The cards of figures under an answer (MoneyCard.tsx): what each one shows, asks for, and says when there is nothing to show.
-import { moneyCashThirteenWeeks, moneyMargins, moneyTaxSocial, type CashProjection, type TextChatCard } from '@erp/contract';
+import { expensesAggregate, invoicesAggregate, moneyCashThirteenWeeks, moneyMargins, receivablesAging, moneyTaxSocial, type CashProjection, type TextChatCard } from '@erp/contract';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -132,4 +132,69 @@ describe('cash and VAT cards', () => {
 
 it('each card opens a page that exists', () => {
   for (const to of Object.values(CARD_SCREENS)) expect(Object.keys(SCREENS), to).toContain(to.split('/').at(-1));
+});
+
+describe('report card', () => {
+  const cell = (rowKey: string | null, rowLabel: string | null, ttcCentimes: number) => ({ rowKey, rowLabel, colKey: null, colLabel: null, count: 1, htCentimes: ttcCentimes / 2, vatCentimes: ttcCentimes / 2, ttcCentimes });
+  const sales: FixtureEntry = {
+    op: invoicesAggregate,
+    answer: (input) => {
+      const { rows } = input as { rows: string };
+      const cells = rows === 'month'
+        ? [cell('2026-11', '2026-11', 300_000), cell('2026-10', '2026-10', 100_000)]
+        : Array.from({ length: 10 }, (_, i) => cell(`c${i}`, `Client ${i}`, (i + 1) * 10_000));
+      return { status: 200, body: { data: { cells, truncated: false, totals: { count: 10, htCentimes: 200_000, vatCentimes: 200_000, ttcCentimes: 400_000 } } } };
+    },
+  };
+  const spec = { subject: 'sales', by: 'customer', from: '2026-10-01', to: null, name: '' } as const;
+
+  it('says what it counts and since when, the largest first, the rest in the file; regrouped in one tap', async () => {
+    const { user, transport } = show({ kind: 'report', spec }, sales);
+    expect(await screen.findByText('Client 9')).toBeVisible();
+    expect(text()).toContain('Ventes facturées par client');
+    expect(text()).toContain('Depuis le 01/10/2026');
+    expect(text()).toMatch(/Total TTC\s*4 000,00 DH/);
+    expect(text()).toMatch(/Client 9\s*1 000,00 DH.*Client 2/);
+    expect(screen.queryByText('Client 1')).toBeNull();
+    expect(text()).toContain('Et 2 autres lignes, dans le fichier.');
+    expect(transport.calls[0]!.input).toMatchObject({ rows: 'customer', filters: ['posted'], dateFrom: '2026-10-01', dateTo: null, search: null });
+    expect(screen.getByRole('button', { name: 'Excel' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'PDF' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Voir le détail' })).toHaveAttribute('href', '/a/comptabilite/factures');
+
+    await user.click(screen.getByRole('button', { name: 'Mois' }));
+    expect(await screen.findByText('octobre 2026')).toBeVisible();
+    expect(text()).toMatch(/octobre 2026.*novembre 2026/);
+    expect(screen.getByRole('button', { name: 'Mois' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('what is owed: as of today, the late part said, no choice of grouping', async () => {
+    const row = (partnerId: string, partnerName: string, totalOpenCentimes: number, notDueCentimes: number) => ({
+      partnerId, partnerName, totalOpenCentimes, notDueCentimes, d1To30Centimes: 0, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 0,
+      pendingInstrumentsCentimes: 0, unallocatedCentimes: 0, creditCentimes: 0 });
+    show({ kind: 'report', spec: { subject: 'unpaid_customers', by: 'customer', from: null, to: null, name: 'atlas' } },
+      fixture(receivablesAging, [row(VILLA, 'Atlas Bois', 500_000, 200_000), row(DEPOT, 'Rif Métal', 900_000, 0)]));
+    expect(await screen.findByText('Atlas Bois')).toBeVisible();
+    expect(screen.queryByText('Rif Métal')).toBeNull();
+    expect(text()).toMatch(/Total dû\s*5 000,00 DH/);
+    expect(text()).toMatch(/Dont en retard\s*3 000,00 DH/);
+    expect(screen.queryByRole('group', { name: 'Regrouper par' })).toBeNull();
+  });
+
+  it('nothing in the period, no category, no access, and in Arabic', async () => {
+    const spend = { subject: 'expenses', by: 'category', from: null, to: null, name: '' } as const;
+    const none = { cells: [], truncated: false, totals: { count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0 } };
+    show({ kind: 'report', spec: spend }, fixture(expensesAggregate, none));
+    expect(await screen.findByText('Rien sur cette période.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Excel' })).toBeNull();
+    cleanup();
+    show({ kind: 'report', spec: spend }, failure(expensesAggregate, 403, 'forbidden_role'));
+    expect(await screen.findByText('Ces chiffres ne sont pas ouverts pour votre compte.')).toBeVisible();
+    cleanup();
+    await setLanguage('ar');
+    const { colKey: _k, colLabel: _l, ...noCategory } = cell(null, null, 5_000);
+    show({ kind: 'report', spec: spend }, fixture(expensesAggregate, { ...none, cells: [noCategory] }));
+    expect(await screen.findByText('غير محدد')).toBeVisible();
+    expect(text()).toContain('المصاريف حسب الفئة');
+  });
 });

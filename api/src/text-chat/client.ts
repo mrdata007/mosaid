@@ -216,6 +216,15 @@ const WRITE_INTENT =
 const CASH_INTENT = /\b(caisse|caisses|tr[eé]sorerie|banque|solde)\b|خزينة|صندوق|رصيد|بنك/iu;
 const RECEIVABLES_INTENT = /\b(cr[eé]ances?|impay[eé]s?|clients?\s+doivent|tableau\s+de\s+bord|on\s+nous\s+doit)\b|مستحقات|فواتير\s+غير|ذمم|لوحة/iu;
 const PAYABLES_INTENT = /\b(dettes?|fournisseurs?\s+[àa]\s+payer)\b|ديون|موردين/iu;
+const REPORT_INTENT = /\brapport\b|تقرير/iu;
+/** The fake understands: the subject's word, "par ...", ISO dates and a name between « ». */
+function fakeReport(text: string): Record<string, unknown> {
+  const sujet = /impay/iu.test(text) ? 'impayes_clients' : /dépenses|المصاريف/iu.test(text) ? 'depenses' : /factures fournisseurs|achats/iu.test(text) ? 'factures_fournisseurs' : 'ventes';
+  const par = /par mois|حسب الشهر/iu.test(text) ? 'mois' : undefined;
+  const [du, au] = text.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  const nom = /«\s*(.+?)\s*»/u.exec(text)?.[1];
+  return { sujet, ...(par ? { par } : {}), ...(du ? { du } : {}), ...(au ? { au } : {}), ...(nom ? { nom } : {}) };
+}
 const MARGIN_INTENT = /\bmarges?\b|هامش|الهوامش/iu;
 const FORECAST_INTENT = /pr[eé]vision|[àa]\s+venir|prochaines?\s+semaines|توقعات|المقبلة/iu;
 const VAT_INTENT = /\bTVA\b|الضريبة/iu;
@@ -321,6 +330,9 @@ export function fakeTextChatClient(opts: { forceTool?: { name: string; args: Rec
       }
       // Cards, only when the browser asked for them (their tools are declared then). A name goes between « » in the fake.
       const offers = (name: string) => req.tools.some((x) => x.name === name);
+      if (REPORT_INTENT.test(userText) && offers('afficher_rapport')) {
+        return { text: '', toolCalls: [{ id: 'fake-report', name: 'afficher_rapport', args: fakeReport(userText) }], usage };
+      }
       if (MARGIN_INTENT.test(userText) && offers('afficher_marge')) {
         const nom = /«\s*(.+?)\s*»/u.exec(userText)?.[1];
         const sur = /produit|منتج/iu.test(userText) ? 'produit' : 'chantier';

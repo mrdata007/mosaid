@@ -322,6 +322,8 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'stock', op: 'stock.items', expect: 'own_200', payload: () => ({}) },
   { family: 'stock_counts', op: 'stock_counts.list', expect: 'own_200', payload: () => ({}) },
   { family: 'stock_lots', op: 'stock_lots.list', expect: 'own_200', payload: () => ({}) },
+  // the assistant's reports: grouped by supplier, so another company's supplier would show by id and name
+  { family: 'supplier_invoices', op: 'supplier_invoices.aggregate', expect: 'own_200', payload: () => ({ rows: 'supplier' }) },
   {
     family: 'supplier_open_items',
     op: 'supplier_open_items.add',
@@ -389,6 +391,7 @@ const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payloa
   { op: 'ai_drafts.get', expect: 'foreign_empty', payload: (r) => ({ id: r.aiFilingDraft }) },
   { op: 'products.list', expect: 'own_200', payload: () => ({}) },
   { op: 'quotes.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'expenses.aggregate', expect: 'own_200', payload: () => ({ rows: 'supplier' }) },
   { op: 'orders.list', expect: 'own_200', payload: () => ({}) },
   { op: 'deliveries.list', expect: 'own_200', payload: () => ({}) },
   { op: 'invoices.list', expect: 'own_200', payload: () => ({}) },

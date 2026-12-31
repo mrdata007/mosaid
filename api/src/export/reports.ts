@@ -1,6 +1,19 @@
-import type { OpOutput, customersStatement, meCompany, vatSummary } from '@erp/contract';
+import {
+  REPORT_GROUP_WORDS,
+  ReportSpec,
+  moroccoFormat,
+  reportFigures,
+  reportHasPeriod,
+  reportRead,
+  reportTitle,
+  type OpOutput,
+  type customersStatement,
+  type meCompany,
+  type vatSummary,
+} from '@erp/contract';
+import { ApiError } from '../errors.js';
 import type { BatchTx } from '../executor.js';
-import { column as c, dirhams, type Column, type ExportRow, type Lang } from './columns.js';
+import { column as c, dirhams, localDate, type Column, type ExportRow, type Lang } from './columns.js';
 import { choice } from './lists/labels.js';
 import { read } from './read.js';
 
@@ -140,6 +153,40 @@ export function statementRow(line: StatementLine, lang: Lang): ExportRow {
 /** The company's cost basis is 'ttc' (me.company, any member). */
 export async function costBasisTtc(tx: BatchTx): Promise<boolean> {
   return (await read<OpOutput<typeof meCompany>>(tx, 'me.company', {})).costBasis === 'ttc';
+}
+/** "2026-10" -> "octobre 2026" / "أكتوبر 2026", as on the screen. */
+function monthName(key: string, lang: Lang): string {
+  return moroccoFormat(lang === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long', year: 'numeric' })(new Date(`${key}-15T12:00:00Z`));
+}
+const day = (iso: string) => localDate(iso);
+/** The assistant's report (contract/src/ops/sentence-reports.ts): the same read and the same rows as its card. */
+export async function sentenceReport(tx: BatchTx, params: ExportRow, lang: Lang, today: string): Promise<Report> {
+  const parsed = ReportSpec.safeParse(params);
+  if (!parsed.success) throw new ApiError(400, 'invalid_input');
+  const spec = parsed.data;
+  const { op, input } = reportRead(spec);
+  const f = reportFigures(spec, await read(tx, op.name, input));
+  const dated = reportHasPeriod(spec.subject);
+  const group = REPORT_GROUP_WORDS[spec.by];
+  const none = pick(lang, ['Non précisé', 'غير محدد']);
+  const words = { from: ['Du', 'من'], to: ['au', 'إلى'], since: ['Depuis le', 'منذ'], until: ["Jusqu'au", 'إلى غاية'], always: ['Depuis le début', 'منذ البداية'], on: ['Au', 'في'] } as const;
+  const w = (k: keyof typeof words) => pick(lang, words[k]);
+  const period = !dated ? `${w('on')} ${day(today)}`
+    : spec.from && spec.to ? `${w('from')} ${day(spec.from)} ${w('to')} ${day(spec.to)}`
+    : spec.from ? `${w('since')} ${day(spec.from)}` : spec.to ? `${w('until')} ${day(spec.to)}` : w('always');
+  return {
+    title: reportTitle(spec, lang),
+    period: spec.name ? `${period} · ${spec.name}` : period,
+    columns: [
+      c('label', group.fr, group.ar),
+      ...(dated ? [c('count', 'Nombre', 'العدد', 'int')] : []),
+      dated ? c('first', 'Total HT', 'المجموع دون الضريبة', 'money') : c('first', 'Dont en retard', 'منها المتأخر', 'money'),
+      dated ? c('total', 'Total TTC', 'المجموع مع الضريبة', 'money') : c('total', 'Total dû', 'إجمالي المستحق', 'money'),
+    ],
+    rows: f.rows.map((r) => ({ ...r, label: r.key === null ? none : spec.by === 'month' ? monthName(r.key, lang) : r.label })),
+    footerRows: [{ label: lang === 'ar' ? 'المجموع' : 'Total', ...f.sum }],
+    notes: f.truncated ? [pick(lang, ['Liste coupée aux 2 000 premières lignes ; le total compte tout.', 'اللائحة محدودة في 2000 سطر؛ المجموع يشمل كل شيء.'])] : [],
+  };
 }
 export async function reportData(
   tx: BatchTx,
