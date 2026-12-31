@@ -157,11 +157,12 @@ describe('at each opening of the app', () => {
 describe('a tap on an alert', () => {
   it('opens the assistant over the page, with the list and its links; parts at zero or without the right are not there', async () => {
     phone('granted');
-    const { router } = open('/apps', {}, { late: 2, stock: 0, papers: null, deadlines: 1 });
+    const { router } = open('/apps', {}, { warnings: 3, late: 2, stock: 0, papers: null, deadlines: 1 });
     await waitFor(() => expect(listeners.length).toBeGreaterThan(0));
     act(() => listeners.forEach((l) => l({ data: { mosaidOpen: '/?assistant=1' } } as MessageEvent)));
     const list = await screen.findByRole('region', { name: "À voir aujourd'hui" }, { timeout: 5000 });
     expect([...list.querySelectorAll('li a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Opérations à vérifier3', '/a/comptabilite/alertes-finance'],
       ['Clients en retard de paiement2', '/a/comptabilite/factures?f=unpaid'], ['Marchés suivis à rendre sous 7 jours1', '/a/marches/echeances']]);
     expect(screen.getByRole('link', { name: 'Être prévenu sur cet appareil' }).getAttribute('href')).toBe(SETTINGS);
     expect(router.state.location.pathname).toBe('/apps');
@@ -191,6 +192,10 @@ describe('a tap on an alert', () => {
 it('the list opens the same screens as the home tiles', () => {
   const tile = { late: 'owed', deadlines: 'tenders', stock: 'stock', papers: 'papers' } as const;
   for (const [part, to] of TODAY) {
+    if (part === 'warnings') {
+      expect(to).toBe('/a/comptabilite/alertes-finance'); // its own screen: no tile shows this figure
+      continue;
+    }
     const x = TARGETS[tile[part]]!;
     expect(to).toBe(`/a/${x.app}/${x.action}${x.query ? `?${x.query}` : ''}`);
   }

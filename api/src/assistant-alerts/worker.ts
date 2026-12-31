@@ -7,6 +7,7 @@
 import { isPushAddress } from '@erp/contract';
 import type { DbPool } from '../db.js';
 import { inTransaction, setUserContext } from '../executor.js';
+import type { FinanceAgentMode } from '../finance/worker.js';
 import { alertErrorCode, pushTo, type AlertKeys, type PushFetch } from '../team-chat/alerts.js';
 import { alertOf, helloText, type Kind, type Lang } from './text.js';
 
@@ -14,6 +15,8 @@ export interface AssistantAlertsDeps {
   pool: DbPool;
   keys: AlertKeys;
   contact: string;
+  /** FINANCE_AGENT of this server: its warnings are counted in the morning alert (1636). Left out: off. */
+  financeAgent?: FinanceAgentMode;
   fetch?: PushFetch;
   now?: () => Date;
   log?: { warn: (o: object, msg: string) => void };
@@ -40,7 +43,7 @@ const TTL_S = 43_200;
 const MAX_TRIES = 3;
 
 export function makeAssistantRound(deps: AssistantAlertsDeps): () => Promise<RoundReport> {
-  const { pool, keys, contact, fetch: send = fetch as unknown as PushFetch, now = () => new Date(), log } = deps;
+  const { pool, keys, contact, financeAgent = 'off', fetch: send = fetch as unknown as PushFetch, now = () => new Date(), log } = deps;
   const broken = new Map<string, number>();
   let brokenDay = '';
 
@@ -85,7 +88,7 @@ export function makeAssistantRound(deps: AssistantAlertsDeps): () => Promise<Rou
       try {
         const facts = await inTransaction(pool, async (c) => {
           await setUserContext(c, { userId: d.user_id, companyId: d.company_id, deviceId: '', pinVerifiedAt: null, isShop: false });
-          return (await c.query<{ v: Record<string, unknown> | null }>('SELECT app.assistant_alert_take($1, $2::timestamptz) AS v', [d.kind, at]))[0]?.v ?? null;
+          return (await c.query<{ v: Record<string, unknown> | null }>('SELECT app.assistant_alert_take($1, $2::timestamptz, $3) AS v', [d.kind, at, financeAgent]))[0]?.v ?? null;
         });
         if (!facts) continue;
         const phones = await asServer<Phone>(

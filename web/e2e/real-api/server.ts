@@ -193,14 +193,27 @@ createServer((req, res) => {
   }
   // the assistant's alerts (assistant-alerts.spec.ts): a company with something to look at, and one round of the server at a given time
   const round = /^\/assistant\/round\?at=([0-9TZ:.-]+)$/.exec(req.url ?? '');
-  if (req.method === 'POST' && (round || req.url === '/assistant/setup')) {
+  if (req.method === 'POST' && (round || req.url === '/assistant/setup' || req.url === '/assistant/night')) {
     (async () => {
       if (round)
         return makeAssistantRound({
-          pool: singleConnectionPool(t.db), keys: alertKeys(filesMasterKey)!, contact: 'https://mosaid.ma', now: () => new Date(round[1]!),
+          pool: singleConnectionPool(t.db), keys: alertKeys(filesMasterKey)!, contact: 'https://mosaid.ma', financeAgent: 'on', now: () => new Date(round[1]!),
           fetch: async (url) => (alertsSent.push(url), { status: 201 }),
         })();
+      // the night of the finance agent, for the companies that switched it on: 25 000 DH taken in cash the day before
+      if (req.url === '/assistant/night')
+        return t.asAdmin(async (q) => {
+          await q(`ALTER TABLE payments DISABLE TRIGGER payments_immutable`);
+          await q(`UPDATE payments p SET created_at = now() - interval '1 day' FROM companies c WHERE c.id = p.company_id AND c.name = 'Atlas Alertes E2E'`);
+          await q(`ALTER TABLE payments ENABLE TRIGGER payments_immutable`);
+          await q(`UPDATE finance_agent_settings SET enabled_at = now() - interval '2 days'`);
+          return q(`SELECT finance.run_alerts(s.company_id, app._casablanca_day(now()) - 1) AS r FROM finance_agent_settings s JOIN companies c ON c.id = s.company_id WHERE s.enabled AND c.name = 'Atlas Alertes E2E'`);
+        });
       const co = await seedCompany(t, 'Atlas Alertes E2E');
+      const { customer } = await seedPartners(t, co);
+      const as = { userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId };
+      const [box] = await t.asUser(as, (q) => q<{ id: string }>(`SELECT app.create_cash_register('Caisse', NULL)::text AS id`));
+      await t.asUser(as, (q) => q(`SELECT app.record_customer_payment($1, 'cash', 2500000, app.today() - 1, '{}'::jsonb, $2, '[]'::jsonb, NULL, NULL)`, [customer, box!.id]));
       const { wood } = await seedCatalog(t, co.companyId);
       await t.asAdmin(async (q) => {
         await q('UPDATE items SET min_qty_base = 5 WHERE id = $1', [wood]);
@@ -352,6 +365,8 @@ const app = buildServer({
     webOrigins: [ORIGIN],
     // the installable app and the work without internet: only for their own spec (playwright.offline.config.ts)
     pwaMode: process.env.MOSAID_E2E_PWA === 'on' ? 'on' : 'off',
+    // the finance agent (0706, 1636): each company's owner still has to switch it on
+    financeAgent: 'on',
     cookieSecure: false, // dev mode on loopback only (plain cookie names, still httpOnly + SameSite=Strict)
     // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
     filesMasterKey,

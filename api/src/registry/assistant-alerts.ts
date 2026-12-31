@@ -1,5 +1,6 @@
 // The assistant's alerts (1634): what a phone asked for, and today's short list. The database decides every right.
 import { assistantAlertsGet, assistantAlertsSet, assistantAlertsToday } from '@erp/contract';
+import type { FinanceAgentMode } from '../finance/worker.js';
 import { registerOp, type RegistryEntry } from '../op-registry.js';
 import { bool, ok, str } from '../rows.js';
 
@@ -15,9 +16,13 @@ const getEntry = (key: string | null): RegistryEntry =>
     },
   });
 
-export function withAssistantAlerts(registry: ReadonlyMap<string, RegistryEntry>, key: string | null): ReadonlyMap<string, RegistryEntry> {
+/** Today's list; the warnings of the finance agent only where this server has the agent (FINANCE_AGENT, 1636). */
+const todayEntry = (mode: FinanceAgentMode): RegistryEntry =>
+  registerOp(assistantAlertsToday, { sql: `SELECT app.assistant_today($1) AS v`, params: () => [mode], guard: 'member_no_shop', map: (rows) => rows[0]?.v as never });
+
+export function withAssistantAlerts(registry: ReadonlyMap<string, RegistryEntry>, key: string | null, mode: FinanceAgentMode): ReadonlyMap<string, RegistryEntry> {
   if (registry.get(assistantAlertsGet.name)?.op !== assistantAlertsGet) return registry;
-  return new Map(registry).set(assistantAlertsGet.name, getEntry(key));
+  return new Map(registry).set(assistantAlertsGet.name, getEntry(key)).set(assistantAlertsToday.name, todayEntry(mode));
 }
 
 export const ASSISTANT_ALERTS_ENTRIES = [
@@ -28,5 +33,5 @@ export const ASSISTANT_ALERTS_ENTRIES = [
     guard: 'member_no_shop',
     map: ok,
   }),
-  registerOp(assistantAlertsToday, { sql: `SELECT app.assistant_today() AS v`, params: () => [], guard: 'member_no_shop', map: (rows) => rows[0]?.v as never }),
+  todayEntry('off'),
 ];

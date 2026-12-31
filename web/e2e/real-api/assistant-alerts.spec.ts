@@ -70,6 +70,21 @@ test('real API assistant alerts: yes on the phone, the morning round, the taps, 
   await marches.click();
   await expect(marches).toBeChecked();
 
+  // the owner switches the nightly warnings on (1636), PIN asked; the night finds 25 000 DH taken in cash
+  await page.goto('/a/comptabilite/reglages-finance');
+  const switchOn = page.getByRole('button', { name: 'Activer (PIN)' });
+  await expect(switchOn).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/warnings-switch-fr-phone.png`, fullPage: true });
+  await switchOn.click();
+  const pin = page.getByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+  // the PIN typed at sign-in may still be fresh enough
+  if (await pin.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+    await pin.getByRole('textbox').or(pin.locator('input')).first().fill(PIN);
+    await pin.getByRole('button', { name: /Confirmer|Valider/ }).click();
+  }
+  await expect(page.getByRole('button', { name: 'Désactiver' })).toBeVisible();
+  expect(await (await request.post(`${CONTROL}/assistant/night`)).json()).toMatchObject([{ r: { status: 'ok', created: 1 } }]);
+
   // the hello, then the next morning at 10:00: the list, and the tender in seven days is six days away by then
   const day = (n: number, time: string) => new Date(`${new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)}T${time}:00Z`).toISOString();
   expect(await round(day(0, '02:00'))).toMatchObject({ sent: 1, failed: 0 });
@@ -85,8 +100,18 @@ test('real API assistant alerts: yes on the phone, the morning round, the taps, 
   const today = page.getByRole('region', { name: "À voir aujourd'hui" });
   await expect(today.getByRole('link', { name: /Produits à commander/ })).toBeVisible();
   await expect(today.getByRole('link', { name: /Marchés suivis/ })).toBeVisible();
+  await expect(today.getByRole('link').first()).toHaveText(/Opérations à vérifier\s*1/);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/today-fr-phone.png` });
+  await today.getByRole('link', { name: /Opérations à vérifier/ }).click();
+  await expect(page).toHaveURL(/\/a\/comptabilite\/alertes-finance/);
+  await expect(page.locator('main :not(option)', { hasText: /^Encaissement espèces/ }).last()).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/warnings-fr-phone.png`, fullPage: true });
+  await page.goto('/a/comptabilite/alertes-finance?lang=ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.waitForLoadState('networkidle');
+  await page.screenshot({ path: `${SHOTS}/warnings-ar-phone.png`, fullPage: true });
+  await page.goto('/?assistant=1&lang=fr');
   await today.getByRole('link', { name: /Documents à renouveler/ }).click();
   await expect(page).toHaveURL(/\/a\/documents\/pieces\?f=expiring,expired/);
 

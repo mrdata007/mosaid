@@ -33,6 +33,8 @@ describe('the words', () => {
   it('French agrees with the number, Arabic says "label: number", nothing else than numbers', () => {
     expect(alertOf('business', { late: 2, stock: 1, papers: 3 }, 'fr', 'Atlas')).toEqual({
       title: 'À voir aujourd’hui · Atlas', body: '2 clients en retard de paiement, 1 produit à commander, 3 documents à renouveler', go: 'assistant', lang: 'fr' });
+    expect(alertOf('business', { late: 1, stock: 0, papers: 0, warnings: 2 }, 'fr', 'Atlas').body).toBe('2 opérations à vérifier, 1 client en retard de paiement');
+    expect(alertOf('business', { late: 0, stock: 0, papers: 0, warnings: 1 }, 'ar', 'Atlas').body).toBe('عمليات يجب التحقق منها: 1');
     expect(alertOf('business', { late: 0, stock: 4, papers: 0 }, 'fr', 'Atlas').body).toBe('4 produits à commander');
     expect(alertOf('business', { late: 2, stock: 1, papers: 0 }, 'ar', 'Atlas').body).toBe('زبناء متأخرون عن الأداء: 2، منتجات يجب طلبها: 1');
     expect(alertOf('deadlines', { in2: 1, in7: 0, tenderId: 'x' }, 'fr', 'Atlas')).toMatchObject({ body: '1 marché suivi dans 2 jours', go: 'deadlines', id: 'x' });
@@ -56,6 +58,9 @@ describe('from the yes to the phone', () => {
   let logs: string[] = [];
   let sent: { url: string; headers: Record<string, string>; body: Uint8Array }[] = [];
   let round: ReturnType<typeof makeAssistantRound>;
+  /** The same server with FINANCE_AGENT=on (1636). */
+  let withAgent: ReturnType<typeof makeAssistantRound>;
+  let agentApp: ReturnType<typeof buildServer>;
 
   const admin = <R = Record<string, unknown>>(sql: string, params: unknown[] = []) => t.asAdmin((q) => q<R>(sql, params));
   const shift = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -101,17 +106,14 @@ describe('from the yes to the phone', () => {
     monday = shift(today, (8 - new Date(`${today}T00:00:00Z`).getUTCDay()) % 7);
     pool = poolFor(t, 4);
     const roles: Role[] = ['owner', 'worker', 'finance', 'magasin', 'ventes'];
-    app = buildServer({
-      db: pool,
-      config: testConfig({ filesMasterKey: master }),
-      sessions: fakeSessions({
-        ...Object.fromEntries(roles.map((r) => [r, { userId: A.co.userIds[r], companyId: A.co.companyId, deviceId: A.co.deviceId }])),
-        bOwner: { userId: B.co.userIds.owner, companyId: B.co.companyId, deviceId: B.co.deviceId },
-      }),
+    const sessions = fakeSessions({
+      ...Object.fromEntries(roles.map((r) => [r, { userId: A.co.userIds[r], companyId: A.co.companyId, deviceId: A.co.deviceId }])),
+      bOwner: { userId: B.co.userIds.owner, companyId: B.co.companyId, deviceId: B.co.deviceId },
     });
+    app = buildServer({ db: pool, config: testConfig({ filesMasterKey: master }), sessions });
     await app.ready();
-    const make = () => makeAssistantRound({
-      pool, keys: alertKeys(master)!, contact: 'https://mosaid.ma', now: () => clock,
+    const make = (financeAgent?: 'on') => makeAssistantRound({
+      pool, ...(financeAgent ? { financeAgent } : {}), keys: alertKeys(master)!, contact: 'https://mosaid.ma', now: () => clock,
       log: { warn: (o, msg) => { logs.push(JSON.stringify([msg, o])); } },
       fetch: async (url, init) => {
         sent.push({ url, headers: init.headers, body: init.body });
@@ -120,9 +122,13 @@ describe('from the yes to the phone', () => {
       },
     });
     round = make();
+    withAgent = make('on');
+    agentApp = buildServer({ db: pool, config: testConfig({ filesMasterKey: master, financeAgent: 'on' }), sessions });
+    await agentApp.ready();
   });
   afterAll(async () => {
     await app.close();
+    await agentApp.close();
     await pool.end();
     await t.db.close();
   });
@@ -274,6 +280,54 @@ describe('from the yes to the phone', () => {
     expect(await admin('SELECT 1 FROM assistant_alert_phones')).toHaveLength(0);
   });
 
+  it('the odd entries of the night (1636): counted only with the agent on, for who may see them; rung once; gone once decided', async () => {
+    const list = async (token: string, server = agentApp) => {
+      const res = await server.inject({ method: 'POST', url: '/v1/op/assistant_alerts.today', headers: bearer(token), payload: {} });
+      return (res.json() as { data: Record<string, number | null> }).data;
+    };
+    const plain = round;
+    // the mistake: 25 000 DH taken in cash from one customer, yesterday
+    const [reg] = await t.asUser(A.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_cash_register('Caisse 1636', NULL)::text AS id`));
+    await t.asUser(A.as('owner'), (q) => q(`SELECT app.record_customer_payment($1, 'cash', 2500000, $2::date, '{}'::jsonb, $3, '[]'::jsonb, NULL, NULL)`, [A.p.customer, shift(today, -1), reg!.id]));
+    await admin(`ALTER TABLE payments DISABLE TRIGGER payments_immutable`);
+    await admin(`UPDATE payments SET created_at = ($2::date + time '12:00') AT TIME ZONE 'Africa/Casablanca' WHERE company_id = $1`, [A.co.companyId, shift(today, -1)]);
+    await admin(`ALTER TABLE payments ENABLE TRIGGER payments_immutable`);
+    expect(await list('owner')).not.toHaveProperty('warnings'); // the company has not switched it on
+    for (const co of [A, B])
+      await admin(`INSERT INTO finance_agent_settings (company_id, enabled, enabled_by, enabled_at, notice_version) VALUES ($1, true, $2, now() - interval '3 days', '2026-11-27')`, [co.co.companyId, co.co.userIds.owner]);
+    expect(await list('owner')).toMatchObject({ warnings: 0 });
+    for (const co of [A, B])
+      await t.asAdmin(async (q) => {
+        await q('SET LOCAL ROLE app_auth');
+        expect((await q<{ r: object }>('SELECT finance.run_alerts($1, $2::date) AS r', [co.co.companyId, shift(today, -1)]))[0]!.r).toMatchObject({ status: 'ok' });
+      });
+    const found = await admin<{ id: string; rule: string }>(`SELECT id::text AS id, rule FROM finance_alerts WHERE company_id = $1`, [A.co.companyId]);
+    expect(found.map((f) => f.rule)).toEqual(['A6_cash_sale']);
+
+    expect(await list('owner')).toMatchObject({ warnings: 1 });
+    expect(await list('bOwner')).toMatchObject({ warnings: 0 });
+    expect(await list('worker')).not.toHaveProperty('warnings');
+    expect(await list('magasin')).not.toMatchObject({ warnings: 1 }); // no right to payments
+    expect(await list('owner', app)).not.toHaveProperty('warnings'); // server without the agent
+
+    await on('owner', 'patron', { marches: false });
+    await on('magasin', 'depot', { marches: false });
+    try {
+      round = withAgent;
+      const first = (await go(monday, '08:01')).said;
+      expect(first.find((s) => s.to === 'patron')!.body).toMatch(/^1 opération à vérifier/);
+      expect(first.filter((s) => s.to === 'depot' && /vérifier/.test(s.body!))).toEqual([]);
+      expect((await go(shift(monday, 1), '08:01')).said).toEqual([]); // the same one does not ring again
+      await admin('DELETE FROM assistant_alert_state');
+      round = plain;
+      expect((await go(monday, '08:03')).said.filter((s) => /vérifier/.test(s.body!))).toEqual([]);
+    } finally {
+      round = plain;
+    }
+    await t.asUser(A.as('owner'), (q) => q(`SELECT app.finance_alert_decide_once(gen_random_uuid(), $1, 'normal', 'Vérifié', 'on')`, [found[0]!.id]));
+    expect(await list('owner')).toMatchObject({ warnings: 0 });
+  });
+
   it('two servers at the same minute ring once; the web cannot reach the server\'s functions', async () => {
     await paper(A, monday);
     await on('owner', 'patron', { marches: false });
@@ -281,7 +335,7 @@ describe('from the yes to the phone', () => {
     clock = new Date((await admin<{ v: string }>(`SELECT to_char((($1 || ' 08:01')::timestamp AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS v`, [monday]))[0]!.v);
     await Promise.all([round(), round()]);
     expect(sent).toHaveLength(1);
-    for (const sql of [`SELECT * FROM auth.assistant_alerts_due(now(), 5)`, `SELECT * FROM auth.assistant_alert_phones('${A.co.companyId}', '${A.co.userIds.owner}', 'business')`, 'SELECT * FROM auth.assistant_alert_hello()', 'SELECT * FROM app._assistant_live_phones()', 'SELECT * FROM assistant_alert_phones', 'SELECT * FROM assistant_alert_state'])
+    for (const sql of [`SELECT * FROM auth.assistant_alerts_due(now(), 5)`, `SELECT * FROM auth.assistant_alert_phones('${A.co.companyId}', '${A.co.userIds.owner}', 'business')`, 'SELECT * FROM auth.assistant_alert_hello()', 'SELECT * FROM app._assistant_live_phones()', 'SELECT * FROM assistant_alert_phones', 'SELECT * FROM assistant_alert_state', 'SELECT * FROM finance_alerts'])
       await expect(t.asUser(A.as('owner'), (q) => q(sql)), sql).rejects.toThrow(/permission denied/);
   });
 });

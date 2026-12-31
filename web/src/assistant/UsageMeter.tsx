@@ -9,7 +9,7 @@ import './usage-meter.css';
 
 const PCT = ' %';
 
-function WarnIcon({ className }: { className?: string }) {
+export function WarnIcon({ className }: { className?: string }) {
   return (
     <svg {...base} className={className}>
       <path {...stroke} d="M8 2.5l6 11H2z" />
