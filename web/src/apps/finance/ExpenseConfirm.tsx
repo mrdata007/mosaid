@@ -5,7 +5,9 @@
 // here and says whether its VAT is recoverable, once per category (ledger.rule_save, PIN); the others are told who can. A
 // category that has its account already keeps it, whatever is typed. Creating the category and linking it can be repeated
 // safely, so a refusal after them only asks to confirm again. Amounts are typed or the server's, never computed.
-import { cashRegisters, expensesCategories, expensesConfirm, expensesCreateCategory, ledgerAccounts, ledgerRuleSave, type OpOutput } from '@erp/contract';
+// Learning (1638): what the last expenses of the same shop all had (category, cash box or bank) comes already chosen, and the
+// form says so under the field. The receipt's own answer and the person's always win; without a habit the form asks as before.
+import { cashRegisters, expensesCategories, expensesConfirm, expensesCreateCategory, expensesHabit, ledgerAccounts, ledgerRuleSave, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -69,6 +71,8 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
   const registers = useOp(cashRegisters, {}, { enabled: mayCash });
   const banks = useActiveBankAccounts();
   const categories = useOp(expensesCategories, {});
+  // a help only: its failure is not said, the form then asks everything
+  const learned = useOp(expensesHabit, { expenseId: e.id }, { retry: false });
 
   const [total, setTotal] = useState(e.totalCentimes === null ? '' : moneyInput(e.totalCentimes));
   const [vat, setVat] = useState(e.vatCentimes === null ? '' : moneyInput(e.vatCentimes));
@@ -76,19 +80,29 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
   const [paidFrom, setPaidFrom] = useState<'cash' | 'bank' | null>(e.paidFrom);
   const [register, setRegister] = useState(e.cashRegisterId);
   const [bank, setBank] = useState<string | null>(null);
-  const [category, setCategory] = useState(e.categoryId ?? '');
+  const [typedCategory, setCategory] = useState(e.categoryId);
   const [name, setName] = useState('');
   const [account, setAccount] = useState('');
   const [recoverable, setRecoverable] = useState(''); // 'yes' or 'no' once answered: never guessed
   const [missing, setMissing] = useState<Missing | null>(null);
 
   const tills = (registers.data ?? []).filter((r) => r.active);
-  const from = tills.length === 0 ? 'bank' : paidFrom;
-  const till = tills.find((r) => r.id === register) ?? tills.find((r) => r.isDefault) ?? (tills.length === 1 ? tills[0] : undefined);
-  const bankId = bank ?? banks.defaultBankId;
-
   const accounting = categories.data?.accounting ?? false;
   const listed = categories.data?.categories ?? [];
+
+  // the habit, kept only where this person's own lists still offer it
+  const habit = learned.data ?? null;
+  const usualCategory = habit?.category && listed.some((c) => c.id === habit.category!.id) ? habit.category : null;
+  const paid = habit?.paid ?? null;
+  const usualPaid = paid && tills.length > 0 && (paid.from === 'cash' ? tills.some((r) => r.id === paid.cashRegisterId) : !paid.bankAccountId || banks.banks.some((b) => b.id === paid.bankAccountId)) ? paid : null;
+
+  const category = typedCategory ?? usualCategory?.id ?? '';
+  const from = tills.length === 0 ? 'bank' : (paidFrom ?? usualPaid?.from ?? null);
+  const till = tills.find((r) => r.id === (register ?? usualPaid?.cashRegisterId)) ?? tills.find((r) => r.isDefault) ?? (tills.length === 1 ? tills[0] : undefined);
+  const bankId = bank ?? usualPaid?.bankAccountId ?? banks.defaultBankId;
+  const usual = (times: number) => (habit?.shop ? t('expenses.confirm.usualShop', { count: times, shop: habit.shop }) : t('expenses.confirm.usual', { count: times }));
+  const paidAsUsual = usualPaid && from === usualPaid.from && (from === 'cash' ? till?.id === usualPaid.cashRegisterId : !usualPaid.bankAccountId || bankId === usualPaid.bankAccountId);
+
   // a "new" name that is in the list already is that category: with an account, there is nothing to ask and nothing to replace
   const twin = category === NEW ? listed.find((c) => sameName(c.name) === sameName(name)) : undefined;
   const known = twin ?? listed.find((c) => c.id === category);
@@ -172,7 +186,7 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
 
   // a list that failed, or that waits for the network
   const failed = [registers, categories, chart].find((q) => q.isError || (q.data === undefined && q.isPaused));
-  const loading = (mayCash && registers.isPending) || categories.isPending;
+  const loading = (mayCash && registers.isPending) || categories.isPending || learned.isLoading;
   // the accounts are on their way: none to pick yet, so nothing to confirm yet (the rest of the form stays)
   const chartLoading = needsAccount && canLink && chart.isPending;
   // said until it is put right; the missing account of a category is said without being asked (below)
@@ -205,11 +219,12 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
           </Row>
           {tills.length === 0 ? <p>{t('expenses.confirm.noTill')}</p> : (
             <Row labelKey="accueil:expenses.confirm.paidFrom" id={field('from')}>
-              <select id={field('from')} className="o-field__input" value={from ?? ''} onChange={(x) => setPaidFrom(x.target.value === 'cash' ? 'cash' : 'bank')}>
+              <select id={field('from')} className="o-field__input" value={from ?? ''} aria-describedby={paidAsUsual ? field('from-usual') : undefined} onChange={(x) => setPaidFrom(x.target.value === 'cash' ? 'cash' : 'bank')}>
                 {!from && <option value="">{t('expenses.confirm.choose')}</option>}
                 <option value="cash">{t('expenses.confirm.cash')}</option>
                 <option value="bank">{t('expenses.confirm.bank')}</option>
               </select>
+              {paidAsUsual && <div id={field('from-usual')} className="o-field__hint">{usual(usualPaid.times)}</div>}
               {said('from')}
             </Row>
           )}
@@ -232,13 +247,14 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
             </Row>
           )}
           <Row labelKey="accueil:expenses.confirm.category" id={field('category')}>
-            <select id={field('category')} className="o-field__input" value={chosen} onChange={(x) => { setCategory(x.target.value); setAccount(''); setRecoverable(''); }}>
+            <select id={field('category')} className="o-field__input" value={chosen} aria-describedby={usualCategory && chosen === usualCategory.id ? field('category-usual') : undefined} onChange={(x) => { setCategory(x.target.value); setAccount(''); setRecoverable(''); }}>
               {accounting ? !chosen && <option value="">{t('expenses.confirm.choose')}</option> : <option value="">{t('expenses.confirm.noCategory')}</option>}
               {listed.map((c) => (
                 <option key={c.id} value={c.id}>{accounting && !c.hasAccount ? t('expenses.confirm.toLink', { name: c.name }) : c.name}</option>
               ))}
               {(!accounting || canLink) && <option value={NEW}>{t('expenses.confirm.newCategory')}</option>}
             </select>
+            {usualCategory && chosen === usualCategory.id && <div id={field('category-usual')} className="o-field__hint">{usual(usualCategory.times)}</div>}
             {said('category')}
           </Row>
           {chosen === NEW && (

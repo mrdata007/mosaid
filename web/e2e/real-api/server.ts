@@ -283,6 +283,46 @@ createServer((req, res) => {
     );
     return;
   }
+  // learned habits (expense-habit.spec.ts): four receipts of one shop, two confirmed the same way; one of a shop never seen
+  if (req.method === 'POST' && req.url === '/habit/setup') {
+    (async () => {
+      const co = await seedCompany(t, 'Atlas Habitudes E2E');
+      const as = { userId: co.userIds.owner, companyId: co.companyId };
+      const one = async (sql: string, args: unknown[]) => (await t.asUser(as, (q) => q<{ v: string }>(sql, args)))[0]!.v;
+      await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'pro', weekly_money_brief = true WHERE id = $1`, [co.companyId]));
+      const category = await one(`SELECT app.create_expense_category('Carburant')::text AS v`, []);
+      await one(`SELECT app.create_expense_category('Repas')::text AS v`, []);
+      const till = await one(`SELECT app.create_cash_register_once($1, 'Caisse bureau')::text AS v`, [randomUUID()]);
+      await one(`SELECT app.post_cash_movement_once($1, $2, 'opening', 500000, app.today() - 20, NULL, NULL)::text AS v`, [randomUUID(), till]);
+      const receipt = async (shop: string, total: number) => {
+        const id = await one(`SELECT app.propose_expense($1, 'test/t.jpg', NULL, jsonb_build_object('total_centimes', $2::int, 'vat_centimes', 0, 'expense_date', app.today()::text))::text AS v`, [randomUUID(), total]);
+        // the reading itself (a photo, the AI) is tested in api/test/expense-receipt-confirm.test.ts
+        await t.asAdmin(async (q) => {
+          await q('SET LOCAL session_replication_role = replica');
+          await q(`INSERT INTO capture_results (company_id, item_id, mode, reading, status, target, approved, linked_expense_id, decided_by, decided_at)
+                   VALUES ($1, gen_random_uuid(), 'receipt', jsonb_build_object('mode', 'receipt', 'merchantName', $2::text), 'approved', 'expense', '{}'::jsonb, $3, $4, now())`, [co.companyId, shop, id, as.userId]);
+        });
+        return id;
+      };
+      for (const total of [30000, 28000]) {
+        await one('SELECT app.confirm_expense($1, $2::jsonb)::text AS v', [await receipt('STATION AFRIQUIA', total), JSON.stringify({ category_id: category, paid_from: 'cash', cash_register_id: till })]);
+      }
+      const known = await receipt('Station Afriquia', 25000);
+      const again = await receipt('station  afriquia', 26000);
+      const unknown = await receipt('Quincaillerie Atlas', 9000);
+      return { owner: await adminEnrolment(t.db, { companyId: co.companyId, userId: as.userId, isShop: false, label: 'e2e habit owner' }), known, again, unknown };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   // Google and phone contacts (contacts.spec.ts): a company whose client is already known, and one read of the invented Google
   if (req.method === 'POST' && (req.url === '/contacts/setup' || req.url === '/contacts/round')) {
     (async () => {

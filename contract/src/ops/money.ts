@@ -587,6 +587,25 @@ export const expensesCategories = defineOp({
 });
 
 /**
+ * expenses.view + expenses.confirm (1638). What the last two or more confirmed expenses of the same shop all had, for the
+ * confirm dialog: `times` in a row, 5 at most. Null when there is no habit. It is a proposal: nothing is written, and the
+ * dialog only uses a category, cash box or bank account that its own lists show. Unknown / other company -> 404.
+ */
+export const expensesHabit = defineOp({
+  name: 'expenses.habit',
+  input: z.strictObject({ expenseId: Id }),
+  output: z
+    .strictObject({
+      shop: z.string().nullable(),
+      category: z.strictObject({ id: Id, times: z.number().int().min(2).max(5) }).nullable(),
+      paid: z
+        .strictObject({ from: z.enum(['cash', 'bank']), cashRegisterId: Id.nullable(), bankAccountId: Id.nullable(), times: z.number().int().min(2).max(5) })
+        .nullable(),
+    })
+    .nullable(),
+});
+
+/**
  * expenses.confirm (1595), no PIN (it moves nothing). A category by its name; the same name again answers the same
  * category, so no clientEventId. Linking it to an account stays ledger.rule_save (ledger.setup, PIN).
  */
@@ -757,6 +776,7 @@ export const MONEY_OPS = [
   expensesReject,
   expensesCancel,
   expensesCategories,
+  expensesHabit,
   expensesCreateCategory,
   cashMove,
   cashCount,

@@ -16,6 +16,7 @@ import {
   expensesConfirm,
   expensesCreateCategory,
   expensesGet,
+  expensesHabit,
   expensesList,
   expensesReject,
   paymentsAllocate,
@@ -313,6 +314,13 @@ export const MONEY_ENTRIES = [
     params: () => [],
     guard: { permission: 'expenses.view' },
     map: (rows) => rows[0]?.v as never,
+  }),
+  // 1638: what the last expenses of the same shop had (read; a proposal for the confirm dialog).
+  registerOp(expensesHabit, {
+    sql: `SELECT app.expense_habit($1) AS v`,
+    params: (i) => [i.expenseId],
+    guard: { allOf: ['expenses.view', 'expenses.confirm'] },
+    map: (rows) => (rows[0]?.v ?? null) as never,
   }),
   registerOp(expensesCreateCategory, {
     sql: `SELECT app.create_expense_category($1)::text AS id`,

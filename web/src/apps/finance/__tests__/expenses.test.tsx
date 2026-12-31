@@ -2,11 +2,11 @@
 // category, its account when the books are on, PIN when the server asks), rejected, or cancelled once confirmed. Run in the
 // real shell, so the menu and the rights are the app's own. Test values only.
 import {
-  cashRegisters, expensesCancel, expensesCategories, expensesConfirm, expensesCreateCategory, expensesGet, expensesList, expensesReject,
+  cashRegisters, expensesCancel, expensesCategories, expensesConfirm, expensesCreateCategory, expensesGet, expensesHabit, expensesList, expensesReject,
   ledgerAccounts, ledgerRuleSave, mePermissions, moneyDirectorAccess, type OpOutput,
 } from '@erp/contract';
 import { onlineManager } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -49,7 +49,7 @@ const RECOVERABLE = 'TVA récupérable pour cette catégorie ?';
  * The server's side in memory: rows change state as the real ops do. `first` answers go out before the usual ones. `switchedOff`:
  * a category the list does not show, that its name brings back (app.create_expense_category).
  */
-function mount(o: { rows?: Expense[]; categories?: Categories; switchedOff?: Categories['categories'][number]; permissions?: string[]; tills?: number; path?: string; first?: FixtureEntry[] } = {}) {
+function mount(o: { rows?: Expense[]; categories?: Categories; switchedOff?: Categories['categories'][number]; permissions?: string[]; tills?: number; path?: string; habit?: OpOutput<typeof expensesHabit>; first?: FixtureEntry[] } = {}) {
   const rows = (o.rows ?? [base]).map((r) => ({ ...r }));
   const categories: Categories = structuredClone(o.categories ?? OFF);
   const row = (i: string) => rows.find((r) => r.id === i)!;
@@ -60,6 +60,7 @@ function mount(o: { rows?: Expense[]; categories?: Categories; switchedOff?: Cat
     fixture(expensesList, (i) => rows.filter((r) => !i.status || r.status === i.status).slice(i.offset ?? 0, (i.offset ?? 0) + (i.limit ?? 100))),
     fixture(expensesGet, (i) => row(i.id)),
     fixture(expensesCategories, () => structuredClone(categories)),
+    fixture(expensesHabit, o.habit ?? null),
     fixture(cashRegisters, Array.from({ length: o.tills ?? 1 }, (_, n) => ({ id: id(500 + n), name: `Caisse ${n + 1}`, photoPath: null, active: true, isDefault: false, balanceCentimes: 100_000 }))),
     fixture(ledgerAccounts, CHART),
     fixture(expensesCreateCategory, (i) => {
@@ -553,6 +554,57 @@ describe('Dépenses: who sees what, and the states of the page', () => {
     expect(document.body.textContent).not.toMatch(/expenses\.|money\./);
     await user.click(within(dialog).getByRole('button', { name: 'تأكيد المصروف' }));
     expect(await screen.findByText('تم تأكيد المصروف.')).toBeInTheDocument();
+  }, 60_000);
+});
+
+describe('Dépenses: as the last times', () => {
+  const USUAL = { shop: 'Station Test', category: { id: PEAGE, times: 3 }, paid: { from: 'cash' as const, cashRegisterId: TILL, bankAccountId: null, times: 2 } };
+
+  it('the category and the cash box of the last times come chosen and say so; nothing is sent before Confirmer', async () => {
+    const { user, calls, writes } = mount({ habit: USUAL });
+    const { ui, send } = await openConfirm(user);
+    expect(ui.getByLabelText('Catégorie')).toHaveValue(PEAGE);
+    expect(ui.getByLabelText('Catégorie')).toHaveAccessibleDescription(/^Comme les 3 dernières fois chez .?Station Test.?\.$/);
+    expect(ui.getByLabelText('Payée avec')).toHaveValue('cash');
+    expect(ui.getByLabelText('Payée avec')).toHaveAccessibleDescription(/^Comme les 2 dernières fois chez .?Station Test.?\.$/);
+    expect(calls('expenses.habit')).toEqual([{ expenseId: id(1) }]);
+    expect(writes()).toEqual([]);
+    await send();
+    await waitFor(() => expect(calls('expenses.confirm')).toHaveLength(1));
+    expect(calls('expenses.confirm')[0]!.fields).toMatchObject({ categoryId: PEAGE, paidFrom: 'cash', cashRegisterId: TILL });
+  }, 60_000);
+
+  it('the person’s own choice wins, also « Sans catégorie », and the sentence goes', async () => {
+    const { user, calls } = mount({ habit: USUAL });
+    const { ui, send } = await openConfirm(user);
+    await user.selectOptions(ui.getByLabelText('Catégorie'), 'Sans catégorie');
+    await user.selectOptions(ui.getByLabelText('Payée avec'), 'La banque');
+    expect(ui.queryByText(/dernières fois/)).toBeNull();
+    await send();
+    await waitFor(() => expect(calls('expenses.confirm')).toHaveLength(1));
+    expect(calls('expenses.confirm')[0]!.fields).toMatchObject({ categoryId: null, paidFrom: 'bank', cashRegisterId: null });
+  }, 60_000);
+
+  it('what the receipt says wins over the habit', async () => {
+    const { user } = mount({ rows: [{ ...base, paidFrom: 'bank' }], habit: USUAL });
+    const { ui } = await openConfirm(user);
+    expect(ui.getByLabelText('Payée avec')).toHaveValue('bank');
+    expect(ui.queryByText(/2 dernières fois/)).toBeNull();
+    expect(ui.getByText(/3 dernières fois/)).toBeInTheDocument();
+  }, 60_000);
+
+  it('a category, cash box or bank account this person is not shown is not used; a failure is silent: the form asks as before', async () => {
+    const gone = { shop: null, category: { id: id(999), times: 4 }, paid: { from: 'cash' as const, cashRegisterId: id(998), bankAccountId: null, times: 4 } };
+    for (const o of [{ habit: gone }, { habit: { ...gone, paid: { ...gone.paid, from: 'bank' as const, cashRegisterId: null, bankAccountId: id(997) } } }, { first: [failure(expensesHabit, 500, 'internal')] }]) {
+      const { user, writes } = mount(o);
+      const { ui, send } = await openConfirm(user);
+      expect(ui.getByLabelText('Catégorie')).toHaveValue('');
+      expect(ui.queryByText(/dernières fois/)).toBeNull();
+      await send();
+      expect(ui.getByRole('alert')).toHaveTextContent('Choisissez la caisse ou la banque.');
+      expect(writes()).toEqual([]);
+      cleanup();
+    }
   }, 60_000);
 });
 

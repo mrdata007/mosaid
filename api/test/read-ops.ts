@@ -36,6 +36,7 @@ export const READ_OPS = new Set([
   'expenses.list',
   'expenses.get',
   'expenses.categories',
+  'expenses.habit',
   // 0224 (internal, MCP read tools only)
   'connectors.produced_items',
   'people.list',

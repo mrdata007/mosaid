@@ -301,6 +301,26 @@ describe('expenses.categories / expenses.create_category', () => {
     }
   });
 
+  it('the third receipt of a shop proposes what the two before had (1638); refused without the right, unknown elsewhere', async () => {
+    const C = await seedInvoicing(t, 'Atelier REC-HABIT');
+    await t.asAdmin((q) => q(`UPDATE public.companies SET capture_on = true, plan_state = 'active', plan_tier = 'pro' WHERE id = $1`, [C.co.companyId]));
+    const owner = tok(C, 'owner');
+    const box = await till(C);
+    const { id: category } = await data<{ id: string }>('expenses.create_category', owner, { name: 'Carburant' });
+    for (const _ of [1, 2]) {
+      const expenseId = await approvedReceipt(C);
+      expect(await data('expenses.habit', owner, { expenseId })).toBeNull();
+      await data('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId, fields: confirmFields(box, category) });
+    }
+    const expenseId = await approvedReceipt(C);
+    expect(await data('expenses.habit', owner, { expenseId })).toEqual({
+      shop: expect.any(String), category: { id: category, times: 2 }, paid: { from: 'cash', cashRegisterId: box, bankAccountId: null, times: 2 },
+    });
+    expect((await data<{ status: string }>('expenses.get', owner, { id: expenseId })).status).toBe('proposed');
+    expect((await op('expenses.habit', tok(C, 'office'), { expenseId })).body.code).toBe('forbidden_role');
+    expect((await op('expenses.habit', tok(Off, 'owner'), { expenseId })).status).toBe(404);
+  });
+
   it('the same name again answers the same category; roles without the right are refused; a bad name is refused; another company sees nothing', async () => {
     const admin = tok(Off, 'admin');
     const a = await data<{ id: string }>('expenses.create_category', admin, { name: ' Fournitures  de bureau' });
