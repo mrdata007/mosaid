@@ -6,6 +6,7 @@ import { useOp } from '../api/query';
 import { usePlan } from '../plan/context';
 import { StarIcon } from '../views/icons';
 import { showsGuideCard } from './eligibility';
+import { AccueilSetupCard } from './setup/SetupCard';
 import { useGuideStatus } from './useGuideStatus';
 import './onboarding.css';
 
@@ -13,7 +14,9 @@ export function AccueilGuideCard() {
   const { t } = useTranslation('onboarding');
   const { query } = useGuideStatus();
   const status = query.data;
-  if (query.isError || !status || !showsGuideCard(status)) return null;
+  if (query.isError || !status) return null;
+  // the guide finished or put away: the owner still gets the way into « Tout activer en une fois »
+  if (!showsGuideCard(status)) return <AccueilSetupCard />;
   return (
     <Link className="mo-onboarding__card" to="/premiers-pas">
       <span className="mo-onboarding__icon"><StarIcon /></span>

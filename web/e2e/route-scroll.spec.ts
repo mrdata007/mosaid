@@ -25,7 +25,7 @@ const paths = [...new Set([
   ...actions, ...create,
   '/a/chantiers/chantiers?new=1', '/a/projet/projets?new=1',
   ...SETTINGS_SECTION_IDS.map(sectionHref),
-  '/abonnement', '/apps', '/installer', '/premiers-pas', '/profil',
+  '/abonnement', '/apps', '/installer', '/premiers-pas', '/premiers-pas/activer', '/profil',
 ])];
 
 async function open(page: Page, path: string) {

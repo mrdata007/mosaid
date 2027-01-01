@@ -183,5 +183,129 @@
     "ttc": "TTC (taxe comprise)",
     "saved": "Enregistré.",
     "saveError": "La modification n’a pas été enregistrée."
+  },
+  "setup": {
+    "name": "Tout activer en une fois",
+    "cardText": "Répondez à quelques questions, Mosaid prépare le reste.",
+    "steps": "Étapes",
+    "step": {
+      "trade": "Métier",
+      "questions": "Questions",
+      "activate": "Activer",
+      "consent": "Accord",
+      "ready": "Prêt"
+    },
+    "title": {
+      "trade": "Votre métier",
+      "questions": "Quelques questions",
+      "activate": "Voici ce qui vous va",
+      "consent": "Ceci demande votre accord",
+      "ready": "Mosaid est prêt"
+    },
+    "lead": {
+      "trade": "Mosaid choisit les outils qui vous conviennent.",
+      "questions": "Un seul clic par réponse.",
+      "activate": "Décochez ce que vous ne voulez pas, puis activez tout.",
+      "consent": "Ces outils ouvrent Mosaid vers l’extérieur. Rien n’est activé sans votre oui.",
+      "ready": "Vous pouvez commencer à travailler."
+    },
+    "next": "Continuer",
+    "yes": "Oui",
+    "no": "Non",
+    "question": {
+      "internet": {
+        "ask": "Internet coupe-t-il au dépôt ou sur les chantiers ?",
+        "why": "Vos équipes pourront continuer sans réseau."
+      },
+      "messages": {
+        "ask": "Votre bureau a-t-il besoin de s’écrire ?",
+        "why": "Des discussions entre collègues, dans Mosaid."
+      },
+      "photos": {
+        "ask": "Voulez-vous photographier vos factures et reçus ?",
+        "why": "Mosaid IA lit la photo, vous validez."
+      }
+    },
+    "feature": {
+      "finance": {
+        "name": "Alertes et lettre de la semaine",
+        "what": "Mosaid signale les écritures bizarres et résume votre argent chaque semaine."
+      },
+      "forecast": {
+        "name": "Trésorerie à venir",
+        "what": "Votre argent prévu à 30, 60 et 90 jours."
+      },
+      "offline": {
+        "name": "Travail sans internet",
+        "what": "Chaque téléphone garde les noms et les quantités 7 jours, jamais les prix."
+      },
+      "messages": {
+        "name": "Messages entre collègues",
+        "what": "Pour le personnel de bureau. Vous pouvez lire toutes les discussions."
+      },
+      "construction": {
+        "name": "Chantiers, Pointage et Marchés",
+        "what": "Les applications des entreprises de construction."
+      },
+      "hideConstruction": {
+        "name": "Masquer Chantiers, Pointage et Marchés",
+        "what": "Si vous n’en avez pas besoin. Rien n’est supprimé."
+      },
+      "photos": {
+        "name": "Photos de factures et reçus",
+        "what": "Les photos sont envoyées à Google, hors du Maroc, pour être lues. Rien n’est enregistré sans votre validation."
+      },
+      "text": {
+        "name": "Écrire à Mosaid IA",
+        "what": "Vos questions et les chiffres de la réponse sont envoyés à Google, hors du Maroc."
+      },
+      "voice": {
+        "name": "Parler à Mosaid IA",
+        "what": "Votre voix et les chiffres de la réponse sont envoyés à Google, hors du Maroc."
+      },
+      "portal": {
+        "name": "Espace client",
+        "what": "Les clients que vous invitez voient leurs factures et leur relevé."
+      },
+      "links": {
+        "name": "Liens pour recevoir des documents",
+        "what": "Une personne sans compte peut vous envoyer un fichier par un lien que vous créez."
+      }
+    },
+    "elsewhere": {
+      "emails": {
+        "name": "E-mails automatiques",
+        "what": "Choisissez quels e-mails partent à vos clients et à votre équipe."
+      },
+      "assistants": {
+        "name": "Claude et ChatGPT",
+        "what": "Choisissez si votre équipe peut y relier Mosaid."
+      }
+    },
+    "activate": "Tout activer ({{n}})",
+    "activating": "Activation…",
+    "on": "Activé",
+    "hidden": "Masqué",
+    "withPro": "Disponible avec Pro",
+    "failed": "Pas activé.",
+    "pinMissing": "Code PIN non saisi.",
+    "reversible": "Vous pouvez tout changer plus tard dans Paramètres.",
+    "nothing": "Rien à activer ici pour le moment.",
+    "accept": "Oui, activer",
+    "acceptNamed": "Oui, activer : {{name}}",
+    "choose": "Choisir",
+    "incomplete": "Certains choix n’ont pas pu être chargés.",
+    "ownerOnly": "Seul le propriétaire de l’entreprise peut faire ces choix.",
+    "readOnly": "Votre abonnement ne permet pas de changer ces réglages pour le moment.",
+    "seePlans": "Voir les formules",
+    "active": "Activé",
+    "left": "Encore à faire",
+    "open": "Ouvrir Mosaid",
+    "phone": {
+      "install": "Mosaid sur votre téléphone",
+      "installGo": "Installer",
+      "alerts": "Alertes sur votre téléphone",
+      "alertsGo": "Choisir mes alertes"
+    }
   }
 }

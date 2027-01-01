@@ -11,7 +11,7 @@ import {
   ledgerAccounts, ledgerBalanceSheet, ledgerCpc, ledgerPeriods, ledgerSettings, ledgerTrialBalance, ledgerVatHistory, ledgerVatReview,
   moneyDirectorAccess, moneyCashThirteenWeeks, moneyFinanceWeekly, moneyInstrumentExposure, moneyMargins, moneyReceivables, moneyWeeklyEmail,
   moneyBankGaps, moneyTaxSocial,
-  installAppStatus, textChatStatus, voiceChatStatus, payrollCnssMonth, payrollOccasionalList, payrollOpeningYtdList, payrollRubricsList, payrollSettingsList,
+  inboxPublicStatus, installAppStatus, textChatStatus, voiceChatStatus, payrollCnssMonth, payrollOccasionalList, payrollOpeningYtdList, payrollRubricsList, payrollSettingsList,
   quotesCreate, quotesUpdate, termsOverview, companyInvoiceNumbering,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
@@ -83,6 +83,7 @@ export async function scrollFixtures(page: Page) {
   const sales = wholesaleServer({ create: base.find(e => e.op === quotesCreate)!, update: base.find(e => e.op === quotesUpdate)! });
   const entries: FixtureEntry[] = [
     fixture(moneyDirectorAccess, { enabled: true, owner: true, weekly: true, receivables: true, exposure: true, cash: true, taxSocial: true }),
+    fixture(inboxPublicStatus, { available: true, on: false, isOwner: true }),
     fixture(installAppStatus, { available: true, on: false, isOwner: true }),
     fixture(textChatStatus, { available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: false }),
     fixture(voiceChatStatus, { available: false, on: false, isOwner: true, monthSecondsLeft: 0, daySecondsLeft: 0, busy: false, budgetBlocked: false }),

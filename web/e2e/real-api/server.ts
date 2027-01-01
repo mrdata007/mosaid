@@ -521,6 +521,7 @@ const recoCodes = { owner: await adminEnrolment(t.db, { companyId: company.compa
 const onboardingCompany = await seedCompany(t, 'Compagnie Premiers pas E2E');
 const lockedCompany = await seedCompany(t, 'Compagnie bloquée E2E');
 const completionCompany = await seedCompany(t, 'Compagnie progression E2E');
+const setupCompany = await seedCompany(t, 'Mise en route E2E');
 const sharedPin = await pins.hash('482913');
 const shopId = randomUUID();
 await t.asAdmin(async (q) => {
@@ -548,6 +549,7 @@ const onboarding = {
   shared: await adminEnrolment(t.db, { companyId: onboardingCompany.companyId, userId: shopId, isShop: true, label: 'e2e onboarding shared device' }),
   lockedOwner: await adminEnrolment(t.db, { companyId: lockedCompany.companyId, userId: lockedCompany.userIds.owner, isShop: false, label: 'e2e onboarding locked owner' }),
   completionOwner: await adminEnrolment(t.db, { companyId: completionCompany.companyId, userId: completionCompany.userIds.owner, isShop: false, label: 'e2e onboarding completion owner' }),
+  setupOwner: await adminEnrolment(t.db, { companyId: setupCompany.companyId, userId: setupCompany.userIds.owner, isShop: false, label: 'e2e onboarding setup owner' }),
 };
 
 writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode, onboarding }));

@@ -96,7 +96,7 @@ export function WelcomeGate({ router }: { router: Router }) {
         void prepared.guide.then((eligible) => {
           const open = eligible && isCurrent();
           cancel();
-          if (open) void router.navigate('/premiers-pas' + start.search, { replace: true });
+          if (open) void router.navigate('/premiers-pas/activer' + start.search, { replace: true });
         });
       };
       setCard({ identity, node: <prepared.Dialog displayName={displayName} role={welcomeRole} onDismiss={close} /> });

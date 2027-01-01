@@ -8,7 +8,7 @@ const PASSWORD = 'Atelier orange cahier';
 const fixture = () => {
   const path = process.env.E2E_STATE_FILE ?? join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
   return (JSON.parse(readFileSync(path, 'utf8')) as {
-    onboarding: { ownerSheet: { login: string; temporaryPassword: string }; production: string; sales: string; shared: string; lockedOwner: string; completionOwner: string };
+    onboarding: { ownerSheet: { login: string; temporaryPassword: string }; production: string; sales: string; shared: string; lockedOwner: string; completionOwner: string; setupOwner: string };
   }).onboarding;
 };
 
@@ -58,7 +58,64 @@ function op(page: Page, name: string, data: object) {
   });
 }
 
-test('first sign-in claims welcome and opens the company guide, later sign-ins never request it', async ({ page, browser, baseURL, context }) => {
+/** « Tout activer en une fois » on the real server: the PIN asked once, a wrong one first, and only what was ticked goes on. */
+test('the owner turns everything on in one go, and only what they ticked', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(`/apps#c=${fixture().setupOwner}`);
+  await createPin(page);
+  await page.getByRole('dialog', { name: /Bienvenue/ }).getByRole('button', { name: 'Passer' }).click();
+  const control = `http://127.0.0.1:${process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081}`;
+  const read = async (name: string) => ((await (await op(page, name, {})).json()) as { data: Record<string, unknown> }).data;
+  // the guide put away: Accueil still shows the way in
+  await page.goto('/premiers-pas');
+  await page.getByRole('button', { name: 'Masquer', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Masquer', exact: true })).toHaveCount(0);
+  await page.goto('/a/accueil/accueil');
+  await page.getByRole('link', { name: /Tout activer en une fois/ }).click();
+  await page.getByRole('button', { name: 'Services', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { name: 'Quelques questions' })).toBeVisible();
+  const questions = page.getByRole('group').filter({ has: page.getByRole('button', { name: 'Oui' }) });
+  for (const q of await questions.all()) await q.getByRole('button', { name: 'Oui' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { name: 'Voici ce qui vous va' })).toBeVisible();
+  expect(await read('company.team_chat')).toEqual({ on: false });
+
+  // the PIN typed at sign-in is too old by now
+  await fetch(`${control}/advance?ms=${61 * 60_000}`, { method: 'POST' });
+  await page.getByRole('button', { name: /^Tout activer \(/ }).click();
+  const pin = page.getByLabel(/Code PIN/);
+  await expect(pin).toBeVisible();
+  await fetch(`${control}/reset`, { method: 'POST' });
+  await pin.fill('111222');
+  await page.getByRole('button', { name: 'Valider', exact: true }).click();
+  await expect(page.getByText('Code PIN incorrect.')).toBeVisible();
+  await pin.fill(PIN);
+  await page.getByRole('button', { name: 'Valider', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeEnabled();
+  await expect(page.getByText('Pas activé.')).toHaveCount(0);
+  expect(await read('company.team_chat')).toEqual({ on: true });
+  expect(await read('finance_agent.status')).toMatchObject({ enabled: true });
+  expect(await read('me.company')).toMatchObject({ cashForecast: true, constructionPack: true });
+
+  // nothing that leaves the company went on by itself; the photos go on with their own yes
+  const outside = async () => [
+    (await read('capture.status')).on, (await read('text_chat.status')).on, (await read('voice_chat.status')).on,
+    (await read('inbox_public.status')).on, (await read('mail.settings_get')).masterOn, (await read('me.company')).customerPortal,
+  ];
+  expect(await outside()).toEqual([false, false, false, false, false, false]);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Oui, activer : Photos de factures et reçus' }).click();
+  await expect(page.getByText('Activé', { exact: true })).toBeVisible();
+  expect(await outside()).toEqual([true, false, false, false, false, false]);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { name: 'Mosaid est prêt' })).toBeVisible();
+  await page.goto('/a/accueil/accueil');
+  await expect(page.locator('#app')).toHaveAttribute('data-permissions', /^[1-9][0-9]*$/);
+  await expect(page.getByRole('link', { name: /Tout activer en une fois/ })).toHaveCount(0);
+});
+
+test('first sign-in claims welcome and opens the one-go setup, later sign-ins never request it', async ({ page, browser, baseURL, context }) => {
   test.setTimeout(60_000);
   const { ownerSheet } = fixture();
   // The provisional password stays on the access sheet until setup is completed.
@@ -91,8 +148,10 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   await expect(welcome.getByRole('button', { name: 'Passer' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(welcome).toHaveCount(0);
-  await expect(page).toHaveURL(/\/premiers-pas$/);
-  await expect(page.getByRole('heading', { name: 'Premiers pas' })).toBeVisible();
+  // a new owner lands on « Tout activer en une fois » (docs/owner-setup.md), nothing chosen for them yet
+  await expect(page).toHaveURL(/\/premiers-pas\/activer$/);
+  await expect(page.getByRole('heading', { name: 'Votre métier', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeDisabled();
   expect(await (await claim).json()).toEqual({ data: { show: true } });
   expect(requests.filter((path) => path === '/v1/op/onboarding.welcome_once')).toHaveLength(1);
   expect(requests.some((path) => /\/assets\/WelcomeDialog-/.test(path))).toBe(true);
@@ -128,7 +187,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   const card = page.getByRole('link', { name: /^Premiers pas/ });
   await expect(card).toBeVisible();
   await card.click();
-  await expect(page.getByText('2 étapes terminées sur 6')).toBeVisible();
+  await expect(page.getByText('1 étape terminée sur 6')).toBeVisible();
   const dataStep = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vos données' }) });
   const later = dataStep.getByRole('button', { name: 'Faire plus tard' });
   await later.click();
@@ -140,7 +199,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   const customer = await op(page, 'customers.create', { name: 'Client nouveau E2E' });
   expect(customer.ok()).toBe(true);
   await page.goto('/a/accueil/accueil');
-  await expect(card).toContainText('3 étapes terminées sur 6');
+  await expect(card).toContainText('2 étapes terminées sur 6');
   await card.click();
   const hide = page.getByRole('button', { name: 'Masquer', exact: true });
   await hide.click();
@@ -151,7 +210,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   await page.goto('/a/parametres/general?section=societe');
   await page.getByRole('link', { name: 'Ouvrir le guide' }).click();
   await expect(page).toHaveURL(/\/premiers-pas$/);
-  await expect(page.getByText('3 étapes terminées sur 6')).toBeVisible();
+  await expect(page.getByText('2 étapes terminées sur 6')).toBeVisible();
 
   const repeatRequests = watchWelcome(page);
   await signOut(page);
@@ -270,7 +329,7 @@ test('a blocked owner can change guide flags and open offers while business writ
   await page.getByRole('dialog', { name: /Bienvenue/ }).getByRole('button', { name: 'Passer' }).click();
   await expect(page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeVisible();
   await page.getByRole('link', { name: 'Premiers pas', exact: true }).click();
-  await expect(page.getByText('2 étapes terminées sur 6')).toBeVisible();
+  await expect(page.getByText('1 étape terminée sur 6')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Importer des clients' })).toHaveCount(0);
   const dataStep = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vos données' }) });
   await dataStep.getByRole('button', { name: 'Faire plus tard' }).click();
