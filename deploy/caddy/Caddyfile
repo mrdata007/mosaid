@@ -1,4 +1,4 @@
-# Mosaid front door (A11). Four sites, names from the environment (deploy/docker-compose.prod.yml):
+# Mosaid front door (A11). The sites, names from the environment (deploy/docker-compose.prod.yml):
 #   SITE_DOMAIN mosaid.ma      the public site (landing/: marketing page, /bot/ page of the notice
 #                              reader); www.<SITE_DOMAIN> sends visitors to it
 #   APP_DOMAIN  app.mosaid.ma  the web app (static files) + /v1 and /healthz forwarded to the API,
@@ -13,6 +13,7 @@
 #   N8N_DOMAIN  n8n.mosaid.ma    self-hosted n8n (docs/deploy/n8n.md): only /webhook/* is
 #                              public; the editor and everything else answer 403 outside N8N_ALLOW_IPS (and to
 #                              everyone when that list is empty).
+#   COMPAK_DOMAIN app.compak.ma  COMPAK, a separate app on the same server (docs/deploy/compak.md)
 # HTTPS is automatic: Caddy gets and renews Let's Encrypt certificates for real names (ports 80 and
 # 443 must reach it). Names ending in .localhost (local test) get certificates from Caddy's own
 # local authority instead; nothing is asked from Let's Encrypt.
@@ -287,4 +288,11 @@ www.{$SITE_DOMAIN} {
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+# COMPAK (docs/deploy/compak.md): a separate app with its own containers and data on the same server. Caddy only gives
+# it HTTPS and passes everything to its front container over the network compak_front; no Mosaid page, header or API is
+# on this name. COMPAK stopped or missing = 502 on this name only, the Mosaid sites are not touched.
+{$COMPAK_DOMAIN:app.compak.ma} {
+	reverse_proxy compak-front:80
 }

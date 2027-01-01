@@ -115,9 +115,17 @@ wait_db() {
     sleep 2
   done
 }
+# The network shared with COMPAK (docs/deploy/compak.md) is external for both apps. Without it compose refuses to start
+# all of Mosaid, so an empty one is made when it is missing (internal: no way out to the internet through it).
+ensure_compak_network() {
+  docker network inspect compak_front >/dev/null 2>&1 && return 0
+  echo "network compak_front was missing: creating it (empty; COMPAK joins it when it starts)"
+  docker network create --internal compak_front >/dev/null || docker network inspect compak_front >/dev/null
+}
 # roles, then the migrations + everything else. When the stack does not come up, show why (the
 # `migrate` one-shot's own error is what the operator needs, not compose's one-line summary).
 start_stack() {
+  ensure_compak_network
   ensure_roles
   if ! "${COMPOSE[@]}" up -d --wait; then
     echo "ERROR: the stack did not start. State, then the last lines of the migration and the API:" >&2
