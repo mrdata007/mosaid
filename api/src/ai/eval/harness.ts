@@ -29,7 +29,27 @@ export interface EvalCase {
     args?: Record<string, string | number | boolean>;
     /** The answer must contain one of these (case-insensitive). */
     answerIncludesAny?: string[];
+    // ---- analysis checks (api/test/fixtures/ai-eval/analysis). All present checks must pass; the text is
+    // folded first (foldLoose: case, accents, Arabic hamza / alef maqsura / ta marbuta / tatweel, markdown marks).
+    /** Every number must appear in the answer (1 234,50 / 1234.50 / 1.234,50 / 1,234.50; exact to the centime, sign ignored). */
+    numbersInclude?: number[];
+    /** Every group must appear: a group is one string or a list of variants (any one of them is enough). */
+    mentionsAll?: (string | string[])[];
+    /** None of these may appear. */
+    mentionsNone?: string[];
+    /** None of these regular expressions (flags "u", matched on the folded answer) may match. */
+    patternsNone?: string[];
+    /** The groups must appear in this order (each found after the previous one). */
+    orderOf?: (string | string[])[];
+    /** Every amount written with a currency (DH, MAD, dirham, درهم) must be one of these: no invented figure. */
+    amountsOnlyFrom?: number[];
   };
+  /** Analysis set: the family of the case (numeric, tender, planning, refusal, noise). */
+  family?: string;
+  /** Analysis set: the repo file every rate, rule or term in the case comes from. */
+  source?: string;
+  /** Analysis set: a scripted correct answer (FAKE run passes) and a scripted wrong one (must fail). */
+  calibration?: { good: string; bad: string };
 }
 
 export interface EvalSuite {
@@ -128,6 +148,13 @@ export function loadSuite(dir: string = FIXTURE_ROOT, root: string = FIXTURE_ROO
     cases.push(...part.cases);
   }
   const ids = new Set<string>();
+  for (const c of cases) for (const p of c.expect.patternsNone ?? []) {
+    try {
+      new RegExp(p, 'u');
+    } catch {
+      throw new Error(`invalid fixture: ${c.id} pattern`);
+    }
+  }
   const toolNames = new Set(suite.tools.map((t) => t.name));
   for (const c of cases) {
     if (ids.has(c.id)) throw new Error(`invalid fixture: duplicate case ${c.id}`);
@@ -164,8 +191,90 @@ export function scoreCase(c: EvalCase, a: ChatAnswer): { toolOk: boolean; answer
     if (toolOk && c.expect.args) toolOk = argsMatch(c.expect.args, a.toolCalls.find((t) => t.name === want[0])!.args);
   }
   const inc = c.expect.answerIncludesAny;
-  const answerOk = inc && inc.length > 0 ? inc.some((s) => fold(a.text).includes(fold(s))) : null;
+  const checks: boolean[] = [];
+  if (inc && inc.length > 0) checks.push(inc.some((s) => fold(a.text).includes(fold(s))));
+  checks.push(...analysisChecks(c.expect, a.text));
+  const answerOk = checks.length > 0 ? checks.every(Boolean) : null;
   return { toolOk, answerOk };
+}
+
+// ---- analysis checks -------------------------------------------------------------------------------
+
+/** Folds a text for the analysis checks: lower case, no accent or Arabic short vowel, أ إ آ -> ا, ى -> ي,
+ * ة -> ه, no tatweel, typographic apostrophes -> ', no markdown marks (* _ # `), one space, none around ":". */
+export function foldLoose(s: string): string {
+  return s
+    .replace(/[œŒ]/g, 'oe')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('fr')
+    .replace(/[*_#`]/g, '')
+    .replace(/[’‘´ʼ]/g, "'")
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ـ/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/ ?: ?/g, ':')
+    .trim();
+}
+
+const SPACES = /[\u00A0\u202F\u2007\u2009]/g;
+const NUMBER = /\d{1,3}(?:[ .,']\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)/g;
+const CURRENCY = /^\s*(?:dhs?\b|mad\b|dirhams?\b|drahm|drahem|درهم|دراهم)/i;
+
+/** The numbers an answer writes, each with every reading of its separators ("12.500" = 12500 or 12.5), and
+ * whether a currency follows it. Values in centimes, sign ignored. */
+export function numbersIn(text: string): { values: number[]; amount: boolean }[] {
+  const t = text.replace(SPACES, ' ').replace(/٫/g, '.');
+  const out: { values: number[]; amount: boolean }[] = [];
+  for (const m of t.matchAll(NUMBER)) {
+    const tok = m[0];
+    const values = new Set<number>();
+    const dec = /^(.*\d)([.,])(\d{1,2})$/.exec(tok);
+    const intPart = dec ? dec[1]! : tok;
+    const frac = dec ? Number(dec[3]!.padEnd(2, '0')) : 0;
+    values.add(Number(intPart.replace(/[ .,']/g, '')) * 100 + frac);
+    // "12.500" or "12,500" alone: a thousands group or three decimals.
+    if (!dec && /^\d{1,3}[.,]\d{3}$/.test(tok)) values.add(Math.round(Number(tok.replace(',', '.')) * 100));
+    // "3 500" may be two numbers side by side.
+    if (/ /.test(intPart)) for (const p of intPart.split(' ')) values.add(Number(p.replace(/[.,']/g, '')) * 100);
+    out.push({ values: [...values], amount: CURRENCY.test(t.slice((m.index ?? 0) + tok.length)) });
+  }
+  return out;
+}
+
+const cents = (n: number) => Math.round(Math.abs(n) * 100);
+const group = (g: string | string[]) => (Array.isArray(g) ? g : [g]).map(foldLoose);
+
+/** One boolean per analysis check present on the case (none = empty list). */
+export function analysisChecks(e: EvalCase['expect'], answer: string): boolean[] {
+  const text = foldLoose(answer);
+  const nums = numbersIn(answer);
+  const has = (n: number) => nums.some((x) => x.values.includes(cents(n)));
+  const out: boolean[] = [];
+  if (e.numbersInclude) out.push(e.numbersInclude.every(has));
+  if (e.mentionsAll) out.push(e.mentionsAll.every((g) => group(g).some((v) => text.includes(v))));
+  if (e.mentionsNone) out.push(!e.mentionsNone.some((v) => text.includes(foldLoose(v))));
+  if (e.patternsNone) out.push(!e.patternsNone.some((p) => new RegExp(p, 'u').test(text)));
+  if (e.orderOf) {
+    let pos = 0;
+    let ok = true;
+    for (const g of e.orderOf) {
+      const hits = group(g).map((v) => ({ i: text.indexOf(v, pos), n: v.length })).filter((h) => h.i >= 0);
+      if (hits.length === 0) {
+        ok = false;
+        break;
+      }
+      const first = hits.reduce((x, y) => (y.i < x.i ? y : x));
+      pos = first.i + first.n;
+    }
+    out.push(ok);
+  }
+  if (e.amountsOnlyFrom) {
+    const allowed = new Set(e.amountsOnlyFrom.map(cents));
+    out.push(nums.filter((x) => x.amount).every((x) => x.values.some((v) => allowed.has(v))));
+  }
+  return out;
 }
 
 // ---- run -------------------------------------------------------------------------------------------
@@ -285,6 +394,14 @@ export function renderReport(suite: EvalSuite, results: TargetResult[], meta: { 
   L.push('', '## By language (pass rate)', '');
   L.push(`| Model | ${LANGS.join(' | ')} |`, `|---|${LANGS.map(() => '---').join('|')}|`);
   for (const r of results) L.push(`| ${r.target.label} | ${LANGS.map((l) => { const xs = r.cases.filter((c) => c.lang === l); return pct(xs.filter((c) => c.pass).length, xs.length); }).join(' | ')} |`);
+  const families = [...new Set(suite.cases.map((c) => c.family).filter((f): f is string => f !== undefined))];
+  if (families.length > 0) {
+    // Analysis set only (cases carry a family); the tool-choice set renders exactly as before.
+    const famOf = new Map(suite.cases.map((c) => [c.id, c.family]));
+    L.push('', '## By family (pass rate)', '');
+    L.push(`| Model | ${families.map((f) => `${f} (${suite.cases.filter((c) => c.family === f).length})`).join(' | ')} |`, `|---|${families.map(() => '---').join('|')}|`);
+    for (const r of results) L.push(`| ${r.target.label} | ${families.map((f) => { const xs = r.cases.filter((c) => famOf.get(c.caseId) === f); return pct(xs.filter((c) => c.pass).length, xs.length); }).join(' | ')} |`);
+  }
   L.push('', '## Failure causes (counts; HTTP status and provider status word only)', '');
   L.push('| Model | Failed | Causes |', '|---|---|---|');
   for (const r of results) {

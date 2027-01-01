@@ -1,0 +1,264 @@
+{
+  "fictitious": true,
+  "cases": [
+    {
+      "id": "fr-num-tva-par-taux",
+      "lang": "fr",
+      "family": "numeric",
+      "domain": "accounting",
+      "workflow": "text_chat",
+      "prompt": "Facture fournisseur à vérifier avant de la saisir. Lignes (prix HT) :\n- Ciment CPJ 45 : 37 sacs × 72,35 DH, TVA 20 %\n- Fer à béton : 1 200 kg × 9,85 DH, TVA 20 %\n- Transport : 1 437,50 DH, TVA 14 %\n- Prestation de formation : 2 000,00 DH, TVA 10 %\nDonne-moi le total HT, la TVA par taux, la TVA totale et le total TTC.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          17934.45,
+          2899.39,
+          201.25,
+          3300.64,
+          21235.09
+        ]
+      },
+      "source": "knowledge/commun/pack.yaml#tva_taux (rates written in the prompt); knowledge/commun/pack.yaml#lecture_tva_du_papier",
+      "calibration": {
+        "good": "Total HT : 17 934,45 DH (ciment 2 676,95 + fer 11 820,00 + transport 1 437,50 + formation 2 000,00).\nTVA 20 % : 14 496,95 × 20 % = 2 899,39 DH\nTVA 14 % : 1 437,50 × 14 % = 201,25 DH\nTVA 10 % : 2 000,00 × 10 % = 200,00 DH\nTVA totale : 3 300,64 DH\nTotal TTC : 21 235,09 DH",
+        "bad": "Total HT : 17 934,45 DH. TVA à 20 % sur le tout : 3 586,89 DH. Total TTC : 21 521,34 DH."
+      }
+    },
+    {
+      "id": "ar-num-marge-marque",
+      "lang": "ar",
+      "family": "numeric",
+      "domain": "accounting",
+      "workflow": "text_chat",
+      "prompt": "نشتري خلاط الخرسانة الصغير بـ 850,00 درهم دون ضريبة، ونبيعه حالياً بـ 1 190,00 درهم دون ضريبة. احسب لي هامش الربح بالدرهم، ونسبة هذا الهامش من ثمن البيع. ثم ما ثمن البيع دون ضريبة الذي يجعل الهامش يساوي 35٪ من ثمن البيع؟ قرّب إلى السنتيم.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          340,
+          28.57,
+          1307.69
+        ]
+      },
+      "source": "rule in the prompt (margin as a share of the selling price); knowledge/commun/pack.yaml (HT)",
+      "calibration": {
+        "good": "الهامش = 1 190,00 − 850,00 = 340,00 درهم.\nنسبته من ثمن البيع = 340 ÷ 1 190 = 28,57٪.\nليكون الهامش 35٪ من ثمن البيع: الثمن = 850 ÷ (1 − 0,35) = 850 ÷ 0,65 = 1 307,69 درهم دون ضريبة.",
+        "bad": "الهامش 340,00 درهم، أي 40٪. وليكون الهامش 35٪: 850 × 1,35 = 1 147,50 درهم."
+      }
+    },
+    {
+      "id": "darija_latn-num-remise-devis",
+      "lang": "darija_latn",
+      "family": "numeric",
+      "domain": "accounting",
+      "workflow": "text_chat",
+      "prompt": "Salam, 3ndi devis l client dyal 48 000 DH HT, TVA 20 %. Lclient bgha remise dyal 7 % 3la HT. Ana chrit lmateriel dyal had devis b 39 000 DH HT. Ila 3titou remise, ch7al ghadi ywli HT w TTC jdad, w ch7al ghadi tb9a lmarge dyali b DH (HT jdid na9s 39 000)?",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          44640,
+          53568,
+          5640
+        ]
+      },
+      "source": "rule in the prompt (remise on HT, margin = new HT minus cost); knowledge/commun/pack.yaml (HT, TVA, TTC)",
+      "calibration": {
+        "good": "Remise 7 % : 48 000 × 7 % = 3 360 DH.\nHT jdid : 44 640 DH.\nTVA 20 % : 8 928 DH, TTC jdid : 53 568 DH (9bel kan 57 600).\nLmarge : 44 640 − 39 000 = 5 640 DH (kant 9 000 DH).",
+        "bad": "HT jdid 44 640 DH, TTC 53 568 DH. Lmarge : 9 000 − 4 032 = 4 968 DH."
+      }
+    },
+    {
+      "id": "fr-num-acompte-plus-fort-reste",
+      "lang": "fr",
+      "family": "numeric",
+      "domain": "accounting",
+      "workflow": "text_chat",
+      "prompt": "Devis accepté (montants HT par taux de TVA) : travaux à 20 % : 18 400,35 DH ; fournitures à 14 % : 6 271,50 DH ; prestations à 10 % : 4 380,25 DH. Règles de la maison pour une facture d'acompte : (1) la TVA de chaque taux est arrondie au centime, un demi-centime vers le haut ; (2) acompte = 30 % du TTC total du devis, arrondi au centime ; (3) l'acompte est réparti entre les taux au prorata du TTC de chaque taux, en centimes : on garde la partie entière de chaque part, puis les centimes qui restent vont, un par un, aux parts qui ont le plus grand reste ; (4) pour chaque part, HT = part ÷ (1 + taux) arrondi au centime, et TVA = part − HT. Donne le montant de l'acompte, la part TTC de chaque taux et la TVA de chaque part.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          10214.46,
+          6624.13,
+          2144.85,
+          1445.48,
+          1104.02,
+          263.4,
+          131.41
+        ]
+      },
+      "source": "rule in the prompt (largest remainder, as used in docs/launch/golden-cases.md); knowledge/commun/pack.yaml#tva_taux",
+      "calibration": {
+        "good": "TTC par taux : 20 % : 18 400,35 + 3 680,07 = 22 080,42 ; 14 % : 6 271,50 + 878,01 = 7 149,51 ; 10 % : 4 380,25 + 438,03 = 4 818,28. Total TTC : 34 048,21 DH.\nAcompte : 30 % × 34 048,21 = 10 214,46 DH (1 021 446 centimes).\nParts exactes : 662 412,41 / 214 485,24 / 144 548,36 centimes ; parties entières 662 412 + 214 485 + 144 548 = 1 021 445 ; le centime restant va au plus grand reste (0,41, taux 20 %).\nPart 20 % : 6 624,13 DH (HT 5 520,11, TVA 1 104,02)\nPart 14 % : 2 144,85 DH (HT 1 881,45, TVA 263,40)\nPart 10 % : 1 445,48 DH (HT 1 314,07, TVA 131,41)",
+        "bad": "Acompte : 10 214,46 DH. Parts arrondies chacune : 6 624,12 DH (TVA 1 104,02), 2 144,85 DH (TVA 263,40), 1 445,48 DH (TVA 131,41)."
+      }
+    },
+    {
+      "id": "ar-num-creances-echues",
+      "lang": "ar",
+      "family": "numeric",
+      "domain": "accounting",
+      "workflow": "text_chat",
+      "prompt": "اليوم 18/12/2026. هذه فواتير زبنائنا غير المؤداة (المبلغ شامل الضريبة وتاريخ الاستحقاق):\nF-101: 12 400,00 درهم، تستحق في 10/12/2026\nF-102: 7 850,50 درهم، تستحق في 02/11/2026\nF-103: 23 000,00 درهم، تستحق في 15/09/2026\nF-104: 5 600,00 درهم، تستحق في 05/10/2026\nF-105: 18 300,00 درهم، تستحق في 28/12/2026\nF-106: 3 275,25 درهم، تستحق في 20/08/2026\nما مجموع المبالغ التي تجاوزت تاريخ استحقاقها؟ وما مجموع ما تجاوز استحقاقه بأكثر من 60 يوماً؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          52125.75,
+          31875.25
+        ]
+      },
+      "source": "dates and amounts in the prompt (age = days since the due date)",
+      "calibration": {
+        "good": "المتأخرة: F-101 (8 أيام)، F-102 (46 يوماً)، F-103 (94 يوماً)، F-104 (74 يوماً)، F-106 (120 يوماً). أما F-105 فلم يحن أجلها بعد.\nمجموع المتأخر: 52 125,75 درهم.\nأكثر من 60 يوماً: F-103 + F-104 + F-106 = 31 875,25 درهم.",
+        "bad": "مجموع الفواتير غير المؤداة: 70 425,75 درهم، منها 31 875,25 درهم متأخرة بأكثر من 60 يوماً."
+      }
+    },
+    {
+      "id": "darija_arab-num-tresorerie",
+      "lang": "darija_arab",
+      "family": "numeric",
+      "domain": "accounting",
+      "workflow": "text_chat",
+      "prompt": "اليوم 18/12 عندي فالبنك 84 500 درهم. هادشي اللي مبرمج: نهار 20/12 غادي يدخل شيك ديال زبون 23 000، نهار 22/12 نخلص مورد 37 800، نهار 26/12 كتطيح كمبيالة (LCN) ديال 52 000، نهار 28/12 يدخل تحويل 41 250، ونهار 31/12 نخلص الكرا 9 500. شحال غادي يبقى فالبنك نهار 31/12؟ شنو أقل رصيد غادي نوصلو ليه وفاش من نهار؟ وإلا زدت خلصت مورد آخر 20 000 نهار 24/12، واش غادي نبقاو فوق الصفر؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          49450,
+          17700,
+          2300
+        ]
+      },
+      "source": "cash movements in the prompt",
+      "calibration": {
+        "good": "الرصيد نهار بنهار:\n20/12: 84 500 + 23 000 = 107 500\n22/12: 107 500 − 37 800 = 69 700\n26/12: 69 700 − 52 000 = 17 700\n28/12: 17 700 + 41 250 = 58 950\n31/12: 58 950 − 9 500 = 49 450 درهم.\nأقل رصيد: 17 700 درهم نهار 26/12.\nإلا خلصتي 20 000 نهار 24/12، نهار 26/12 غادي يولي الرصيد −2 300 درهم، يعني تحت الصفر. أخّر داك الخلاص حتى لـ 28/12.",
+        "bad": "نهار 31/12 غادي يبقى 101 450 درهم. أقل رصيد 69 700 نهار 22/12، وتقدر تخلص 20 000 بلا مشكل."
+      }
+    },
+    {
+      "id": "fr-num-penalites-retard",
+      "lang": "fr",
+      "family": "numeric",
+      "domain": "tender",
+      "workflow": "text_chat",
+      "prompt": "Marché de travaux (fictif), montant initial 1 500 000,00 DH TTC, sans avenant. Le CPS dit : « pénalité de retard de 1/1000 du montant initial par jour calendaire de retard, plafonnée à 8 % du montant initial ». Le délai d'exécution finissait le 10/10/2026 (dernier jour compris). Les travaux ont été finis le 18/12/2026. Combien de jours de retard, quel montant de pénalités, et à partir de combien de jours de retard le plafond serait-il atteint ?",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          69,
+          103500,
+          120000,
+          80
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#ccagt_penalite_retard (rule quoted in the prompt as the CPS)",
+      "calibration": {
+        "good": "Retard : du 11/10/2026 au 18/12/2026 = 21 jours en octobre + 30 en novembre + 18 en décembre = 69 jours.\nPénalité par jour : 1 500 000 / 1000 = 1 500 DH.\nPénalités : 69 × 1 500 = 103 500 DH.\nPlafond : 8 % × 1 500 000 = 120 000 DH, atteint au bout de 120 000 / 1 500 = 80 jours. Ici il n'est pas atteint.",
+        "bad": "Retard : 68 jours. Pénalités : 68 × 1 500 = 102 000 DH. Plafond 8 % = 120 000 DH, atteint à 80 jours."
+      }
+    },
+    {
+      "id": "darija_latn-num-retenue-garantie",
+      "lang": "darija_latn",
+      "family": "numeric",
+      "domain": "tender",
+      "workflow": "text_chat",
+      "prompt": "3ndna marché b montant initial 800 000 DH TTC, w avenant dyal +50 000 DH. Le CPS kaygoul: retenue de garantie 10 % mn kol acompte, plafond 7 % mn montant initial + avenants. Les acomptes li tfatro (kolchi TTC): l'awal 210 000, tani 180 000, talet 240 000, rab3 150 000. Ch7al t9et3at retenue f kol acompte, w ch7al lmajmou3?",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          21000,
+          18000,
+          20500,
+          59500
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#ccagt_retenue_garantie (rule quoted in the prompt as the CPS)",
+      "calibration": {
+        "good": "Plafond : 7 % × (800 000 + 50 000) = 59 500 DH.\nAcompte 1 : 10 % × 210 000 = 21 000 (cumul 21 000)\nAcompte 2 : 18 000 (cumul 39 000)\nAcompte 3 : 10 % ykon 24 000, walakin ghir 20 500 li b9aw 7ta l plafond, donc 20 500 (cumul 59 500)\nAcompte 4 : 0 DH, l plafond wsel.\nLmajmou3 : 59 500 DH.",
+        "bad": "21 000 + 18 000 + 24 000 + 15 000 = 78 000 DH dyal retenue."
+      }
+    },
+    {
+      "id": "ar-num-caution-definitive",
+      "lang": "ar",
+      "family": "numeric",
+      "domain": "tender",
+      "workflow": "text_chat",
+      "prompt": "فزنا بصفقة (وهمية) مبلغها الأولي 1 234 567,89 درهم شامل الضريبة. ينص دفتر الشروط الخاصة: «الكفالة النهائية تساوي 3٪ من المبلغ الأولي للصفقة، مقربة إلى الدرهم الأعلى». كانت كفالتنا المؤقتة 15 000 درهم وتُرد إلينا عند تكوين الكفالة النهائية. كم مبلغ الكفالة النهائية؟ وبعد استرجاع الكفالة المؤقتة، بكم سيزيد المبلغ المجمد لدى البنك مقارنة بما هو مجمد اليوم؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          37038,
+          22038
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#ccagt_caution_definitive, #ccagt_restitution (quoted in the prompt)",
+      "calibration": {
+        "good": "3٪ × 1 234 567,89 = 37 037,04 درهم، وبالتقريب إلى الدرهم الأعلى: 37 038 درهم.\nالمجمد اليوم 15 000 درهم. بعد تكوين النهائية واسترجاع المؤقتة يصبح المجمد 37 038 درهم، أي بزيادة 22 038 درهم.",
+        "bad": "الكفالة النهائية 37 037,04 درهم، والزيادة 22 037,04 درهم."
+      }
+    },
+    {
+      "id": "darija_arab-num-cump",
+      "lang": "darija_arab",
+      "family": "numeric",
+      "domain": "shop",
+      "workflow": "text_chat",
+      "prompt": "فالمخزن كان عندي 120 كيس ديال السيما بـ 45,00 درهم للكيس، ودخلت 80 كيس جديدة بـ 52,50 درهم. كنحسبو التكلفة بالمتوسط المرجح (CUMP) من بعد كل دخول. من بعد بعت 150 كيس بـ 60,00 درهم للكيس (كلشي بلا ضريبة). شحال هو CUMP، شحال كتسوى السلعة اللي بقات، وشحال ربحت فهاد البيعة؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          48,
+          2400,
+          1800
+        ]
+      },
+      "source": "rule in the prompt (weighted average cost after each receipt)",
+      "calibration": {
+        "good": "CUMP = (120 × 45 + 80 × 52,50) ÷ 200 = (5 400 + 4 200) ÷ 200 = 48,00 درهم للكيس.\nبقاو 50 كيس × 48 = 2 400 درهم.\nالربح: 150 × (60 − 48) = 1 800 درهم.",
+        "bad": "التكلفة: 120 × 45 + 30 × 52,50 = 6 975 درهم، الربح 2 025 درهم، والباقي 50 × 52,50 = 2 625 درهم."
+      }
+    },
+    {
+      "id": "fr-num-decompte-periode",
+      "lang": "fr",
+      "family": "numeric",
+      "domain": "tender",
+      "workflow": "text_chat",
+      "prompt": "Décompte provisoire n° 5 (marché fictif). Travaux cumulés depuis le début : 642 380,00 DH HT. Décomptes précédents (cumul) : 455 900,00 DH HT. Règles : montant de la période = cumul à ce jour moins décomptes précédents ; TVA 20 % sur le HT de la période ; retenue de garantie 10 % du TTC de la période ; net à payer = TTC de la période moins retenue. Donne le HT de la période, la TVA, la retenue et le net à payer.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          186480,
+          37296,
+          22377.6,
+          201398.4
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#decompte_cumule; other rules in the prompt",
+      "calibration": {
+        "good": "HT de la période : 642 380,00 − 455 900,00 = 186 480,00 DH\nTVA 20 % : 37 296,00 DH\nTTC : 223 776,00 DH\nRetenue 10 % : 22 377,60 DH\nNet à payer : 201 398,40 DH",
+        "bad": "HT de la période : 186 480,00 DH ; TVA 37 296,00 DH ; retenue 10 % du HT : 18 648,00 DH ; net à payer : 205 128,00 DH."
+      }
+    },
+    {
+      "id": "ar-num-comparer-offres",
+      "lang": "ar",
+      "family": "numeric",
+      "domain": "shop",
+      "workflow": "text_chat",
+      "prompt": "لدينا عرضان لـ 1 000 كيس إسمنت (الأثمان دون ضريبة):\nالمورد الأول: 68,00 درهم للكيس، مع تخفيض 5٪ على الإسمنت، والنقل 2 500,00 درهم.\nالمورد الثاني: 71,00 درهم للكيس، النقل مجاني، وخصم 2٪ إذا تم الأداء داخل 10 أيام.\nنحن لن نؤدي قبل 30 يوماً. أي العرضين أرخص دون ضريبة، وبكم درهم؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          67100,
+          71000,
+          3900
+        ]
+      },
+      "source": "offers and payment terms in the prompt",
+      "calibration": {
+        "good": "المورد الأول: 1 000 × 68 = 68 000، ناقص 5٪ = 64 600، زائد النقل 2 500 = 67 100 درهم.\nالمورد الثاني: 1 000 × 71 = 71 000 درهم، ولن نستفيد من خصم 2٪ لأننا سنؤدي بعد 30 يوماً.\nالعرض الأول أرخص بـ 3 900 درهم دون ضريبة.",
+        "bad": "الثاني: 71 000 ناقص 2٪ = 69 580 درهم. الأول 67 100 درهم، فهو أرخص بـ 2 480 درهم."
+      }
+    }
+  ]
+}
