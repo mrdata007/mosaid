@@ -11,6 +11,7 @@
 #      taken from the resolved file and run with a stand-in `tini`).
 #   6. PostgreSQL starts with JIT off, in production and in the local stack (4 and 5: MCP, WhatsApp + ClamAV, below).
 #   7. No one-off job (`compose run`: timers, commands) can start or replace the database.
+#   8. The network shared with COMPAK: joined by web only, and made by mosaid.sh when it is missing.
 #   bash deploy/test/compose-check.sh
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -128,6 +129,9 @@ const nv = (ops.volumes ?? []).find((v) => v.target === "/data/n8n");
 chk(nv && nv.source === "n8n_data" && nv.read_only === true, "ops sees the n8n volume read-only", "ops does not mount n8n_data read-only");
 const others = Object.entries(c.services).filter(([k, s]) => k !== "ops" && k !== "n8n" && (s.volumes ?? []).some((v) => v.source === "n8n_data")).map(([k]) => k);
 chk(!others.length, "no other service mounts the n8n volume", `n8n_data mounted by ${others}`);
+chk(JSON.stringify(Object.keys(c.services.web.networks).sort()) === JSON.stringify(["admin", "backend", "compak_front", "edge", "n8n_edge"]), "web keeps its own networks next to compak_front", `web networks: ${Object.keys(c.services.web.networks)}`);
+chk(c.networks.compak_front?.external === true && JSON.stringify(on("compak_front")) === JSON.stringify(["web"]), "compak_front is external and joined by web only", `compak_front members: ${on("compak_front")}`);
+chk(!JSON.stringify(c.services.web.depends_on ?? {}).includes("compak"), "web does not wait for COMPAK", "web depends on COMPAK");
 chk(c.services.web.environment.N8N_ALLOW_IPS === "192.0.2.1" && c.services.web.environment.N8N_DOMAIN === "n8n.example.test", "web gets N8N_DOMAIN and N8N_ALLOW_IPS", "web misses N8N_DOMAIN / N8N_ALLOW_IPS");
 const ep = n.entrypoint ?? [];
 chk(ep[0] === "/bin/sh" && ep[1] === "-c" && typeof ep[2] === "string", "entry point is a key guard", `entrypoint: ${JSON.stringify(ep)}`);
@@ -281,4 +285,10 @@ chk(["finance-agent", "migrate", "notice-reader", "ops", "procurement-intelligen
 chk(!unsafe.length, "mosaid.sh: no one-off run can replace the database", "mosaid.sh: add --no-deps to: " + unsafe.map((r) => r.l).join(" | "));
 process.exit(bad);
 ' "$(dpath "$WORK/resolved.json")" "$(dpath "$ROOT/deploy/mosaid.sh")" || fail=1
+# ---- 8. An external network that is missing stops every start: mosaid.sh makes compak_front before anything else.
+if awk '/^start_stack\(\) \{/{getline; print; exit}' "$ROOT/deploy/mosaid.sh" | grep -qx '  ensure_compak_network'; then
+  ok "mosaid.sh creates the network compak_front when it is missing, before starting anything"
+else
+  bad "start_stack must call ensure_compak_network first: without the network compak_front Mosaid does not start"
+fi
 [ "$fail" = 0 ] && echo "COMPOSE CHECK PASSED" || { echo "COMPOSE CHECK FAILED" >&2; exit 1; }

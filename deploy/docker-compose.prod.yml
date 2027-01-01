@@ -505,6 +505,8 @@ services:
       # the editor refuses everyone (unlike the admin list); /webhook/* stays public.
       N8N_DOMAIN: ${N8N_DOMAIN:-n8n.mosaid.ma}
       N8N_ALLOW_IPS: ${N8N_ALLOW_IPS:-}
+      # COMPAK, a separate app on this server (docs/deploy/compak.md).
+      COMPAK_DOMAIN: ${COMPAK_DOMAIN:-app.compak.ma}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in the env file (Let's Encrypt expiry notices)}
     ports:
       - "${HTTP_PORT:-80}:80"
@@ -518,6 +520,8 @@ services:
       edge: {}
       # Caddy <-> n8n only. `web` does NOT wait for n8n: the customer site never depends on it.
       n8n_edge: {}
+      # Caddy <-> COMPAK's front container only (docs/deploy/compak.md). `web` does NOT wait for COMPAK.
+      compak_front: {}
       admin:
         ipv4_address: ${ADMIN_NET_PREFIX:-172.30.81}.2
     depends_on:
@@ -742,6 +746,11 @@ networks:
   # n8n's own way out (Meta / WhatsApp API, the Mosaid API by its public name): shared with nobody, so n8n
   # cannot see api, ops, notice-reader or any other container on the shared `egress` network.
   n8n_egress: {}
+  # Shared with COMPAK, a separate app with its own compose project: only its front container may join it
+  # (docs/deploy/compak.md). External = not ours to create or delete; compose refuses to start ANYTHING when an
+  # external network is missing, so deploy/mosaid.sh makes it first if needed (ensure_compak_network).
+  compak_front:
+    external: true
   # api <-> clamav only (no internet, no other container).
   clamav_edge:
     internal: true

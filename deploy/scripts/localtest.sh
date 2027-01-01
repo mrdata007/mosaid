@@ -71,6 +71,7 @@ MCP_DOMAIN=mcp.mosaid.localhost
 ADMIN_DOMAIN=admin.mosaid.localhost
 PORTAL_DOMAIN=portail.mosaid.localhost
 N8N_DOMAIN=n8n.mosaid.localhost
+COMPAK_DOMAIN=app.compak.localhost
 N8N_ALLOW_IPS=
 N8N_ENCRYPTION_KEY=$(rnd base64url)
 ADMIN_ORIGIN=https://admin.mosaid.localhost:$HTTPS_PORT
