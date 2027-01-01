@@ -36,6 +36,7 @@
     "playwright.offline.config.ts",
     "playwright.admin.config.ts",
     "playwright.launch.config.ts",
+    "playwright.tutorials.config.ts",
     "e2e-smoke"
   ],
   "exclude": [
