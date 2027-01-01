@@ -91,9 +91,10 @@ describe('period of the date filter', () => {
   });
 
   it('the op input: Bons de commandes = open + closed, the period, À facturer; stubs never active; one date option at a time', () => {
-    const def = ANALYSE_VENTES_PIVOT;
-    expect(aggregateQuery(def, EMPTY_VIEW_STATE, TODAY)).toEqual({ filters: ['open', 'closed'], search: null, dateFrom: '2025-11-18', dateTo: '2026-11-18', unapplied: [] });
     const s = analyseSearch(TODAY, { orders: true });
+    // the view with this file's "today": its month choices are made when the file loads, on the real date
+    const def = { ...ANALYSE_VENTES_PIVOT, search: s };
+    expect(aggregateQuery(def, EMPTY_VIEW_STATE, TODAY)).toEqual({ filters: ['open', 'closed'], search: null, dateFrom: '2025-11-18', dateTo: '2026-11-18', unapplied: [] });
     // a stub filter or group-by cannot be switched on, even from a hand-made URL
     expect(aggregateQuery(def, { ...EMPTY_VIEW_STATE, filters: ['quotes', 'fully_invoiced', 'to_invoice'] }, TODAY).filters).toEqual(['to_invoice']);
     expect(toggleGroupBy(s, EMPTY_VIEW_STATE, 'team').groupBy).toEqual([]);
