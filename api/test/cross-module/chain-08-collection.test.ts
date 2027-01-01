@@ -85,7 +85,8 @@ beforeAll(async () => {
   C = await seedInvoicing(t, 'Chaine 08 Relances (societe fictive)', { live: true });
   await t.asUser(C.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
-  const year = Number(today.slice(0, 4));
+  // the books open in the year of the invoice (38 days ago): in January that is last year
+  const year = Number(addDaysIso(today, -38).slice(0, 4));
   day8Late = today;
   day35Late = addDaysIso(today, 27);
 

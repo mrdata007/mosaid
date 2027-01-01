@@ -264,9 +264,34 @@ body {
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
+  /* raised, and pressed down on its edge: the same feel as the app's buttons (web/src/styles/customer.css) */
+  --pt-btn-edge: #bcc3cc;
+  transition: box-shadow 90ms ease-out, translate 90ms ease-out;
+}
+
+.pt-btn:not(:disabled) {
+  box-shadow: 0 3px 0 var(--pt-btn-edge);
+}
+
+.pt-btn:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: 0 1px 0 var(--pt-btn-edge);
+}
+
+/* a press on the top edge still counts once the button has gone down */
+.pt-btn:active:not(:disabled)::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0 auto;
+  block-size: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-btn { transition: none; }
 }
 
 .pt-btn--primary {
+  --pt-btn-edge: #06303b;
   background: var(--pt-brand);
   border-color: var(--pt-brand);
   color: #ffffff;

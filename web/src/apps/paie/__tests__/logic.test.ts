@@ -10,6 +10,11 @@ import {
   changesSince,
   cimrDraftOf,
   cimrSettingsBody,
+  hoursPerDayText,
+  hoursSettingsBody,
+  looksAbsentAllMonth,
+  parseHoursPerDay,
+  payableCentimes,
   defaultStep,
   draftOf,
   fillShape,
@@ -209,6 +214,18 @@ describe('Paramètres paie: the CIMR contract (0974)', () => {
     expect(cimrSettingsBody([], { month: '2026-03', employee: 'six', employer: '1', product: 'al_kamil' })).toBe('employee');
     expect(cimrDraftOf(rows, new Date(2026, 7, 10))).toEqual({ month: '2026-08', employee: '6', employer: '7,8', product: 'al_kamil' });
     expect(cimrDraftOf([], new Date(2026, 7, 10)).product).toBe('al_kamil');
+    // The hours of a normal day: only that value changes, the contract of that month stays.
+    expect(hoursSettingsBody(rows, { month: '2026-09', hours: '7,33' })).toEqual({
+      ...(cimrSettingsBody(rows, { month: '2026-09', employee: '6', employer: '7,8', product: 'al_kamil' }) as object), hoursPerDay: '7.33' });
+    expect(hoursSettingsBody(rows, { month: '2026-09', hours: '' })).toMatchObject({ hoursPerDay: null });
+    expect(hoursSettingsBody(rows, { month: '', hours: '8' })).toBe('month');
+    expect(['0', '25', '7,333', 'x'].map((hours) => hoursSettingsBody(rows, { month: '2026-09', hours }))).toEqual(['hours', 'hours', 'hours', 'hours']);
+    expect([parseHoursPerDay('8'), hoursPerDayText('7.30'), hoursPerDayText(null)]).toEqual(['8', '7,3', '']);
+  });
+
+  it('the IR is paid in whole dirhams rounded up; a month typed 20 to 25,5 days absent asks for 26', () => {
+    expect([payableCentimes('ir', 12_345), payableCentimes('ir', 12_300), payableCentimes('ir', 0), payableCentimes('cnss', 12_345)]).toEqual([12_400, 12_300, 0, 12_345]);
+    expect(['', '3', '19,5', '20', '22', '25,5', '26', '30'].map(looksAbsentAllMonth)).toEqual([false, false, false, true, true, true, false, false]);
   });
 });
 

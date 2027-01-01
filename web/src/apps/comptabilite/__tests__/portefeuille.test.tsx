@@ -6,7 +6,7 @@ import { DEFAULT_PRINT_PROFILE, instrumentBooksGet, instrumentBooksList, issuedB
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
@@ -569,6 +569,13 @@ describe('M-C-81 Remise en banque', () => {
 });
 
 describe('M-C-82 Relevé client', () => {
+  // the invented payments are of 2026, and the statement opens on the current year
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 18, 9, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('asks for a customer, then shows opening, lines with the running balance and closing (the server figures)', async () => {
     const { user, calls } = renderAt('/a/comptabilite/releve-client');
     expect(await screen.findByText('Choisissez un client pour voir son relevé.')).toBeInTheDocument();

@@ -665,6 +665,48 @@ export function simtSettingsBody(rows: readonly SettingsRow[], rawCode: string, 
   };
 }
 
+/** Hours of a normal day as typed ("8", "7,33") in the server's form ("7.33"); '' = the default (8); null = not 1 to 24 hours. */
+export function parseHoursPerDay(text: string): string | null {
+  const s = normalizeNumberText(text).replace(',', '.');
+  if (s === '') return '';
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(s)) return null;
+  return Number(s) >= 1 && Number(s) <= 24 ? s : null;
+}
+
+export const hoursPerDayText = (hours: string | null | undefined): string => (hours ? String(Number(hours)).replace('.', ',') : '');
+
+/** The payroll.settings_set body that changes only the hours of a normal day from a month on. */
+export function hoursSettingsBody(rows: readonly SettingsRow[], d: { month: string; hours: string }): Omit<SettingsInput, 'clientEventId'> | 'month' | 'hours' {
+  const ym = parseMonthInput(d.month);
+  if (!ym) return 'month';
+  const hours = parseHoursPerDay(d.hours);
+  if (hours === null) return 'hours';
+  const base = settingsInEffect(rows, ym);
+  return {
+    validFrom: `${monthInputOf(ym)}-01`,
+    monthlyHours: base?.monthlyHours ?? null,
+    hoursPerDay: hours || null,
+    absenceDivisorDays: base?.absenceDivisorDays ?? null,
+    irRounding: base?.irRounding ?? null,
+    amoSolidarityOnly: base?.amoSolidarityOnly ?? false,
+    cimrEmployeeBp: base?.cimrEmployeeBp ?? null,
+    cimrEmployerBp: base?.cimrEmployerBp ?? null,
+    workAccidentBp: base?.workAccidentBp ?? null,
+    salaryBankAccountId: base?.salaryBankAccountId ?? null,
+    cnssHoursRounding: base?.cnssHoursRounding ?? null,
+    cimrProduct: base?.cimrProduct ?? null,
+  };
+}
+
+/** What to pay for what is left: the IR in whole dirhams, rounded up (CGI art. 167); the rest to the centime. */
+export const payableCentimes = (kind: string, remaining: number): number => (kind === 'ir' ? Math.ceil(remaining / 100) * 100 : remaining);
+
+/** A monthly person typed absent for about a whole month but under 26 days: 1/26 a day would still pay the rest. */
+export function looksAbsentAllMonth(text: string): boolean {
+  const halves = parseHalfDays(text);
+  return halves !== null && halves >= 20 && halves < 26;
+}
+
 /** The dialog's starting values: the contract in effect this month. */
 export function cimrDraftOf(rows: readonly SettingsRow[], now: Date): CimrDraft {
   const ym = monthAt(now);

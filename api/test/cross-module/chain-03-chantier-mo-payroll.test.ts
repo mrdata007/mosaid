@@ -167,9 +167,9 @@ beforeAll(async () => {
   days = pickDays(today);
   payYear = Number(days[0]!.slice(0, 4));
   payMonth = Number(days[0]!.slice(5, 7));
-  // Legal parameters of 2026 signed (fictitious accountant, fictitious letter), as an admin of the platform does.
+  // Legal parameters of 2026 and 2027 signed (fictitious accountant, fictitious letter), as an admin of the platform does.
   await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif chaîne 3', '2026-11-30T09:00:00Z', 'Lettre fictive')
-                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from IN ('2026-01-01', '2027-01-01')`);
   await admin(`UPDATE company_legal_details SET city = 'Settat' WHERE company_id = $1`, [C.co.companyId]);
   const owner = C.as('owner');
   shopUser = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_shop_account('Tablette atelier', $1)::text AS id`, [C.co.roleIds.worker])))[0]!.id;
@@ -480,8 +480,11 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
   // SPEC GAP: an occasional worker (30 % withholding, art. 58-II-C) is a payee (name, CIN), not an employee: he cannot
   // be on the roll call, and an occasional payment has no site / project field, so it never reaches the site cost
   // either. Closest real step: the occasional payment, confirmed (PIN) with its ledger entry.
-  it('step 7: occasional worker paid 2 500 DH gross: 30 % withheld (750 DH), Dr 61351 / Cr 44525 / Cr 5141', async () => {
+  it('step 7: occasional worker paid 2 500 DH gross: 30 % withheld (28 % from 2027), Dr 61351 / Cr 44525 / Cr 5141', async () => {
     const rh = tok('rh');
+    // the rate follows the payment date: 30 % until 2026, 28 % from 2027 (loi de finances 2027, migration 1586)
+    const rateBp = today < '2027-01-01' ? 3000 : 2800;
+    const held = (250_000 * rateBp) / 10_000;
     const payee = (await data<{ id: string }>('payroll.occasional_payee_save', rh, {
       clientEventId: randomUUID(), payeeId: null, fullName: 'Maçon occasionnel fictif', cin: 'ZT 654321', address: '3 rue fictive, Settat',
     })).id;
@@ -489,13 +492,13 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
       clientEventId: randomUUID(), payeeId: payee, paidOn: today, grossCentimes: 250_000, description: 'Coffrage fictif, école Settat', method: 'virement',
     })).id;
     const draft = await data<Record<string, unknown>>('payroll.occasional_get', rh, { paymentId: pay });
-    expect(draft).toMatchObject({ status: 'brouillon', grossCentimes: 250_000, rateBp: 3000, withholdingCentimes: 75_000, netCentimes: 175_000 });
+    expect(draft).toMatchObject({ status: 'brouillon', grossCentimes: 250_000, rateBp, withholdingCentimes: held, netCentimes: 250_000 - held });
     await data('payroll.occasional_confirm', tok('owner'), { clientEventId: randomUUID(), paymentId: pay });
     const done = await data<Record<string, unknown>>('payroll.occasional_get', rh, { paymentId: pay });
     expect(done).toMatchObject({ status: 'valide', number: `OCC-${today.slice(0, 4)}-0001` });
     const step = await ledgerStep();
     expect(step.entries.map((e) => [e.source_type, e.dr])).toEqual([['occasional_payment', 250_000]]);
-    expect(step.byAccount).toEqual({ '61351': { dr: 250_000, cr: 0 }, '44525': { dr: 0, cr: 75_000 }, '5141': { dr: 0, cr: 175_000 } });
+    expect(step.byAccount).toEqual({ '61351': { dr: 250_000, cr: 0 }, '44525': { dr: 0, cr: held }, '5141': { dr: 0, cr: 250_000 - held } });
   });
 
   it('step 8: salary transfer file (CSV): 3 beneficiaries, total = net to pay; a batch is recorded, nothing posted', async () => {

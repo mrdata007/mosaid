@@ -75,6 +75,8 @@ const DEFAULTS: Record<string, string> = {
   occasional_pay: '61351',
   // 1034 (W4-2, C23): the gérant's pay, 61715 Rémunérations des administrateurs, gérants et associés
   payroll_management: '61715',
+  // 1637: the centimes of an IR payment rounded up to the dirham (CGI art. 167)
+  payroll_ir_rounding: '61678',
 };
 
 beforeAll(async () => {

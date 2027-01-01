@@ -108,7 +108,7 @@ test.describe('UI pass PR 3: Paie & Pointage (UI-16..UI-18)', () => {
     await page.goto('/a/paie/reglages');
     await expect(page.locator('#pa-cimr-month')).toBeVisible();
     await expect(page.locator('input[type="month"]')).toHaveCount(0);
-    const infoStyle = await page.locator('.o-pa-note[data-tone="info"]').evaluate((el) => {
+    const infoStyle = await page.locator('section[aria-labelledby="pa-cimr"] .o-pa-note[data-tone="info"]').evaluate((el) => {
       const cs = getComputedStyle(el);
       return { bg: cs.backgroundColor, borderStart: cs.borderInlineStartWidth };
     });
