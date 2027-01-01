@@ -74,7 +74,7 @@ for (const [index, profile] of profiles.entries()) {
         savePrivate(root, 'access.json', JSON.stringify({ appOrigin, companyId, login: sheet.login, password: secret, ownerPin, staffPin }, null, 2));
         const firstLogin = await activateOwner(page, lang, sheet, email, secret, ownerPin, process.env.R4_HUNTER_RUN === '1');
         const observed = firstLogin.openedVia === 'welcome'
-          ? text('Le guide s’est ouvert automatiquement.', 'فُتحت الخطوات الأولى تلقائياً.')
+          ? text('La page « Tout activer en une fois » s’est ouverte automatiquement.', 'فُتحت صفحة «تفعيل كل شيء دفعة واحدة» تلقائياً.')
           : text('Le kit a ouvert le guide depuis Accueil. Vérifier le premier accès sur cet appareil.',
             'فُتحت الخطوات الأولى من الصفحة الرئيسية. تحقّق من سلوك الدخول الأول على هذا الجهاز.');
         appendFileSync(join(root, 'checklist.md'), '\n' + observed + '\n');
