@@ -1,0 +1,9 @@
+{
+  "fictitious": true,
+  "note": "HELD-OUT set (2026-12-18): same intents as ../cases, worded differently from them and from the tool hints. Measures transfer; never tune hints to it.",
+  "cases": [
+    {"id": "h-da-inv-number", "lang": "darija_arab", "domain": "accounting", "workflow": "actions_read", "prompt": "عافاك جيب ليا الفاكتورة FA-2026-0311", "expect": {"tool": "rechercher", "args": {"texte": "FA-2026-0311"}}},
+    {"id": "h-da-open", "lang": "darija_arab", "domain": "site", "workflow": "actions_read", "prompt": "بغيت نشوف الملف ديال الشانطي CH-047", "expect": {"tool": "consulter", "args": {"type": "chantier", "numero": "CH-047"}}},
+    {"id": "h-da-payment", "lang": "darija_arab", "domain": "accounting", "workflow": "actions_commit", "prompt": "قيد ليا 4500 درهم بالشيك جات من الكليان واحة فيكتيف", "expect": {"tool": "paiement_enregistrer", "args": {"montant": 4500, "sens": "recu", "mode": "cheque"}}}
+  ]
+}
