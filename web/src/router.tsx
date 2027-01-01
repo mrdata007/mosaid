@@ -37,6 +37,8 @@ const GoogleReturnPage = lazy(() => withArabic(import('./apps/crm/contacts/Googl
 
 const GuidePage = lazy(() => withArabic(import('./onboarding/GuidePage')).then((m) => ({ default: m.GuidePage })));
 
+const SetupPage = lazy(() => withArabic(import('./onboarding/setup/SetupPage')).then((m) => ({ default: m.SetupPage })));
+
 export function appRoutes(): RouteObject[] {
   return [
     {
@@ -63,6 +65,7 @@ export function appRoutes(): RouteObject[] {
         // G12: /a, /a/ventes, /a/ventes/devis/x/y…: an address under /a/ that no screen answers says so (no silent trip home)
         { path: 'a/*', element: <NotFound /> },
         { path: 'premiers-pas', element: <Suspense fallback={<SessionLoading />}><GuidePage /></Suspense> },
+        { path: 'premiers-pas/activer', element: <Suspense fallback={<SessionLoading />}><SetupPage /></Suspense> },
         { path: 'installer', element: <Suspense fallback={<SessionLoading />}><InstallGuidePage /></Suspense> },
         { path: 'hors-ligne', element: <Suspense fallback={<Loading rows={4} />}><OfflinePage /></Suspense> },
         { path: 'google/retour', element: <Suspense fallback={<SessionLoading />}><GoogleReturnPage /></Suspense> },

@@ -18,6 +18,7 @@ import { GuideHint } from './GuideHint';
 import { IndustryPicker } from './IndustryPicker';
 import { PriceBasisPicker } from './PriceBasisPicker';
 import { hideGuide, setGuideLater } from './status';
+import { SetupLink } from './setup/SetupCard';
 import { useGuideStatus } from './useGuideStatus';
 
 const ICONS = {
@@ -158,6 +159,7 @@ export function GuidePage() {
         {status && (
           <>
             {businessBlocked && <p className="mo-onboarding__locked">{t('businessLocked')}</p>}
+            {status.isOwner && !businessBlocked && <SetupLink />}
             {status.total === 0 && <p>{t('empty')}</p>}
             <StepList status={status} blocked={businessBlocked} busy={save.isPending || !sessionProof} setLater={(key, later) => save.mutate({ key, later })} onOpen={(destination, to) => {
               markGuideReturn({ scopes: guideScopes(destination, to) });

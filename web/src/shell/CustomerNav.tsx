@@ -52,7 +52,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
         ? t('subscription')
         : loc.pathname === INSTALL_PATH
           ? t('installApp')
-          : loc.pathname === '/premiers-pas'
+          : loc.pathname === '/premiers-pas' || loc.pathname === '/premiers-pas/activer'
             ? t('guideTitle')
             : t('apps'));
   const [folded, setFolded] = useState(false);

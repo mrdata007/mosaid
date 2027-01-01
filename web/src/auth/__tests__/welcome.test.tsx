@@ -76,7 +76,7 @@ function setup(options: { session?: object; path?: string; claim?: Promise<Answe
   }} />;
   const router = createMemoryRouter([
     { path: '/', element: options.accueil ? <Navigate to="/a/accueil/accueil" replace /> : page },
-    { path: '/premiers-pas', element: <h1>Guide</h1> },
+    { path: '/premiers-pas/activer', element: <h1>Guide</h1> },
     { path: '/a/ventes/devis/:id', element: page },
     { path: '/a/accueil/accueil', element: page },
   ], { initialEntries: [options.path ?? '/'] });

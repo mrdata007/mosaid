@@ -178,6 +178,7 @@ function CompanyBands({ canEdit, manage }: { canEdit: boolean; manage: boolean }
             <Section id="onboarding" title={guide('title')}>
               <Box title={guide('description')}>
                 <Go to="/premiers-pas">{guide('reopen')}</Go>
+                {company.isOwner && <Go to="/premiers-pas/activer">{guide('setup.name')}</Go>}
               </Box>
             </Section>
           )}

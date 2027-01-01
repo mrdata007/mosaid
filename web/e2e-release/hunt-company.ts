@@ -105,10 +105,15 @@ export async function activateOwner(page: Page, lang: Lang, sheet: Sheet, email:
   let automatic = false;
   if (shown) {
     await welcome.getByRole('button', { name: lang === 'ar' ? /تخط|تجاوز/ : 'Passer' }).click();
-    automatic = await appeared(page.waitForURL(/\/premiers-pas/, { timeout }));
+    // The welcome leads to « Tout activer en une fois » (docs/owner-setup.md); the guide stays one click away.
+    automatic = await appeared(page.waitForURL(/\/premiers-pas\/activer/, { timeout }));
+  }
+  if (automatic) {
+    await expect(page.getByText(lang === 'ar' ? 'تفعيل كل شيء دفعة واحدة' : 'Tout activer en une fois', { exact: true })).toBeVisible();
+    await page.goto('/premiers-pas?lang=' + lang);
   }
   if (!automatic) {
-    if (!allowGuideLink) throw new Error('First owner login did not automatically open the guide');
+    if (!allowGuideLink) throw new Error('First owner login did not automatically open the setup');
     await page.goto('/a/accueil/accueil?lang=' + lang);
     await page.locator('a[href="/premiers-pas"]').first().click();
   }
