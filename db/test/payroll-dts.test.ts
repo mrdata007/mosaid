@@ -237,6 +237,13 @@ describe('app.payroll_dts_year', () => {
         total_centimes: feb - 100 + 1500, principal_centimes: feb - 100, penalty_centimes: 1000, majoration_centimes: 500, paid_on: '2026-03-20', means: 'CH' }] },
     ]);
     await q(as('rh'), CANCEL, [randomUUID(), wrong]);
+    // 1637 (CGI art. 167): a payment rounded up to the dirham is not a difference; a whole dirham too much is.
+    const differs = async () => (await year()).warnings.some((w: Json) => w.code === 'ir_payment_differs');
+    for (const [amount, expected] of [[feb + 99, false], [feb + 100, true]] as const) {
+      const id = (await one<{ id: string }>(as('rh'), REMIT, [randomUUID(), 2026, 2, '2026-03-20', amount, 0, 0, 'SIR', null, null])).id;
+      expect(await differs()).toBe(expected);
+      await q(as('rh'), CANCEL, [randomUUID(), id]);
+    }
     await expect(q(as('rh'), CANCEL, [randomUUID(), wrong])).rejects.toThrow('already_reversed');
     await q(as('rh'), REMIT, [randomUUID(), 2026, 2, '2026-03-05', feb, 0, 0, 'SIR', 'REF-FICTIVE-2', 'Q-0002']);
     y = await year();
