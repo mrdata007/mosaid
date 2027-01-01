@@ -9,6 +9,8 @@ import {
   financeAlertsGet,
   financeAlertsList,
   financeAlertsUnmute,
+  financeOwnRules,
+  financeOwnRuleSave,
   financeLettersLatest,
   financeLettersList,
   financeLettersMarkShared,
@@ -279,6 +281,37 @@ describe('Finance agent V1 web screens', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Désactiver' }));
     await waitFor(() => expect(calls('company.disable_finance_agent')).toHaveLength(1));
+  });
+
+  it('the owner sets, changes and clears their own limits; only what changed is sent, a wrong amount is not', async () => {
+    const { calls } = renderRoute('/a/comptabilite/reglages-finance', [
+      fixture(financeAgentStatus, STATUS_ON),
+      fixture(financeOwnRules, [
+        { rule: 'B1_bill', limitCentimes: 1_000_000 }, { rule: 'B2_expense', limitCentimes: null },
+        { rule: 'B3_payment', limitCentimes: 2_500_050 }, { rule: 'B4_till', limitCentimes: null },
+      ]),
+      fixture(financeOwnRuleSave, { ok: true }),
+    ]);
+    const bill = await screen.findByLabelText<HTMLInputElement>(/facture fournisseur/);
+    expect(bill.value).toBe('10000');
+    expect(screen.getByLabelText<HTMLInputElement>(/paiement à un fournisseur/).value).toBe('25000,50');
+    const card = document.querySelector('[data-own-rules]')!;
+    const save = card.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    expect(save.disabled).toBe(true);
+    const expense = screen.getByLabelText(/Une dépense/);
+    for (const wrong of ['abc', '-5', '0,50']) {
+      fireEvent.change(expense, { target: { value: wrong } });
+      expect(card.querySelector('[role=alert]')?.textContent, wrong).toMatch(/Écrivez un montant/);
+      expect(save.disabled).toBe(true);
+    }
+    fireEvent.change(expense, { target: { value: '5 000 DH' } });
+    fireEvent.change(bill, { target: { value: '' } });
+    expect(card.querySelector('[role=alert]')).toBeNull();
+    fireEvent.click(save);
+    await waitFor(() => expect(calls('finance_agent.own_rule_save')).toHaveLength(2));
+    expect(calls('finance_agent.own_rule_save').map((c) => c.input)).toEqual([
+      { rule: 'B1_bill', limitCentimes: null }, { rule: 'B2_expense', limitCentimes: 500_000 },
+    ]);
   });
 
   it('A10: when finance agent is not available for the company, both Settings and Letters say so with no link', async () => {

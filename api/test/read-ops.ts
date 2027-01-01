@@ -36,6 +36,7 @@ export const READ_OPS = new Set([
   'expenses.list',
   'expenses.get',
   'expenses.categories',
+  'expenses.habit',
   // 0224 (internal, MCP read tools only)
   'connectors.produced_items',
   'people.list',
@@ -503,6 +504,9 @@ export const READ_OPS = new Set([
   'fiscal.withholding_advice',
   // 0706-0710: Finance agent V1 reads (per-reader projections, never raw facts)
   'finance_agent.status',
+  'finance_agent.own_rules',
+  'supplier_invoices.aggregate',
+  'expenses.aggregate',
   'finance_letters.latest',
   'finance_letters.list',
   'finance_letters.get',

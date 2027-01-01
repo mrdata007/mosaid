@@ -229,7 +229,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       { available: inboxPublicAvailable, ...(config.inboxLinkSecret !== undefined ? { secret: config.inboxLinkSecret } : {}) },
     ),
     { enabled: whatsappStatusEnabled, displayNumber: whatsappDisplayNumber },
-  ), pushKeys?.publicKey ?? null), pushKeys?.publicKey ?? null), googleReady);
+  ), pushKeys?.publicKey ?? null), pushKeys?.publicKey ?? null, config.financeAgent ?? 'off'), googleReady);
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const chatAlerts = makeChatAlerts({ pool: deps.db, sessions, now, keys: pushKeys, contact: 'https://mosaid.ma', fetch: deps.pushFetch, delayMs: deps.pushDelayMs });

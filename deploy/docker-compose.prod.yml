@@ -214,6 +214,9 @@ services:
       WHATSAPP_SALES_BOT: ${WHATSAPP_SALES_BOT:-on}
       WHATSAPP_SALES_BOT_MAX_PER_DAY: ${WHATSAPP_SALES_BOT_MAX_PER_DAY:-30}
       WHATSAPP_IP_MAX_PER_MIN: ${WHATSAPP_IP_MAX_PER_MIN:-300}
+      # Finance agent: nightly warnings and weekly letter, no AI (0706-0710, 1636): off | test | on. The nightly run itself is the
+      # service finance-agent below; without this line here the screens stay off whatever the timer does.
+      FINANCE_AGENT: ${FINANCE_AGENT:-off}
       # Contacts from Google (1635, docs/contact-sources.md): off | on (needs the two keys of MOSAID's own Google project).
       GOOGLE_CONTACTS: ${GOOGLE_CONTACTS:-off}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

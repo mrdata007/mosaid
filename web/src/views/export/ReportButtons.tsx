@@ -8,7 +8,7 @@ import { useExport } from './download';
 import '../form/formbar.css';
 import './export.css';
 
-type Report = 'aged_customers' | 'aged_suppliers' | 'tax_report' | 'customer_statement';
+type Report = 'aged_customers' | 'aged_suppliers' | 'tax_report' | 'customer_statement' | 'assistant';
 export function ReportButtons({
   report,
   params,

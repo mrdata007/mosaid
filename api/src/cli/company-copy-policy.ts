@@ -140,6 +140,7 @@ export const skippedTables = {
     'finance_alerts',
     'finance_alert_overflow',
     'finance_mutes',
+    'finance_own_rules',
     // W5-5c (1221): public upload links belong to the live company; a test copy starts with none
     'inbox_upload_links',
     // 1581/1584: verified WhatsApp sender links, inbound dedup and pending media queue belong to the live company; a test copy starts with none

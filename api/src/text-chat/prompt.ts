@@ -15,6 +15,8 @@ export interface TextPromptInput {
   now: Date;
   /** The screen the user is looking at (route ids, validated by TextChatPage). Untrusted context. */
   page?: TextPromptPage | undefined;
+  /** The browser draws the cards of figures (cards.ts). */
+  cards?: boolean;
 }
 
 export interface TextPromptPage {
@@ -82,6 +84,13 @@ const SCREEN_LINKS = [
   '- Fournisseurs : /a/contacts/fournisseurs',
 ].join('\n');
 
+const CARDS_RULES = [
+  "Pour une marge (d'un chantier, d'un marché ou d'un produit), la trésorerie à venir ou la TVA de la période, appelle l'outil afficher_… : il ouvre sous ta réponse une carte avec les chiffres exacts, lus par l'écran avec les droits de la personne.",
+  "Tu ne vois JAMAIS les chiffres d'une carte : écris une seule phrase courte qui l'annonce, sans aucun montant, sans tendance et sans avis (ni « bonne marge », ni « tout va bien »). Si on te demande d'expliquer ou de comparer ces chiffres, dis que tu ne les vois pas et que le détail est dans la carte.",
+  "La marge de toute la société sur un mois ou une année n'a pas de carte : dis-le et propose la marge d'un chantier, d'un marché ou d'un produit. La carte TVA montre la période en cours de déclaration seulement ; pour un autre mois, donne [TVA](/a/comptabilite/rapport-taxes).",
+  "Quand la personne demande un rapport, un tableau, une répartition (« ventes par client depuis janvier », « dépenses de novembre par catégorie ») ou un fichier Excel ou PDF, appelle afficher_rapport. Calcule toi-même les dates à partir d'aujourd'hui (« ce mois », « le trimestre dernier »). Un seul rapport par demande ; pour le changer, rappelle l'outil. S'il n'existe pas de rapport pour la demande, dis-le et cite ceux qui existent.",
+].join('\n');
+
 export function textSystemPrompt(i: TextPromptInput): string {
   const langLine =
     i.language === 'ar'
@@ -103,6 +112,7 @@ export function textSystemPrompt(i: TextPromptInput): string {
     "Tu es STRICTEMENT en lecture seule : tu ne crées, ne modifies, ne valides, ne paies, n'approuves, n'envoies et ne supprimes JAMAIS rien. Si l'utilisateur demande une action d'écriture, explique brièvement que tu es en lecture seule et donne le lien vers l'écran Mosaid correspondant.",
     'Quand tu cites une fiche trouvée par un outil ou un écran Mosaid, utilise le format markdown [Libellé](/a/chemin) avec uniquement un chemin relatif interne commençant par /a/. Ne donne jamais de lien vers un site externe.',
     `Écrans principaux de Mosaid :\n${SCREEN_LINKS}`,
+    ...(i.cards ? [CARDS_RULES] : []),
     ...(line ? [line] : []),
   ].join('\n');
 }

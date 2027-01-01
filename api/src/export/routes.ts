@@ -26,11 +26,11 @@ import type { FileStore } from '../files/store.js';
 import { readLetterhead } from '../pdf/letterhead-load.js';
 import { onLetterhead, reportPdf, type Stamp } from './pdf.js';
 import { counted, MAX_ROWS, pages, read, tooLarge } from './read.js';
-import { pick, reportData, reportOps, titles } from './reports.js';
+import { pick, reportData, reportOps, sentenceReport, titles } from './reports.js';
 import { workbook } from './xlsx.js';
 
 /** 1571: the file name of a list export, in French where the op name reads badly to a person (else the op name). */
-const FILE_NAMES: Readonly<Record<string, string>> = { 'invoices.list': 'factures' };
+const FILE_NAMES: Readonly<Record<string, string>> = { 'invoices.list': 'factures', assistant: 'rapport' };
 
 const lang = z.enum(['fr', 'ar']);
 const obj = z.record(z.string(), z.unknown());
@@ -45,7 +45,7 @@ const inputs = {
   }),
   report: z.strictObject({
     kind: z.literal('report'),
-    report: z.enum(['aged_customers', 'aged_suppliers', 'customer_statement', 'tax_report']),
+    report: z.enum(['aged_customers', 'aged_suppliers', 'customer_statement', 'tax_report', 'assistant']),
     params: obj,
     format: z.enum(['pdf', 'xlsx']),
     lang,
@@ -80,6 +80,13 @@ const allowed = new Set([
   'expenses.list',
   // 1600: the "TVA récupérable" column of the expenses sheet
   'vat.recoverable_expenses',
+  // the assistant's reports (sentence-reports.ts)
+  'invoices.aggregate',
+  'orders.aggregate',
+  'quotes.aggregate',
+  'purchase_orders.aggregate',
+  'supplier_invoices.aggregate',
+  'expenses.aggregate',
   // 1601: the "Remboursements clients" sheet
   'customer_refunds.list',
 ]);
@@ -170,7 +177,9 @@ export function registerExportRoutes(app: FastifyInstance, deps: Deps) {
         }
         const stamp = await header(conn, when);
         if (input.kind === 'report') {
-          const data = await reportData(tx, input.report, input.params, input.lang, stamp.today);
+          const data = input.report === 'assistant'
+            ? await sentenceReport(tx, input.params, input.lang, stamp.today)
+            : await reportData(tx, input.report, input.params, input.lang, stamp.today);
           count.rows = data.rows.length;
           if (count.rows > MAX_ROWS) tooLarge();
           if (input.format === 'pdf') {
@@ -181,7 +190,7 @@ export function registerExportRoutes(app: FastifyInstance, deps: Deps) {
           return workbook(
             [
               {
-                name: pick(input.lang, titles[input.report]),
+                name: input.report === 'assistant' ? pick(input.lang, ['Rapport', 'تقرير']) : pick(input.lang, titles[input.report]),
                 columns: data.columns,
                 rows: [...data.rows, ...data.footerRows, ...noteRows],
                 subtotals: false,

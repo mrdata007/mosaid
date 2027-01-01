@@ -25,10 +25,11 @@ export function alertOf(kind: Kind, facts: Record<string, unknown>, lang: Lang, 
   const ar = lang === 'ar';
   const fr = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (kind === 'business') {
-    const [late, stock, papers] = [num(facts.late), num(facts.stock), num(facts.papers)];
+    const [warnings, late, stock, papers] = [num(facts.warnings), num(facts.late), num(facts.stock), num(facts.papers)];
     const parts = ar
-      ? [late && `زبناء متأخرون عن الأداء: ${late}`, stock && `منتجات يجب طلبها: ${stock}`, papers && `وثائق يجب تجديدها: ${papers}`]
+      ? [warnings && `عمليات يجب التحقق منها: ${warnings}`, late && `زبناء متأخرون عن الأداء: ${late}`, stock && `منتجات يجب طلبها: ${stock}`, papers && `وثائق يجب تجديدها: ${papers}`]
       : [
+          warnings && fr(warnings, 'opération à vérifier', 'opérations à vérifier'),
           late && fr(late, 'client en retard de paiement', 'clients en retard de paiement'),
           stock && fr(stock, 'produit à commander', 'produits à commander'),
           papers && fr(papers, 'document à renouveler', 'documents à renouveler'),

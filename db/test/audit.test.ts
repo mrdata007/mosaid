@@ -275,6 +275,7 @@ export const AUDITED_TABLES = [
 
 // Tables with money columns that are deliberately NOT audited, and why.
 const NOT_AUDITED: Record<string, string> = {
+  finance_own_rules: 'audited by its own trigger, like the other finance agent tables (0706, 1639: app.tg_finance_audit); proved in finance-own-rules.test.ts',
   calc_sections: 'the working document of a calculation (1401): every write bumps the audited calc_estimates revision; amounts are recomputed from the lines',
   calc_lines: 'the working document of a calculation (1401): every write bumps the audited calc_estimates revision; the frozen version is the reference',
   calc_price_list_rows: 'a supplier price list is a dated snapshot imported by file (1419): each import is an audited-by-job import_jobs record and each row claims an import_refs key; a re-import changes a row in place (version + 1), never deletes it',

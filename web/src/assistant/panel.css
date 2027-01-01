@@ -1208,3 +1208,94 @@ html[data-customer] .mo-asst-panel {
   inline-size: 20px;
   block-size: 20px;
 }
+
+/* A card of figures under an answer (MoneyCard.tsx): one label and one amount per line. */
+.mo-asst-money {
+  margin-block-start: 10px;
+  padding: 12px;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+  background: var(--asst-surface);
+  color: var(--asst-ink);
+  font-size: var(--mo-text-md);
+}
+
+.mo-asst-money h3 {
+  margin: 0 0 var(--mo-s-2);
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+}
+
+.mo-asst-money p {
+  margin: 0 0 var(--mo-s-2);
+  color: var(--asst-muted);
+  font-size: var(--mo-text-sm);
+  line-height: 1.45;
+}
+
+.mo-asst-money .mo-asst-money__name {
+  color: var(--asst-ink);
+  font-weight: 600;
+}
+
+.mo-asst-money dl {
+  margin: 0 0 var(--mo-s-4);
+}
+
+.mo-asst-money__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-block: 6px;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+}
+
+.mo-asst-money__row dt {
+  color: var(--asst-muted);
+}
+
+.mo-asst-money__row dd {
+  margin: 0;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.mo-asst-money__row--main dd {
+  font-size: var(--mo-text-xl);
+  font-weight: 600;
+}
+
+.mo-asst-money [data-negative="true"] {
+  color: var(--mo-danger-ink);
+}
+
+.mo-asst-money .mo-asst-msg__links {
+  margin-block: 0 var(--mo-s-4);
+}
+
+/* a report's line: its share of the largest one, drawn under it */
+.mo-asst-money__row--bar {
+  position: relative;
+}
+
+.mo-asst-money__row--bar > span {
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline-start: 0;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--asst-accent);
+}
+
+.mo-asst-money .mo-asst-link[aria-pressed="true"] {
+  border-color: var(--asst-accent);
+  background: var(--asst-accent-soft);
+}
+
+/* on their own line, above the link to the screen */
+.mo-asst-money .o-export-buttons {
+  display: flex;
+  margin-block-end: var(--mo-s-4);
+}

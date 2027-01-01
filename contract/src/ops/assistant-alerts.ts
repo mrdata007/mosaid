@@ -37,11 +37,12 @@ export const assistantAlertsSet = defineOp({
 });
 
 const Count = z.number().int().nonnegative().nullable();
-/** What needs a look today; null = the caller has no right to that part. late = customers, deadlines = followed tenders due within 7 days. */
+/** What needs a look today; null = the caller has no right to that part. late = customers, deadlines = followed tenders due within 7 days.
+ *  warnings (1636) = open warnings of the finance agent; absent while the agent is off, or without a right to any of its rules. */
 export const assistantAlertsToday = defineOp({
   name: 'assistant_alerts.today',
   input: z.strictObject({}),
-  output: z.strictObject({ late: Count, stock: Count, papers: Count, deadlines: Count }),
+  output: z.strictObject({ late: Count, stock: Count, papers: Count, deadlines: Count, warnings: Count.optional() }),
 });
 
 export const ASSISTANT_ALERTS_OPS = [assistantAlertsGet, assistantAlertsSet, assistantAlertsToday] as const;

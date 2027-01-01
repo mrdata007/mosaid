@@ -2193,7 +2193,11 @@
       "A4_stock": "Écart de stock important",
       "A5_customer": "Paiement client non affecté",
       "A5_supplier": "Surpaiement fournisseur",
-      "A6_cash_sale": "Encaissement espèces ≥ 20 000 DH (art. 193)"
+      "A6_cash_sale": "Encaissement espèces ≥ 20 000 DH (art. 193)",
+      "B1_bill": "Facture fournisseur au-dessus de votre limite",
+      "B2_expense": "Dépense au-dessus de votre limite",
+      "B3_payment": "Paiement fournisseur au-dessus de votre limite",
+      "B4_till": "Trop d’argent en caisse"
     },
     "actions": {
       "markSeen": "Vue",
@@ -2210,6 +2214,17 @@
     "selfOwnerNote": "Vous avez créé ou validé cette pièce : une note est obligatoire pour clôturer.",
     "checkRequested": "Demande de vérification envoyée.",
     "mutedDone": "Règle mise en sourdine pour cet élément.",
+    "own": {
+      "title": "Prévenez-moi au-dessus de…",
+      "help": "Chaque nuit, vous êtes prévenu de ce qui dépasse le montant choisi. Rien n’est bloqué. Laissez vide pour ne pas être prévenu.",
+      "off": "Vos limites servent dès que l’agent financier est activé.",
+      "none": "Pas de limite",
+      "wrong": "Écrivez un montant en DH, par exemple 5 000.",
+      "B1_bill": "Une facture fournisseur (DH TTC)",
+      "B2_expense": "Une dépense (DH TTC)",
+      "B3_payment": "Un paiement à un fournisseur (DH)",
+      "B4_till": "L’argent resté dans une caisse le soir (DH)"
+    },
     "settings": {
       "switchLabel": "Activer l’agent financier",
       "switchHelp": "Le code PIN est demandé à l’activation.",

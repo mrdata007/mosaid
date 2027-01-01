@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { aiCreditsStatus, inboxGet, inboxUpload, meCompany, mePermissions, planStatus, textChatStatus, voiceChatStatus } from '@erp/contract';
+import { moneyTaxSocial, aiCreditsStatus, inboxGet, inboxUpload, meCompany, mePermissions, planStatus, textChatStatus, voiceChatStatus } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -323,6 +323,26 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
     expect(transport.calls.some((c) => c.name === 'POST /v1/text-chat/message')).toBe(true);
   });
 
+  it('asks for cards, draws the one the answer names, and never sends its figures back with the next question', async () => {
+    const user = userEvent.setup();
+    const vat = { start: '2026-11-01', end: '2026-11-30', baseDate: '2026-12-31', period: 'monthly' as const, regime: 'debit' as const, estimate: '150077', rows: [], declaration: null };
+    const { transport } = renderInShell({
+      ops: baseOps({ extra: [fixture(moneyTaxSocial, { state: 'ready', today: '2026-12-31', vat, cnss: null })] }),
+      routes: { 'POST /v1/text-chat/message': { status: 200, body: { reply: 'Voici la TVA.', links: [], toolCount: 1, cards: [{ kind: 'vat' }] } } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const input = await screen.findByLabelText('Message à Mosaid IA');
+    await user.type(input, 'Ma TVA ?{Enter}');
+    const card = await screen.findByRole('region', { name: 'TVA de la période' });
+    await waitFor(() => expect(card).toHaveTextContent(/1.500,77/));
+    await user.type(input, 'Et ensuite ?{Enter}');
+    const sent = () => transport.calls.filter((c) => c.name === 'POST /v1/text-chat/message');
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[0]!.input).toMatchObject({ cards: true });
+    expect(sent()[1]!.input).toMatchObject({ history: [{ role: 'user', text: 'Ma TVA ?' }, { role: 'assistant', text: 'Voici la TVA.' }] });
+    expect(JSON.stringify(sent()[1]!.input)).not.toMatch(/500|150077/);
+  });
+
   it('uploads a file via inbox.upload and displays polled status from inbox.get (Lu with <bdi dir="ltr"> and Brouillon prêt)', async () => {
     const user = userEvent.setup();
     let getCount = 0;
@@ -631,7 +651,7 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), "C'est quoi ce devis ?{Enter}");
     await waitFor(() => expect(textCalls(transport)).toHaveLength(1));
     const body = textCalls(transport)[0]!.input as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['conversationId', 'history', 'language', 'message', 'page']);
+    expect(Object.keys(body).sort()).toEqual(['cards', 'conversationId', 'history', 'language', 'message', 'page']);
     expect(body.page).toEqual({ app: 'ventes', action: 'devis', recordId });
     // Nothing from the screen itself goes out.
     expect(JSON.stringify(body)).not.toContain('Record Page');

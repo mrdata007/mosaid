@@ -17,6 +17,8 @@ import {
   financeLettersLatest,
   financeLettersList,
   financeLettersMarkShared,
+  financeOwnRules,
+  financeOwnRuleSave,
   type FinanceAlert,
   type FinanceLetter,
 } from '@erp/contract';
@@ -60,7 +62,7 @@ const FINANCE_MANAGE_ANY = {
   anyOf: ['purchases.manage', 'sales.manage', 'expenses.confirm', 'cash.manage', 'stock.correct', 'payments.record', 'supplier_payments.record'],
 } as const;
 
-/** Builds all 15 public finance agent ops bound to the server's FINANCE_AGENT mode (off | test | on). */
+/** Builds all 17 public finance agent ops bound to the server's FINANCE_AGENT mode (off | test | on). */
 export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEntry[] {
   return [
     registerOp(financeAgentStatus, {
@@ -87,6 +89,21 @@ export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEn
     registerOp(financeAgentSettingsSave, {
       sql: `SELECT app.finance_agent_settings_save($1::smallint, $2, $3, $4::boolean, $5::smallint, $6) AS done`,
       params: (i) => [i.letterWeekday, i.vatRegime, i.vatPeriod, i.confirmVat, i.vatDeadlineDay ?? null, mode],
+      guard: 'owner',
+      map: ok,
+    }),
+
+    // 1639: the owner's own rules
+    registerOp(financeOwnRules, {
+      sql: `SELECT app.finance_own_rules($1) AS v`,
+      params: () => [mode],
+      guard: 'owner',
+      map: (rows) => rows[0]?.v as never,
+    }),
+
+    registerOp(financeOwnRuleSave, {
+      sql: `SELECT app.finance_own_rule_save($1, $2::bigint, $3) AS done`,
+      params: (i) => [i.rule, i.limitCentimes, mode],
       guard: 'owner',
       map: ok,
     }),

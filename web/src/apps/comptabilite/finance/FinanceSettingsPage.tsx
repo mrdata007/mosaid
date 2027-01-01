@@ -12,6 +12,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Availability } from './Availability';
+import { OwnRulesCard } from './OwnRulesCard';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../../api/query';
@@ -144,6 +145,8 @@ export function FinanceSettingsPage() {
           )}
         </div>
       </section>
+
+      <OwnRulesCard enabled={d.enabled} />
 
       <section className="mo-fin-card">
         <div className="mo-fin-field">

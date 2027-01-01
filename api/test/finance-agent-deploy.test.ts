@@ -35,6 +35,18 @@ describe('deploy: the finance agent', () => {
       expect(s).not.toMatch(new RegExp(`\\b${v}\\b`));
     }
   });
+  it('the api gets the same flag: without it no owner can switch the agent on (1636)', () => {
+    expect(code(service('api'))).toMatch(/^ {6}FINANCE_AGENT: \$\{FINANCE_AGENT:-off\}$/m);
+  });
+  it('the Deploy page has one choice for the flag and the timer together, and leaves both alone by default', () => {
+    const wf = file('.github/workflows/deploy.yml');
+    expect(wf).toMatch(/ {6}warnings:\n.*\n {8}type: choice\n {8}default: leave as it is\n/);
+    expect(wf).toContain('"${OFFLINE%% *}" "${WARNINGS%% *}" < /dev/null');
+    expect(wf).toContain('case "$WARNINGS" in on|off) bash deploy/mosaid.sh finance-agent-switch "$WARNINGS" ;; esac');
+    // written before install.sh, so that the containers start with it
+    expect(wf.indexOf('s/^FINANCE_AGENT=')).toBeLessThan(wf.indexOf('bash deploy/install.sh'));
+    expect(wf.indexOf('finance-agent-switch "$WARNINGS"')).toBeGreaterThan(wf.indexOf('bash deploy/install.sh'));
+  });
   it('mosaid.sh runs a one-off container of that service, not ops; has the timer switch', () => {
     const line = mosaid.split('\n').find((l) => /^\s+finance-agent\)/.test(l))!;
     expect(line).toMatch(/--profile finance-agent run --rm -T finance-agent "\$@"/);

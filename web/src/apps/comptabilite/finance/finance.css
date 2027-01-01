@@ -320,3 +320,8 @@
 @media (width >= 48em) {
   html[data-customer] .mo-fin-page.mo-fin-page { margin-inline: 0 auto; }
 }
+
+/* the owner's own limits (1639): air between the explanation and the first field */
+[data-own-rules] form {
+  margin-block-start: 14px;
+}

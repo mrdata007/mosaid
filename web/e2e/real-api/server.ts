@@ -20,7 +20,8 @@ import { makeContactRound } from '../../../api/src/contacts/worker.js';
 import { makeAssistantRound } from '../../../api/src/assistant-alerts/worker.js';
 import { alertKeys } from '../../../api/src/team-chat/alerts.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
-import { createTestDb } from '../../../db/src/testing.js';
+import { createTestDb, ledgerOn } from '../../../db/src/testing.js';
+import { approveInvoiceText, postInvoice, seedInvoicing, serviceLine } from '../../../db/test/fixtures/invoicing.js';
 
 // Ports, origin and state file can be moved so a worktree runs its own copy beside another one; the defaults are the
 // ones of playwright.real-api.config.ts. MOSAID_E2E_* (playwright.reco-api.config.ts) first, then E2E_* (imports.spec.ts).
@@ -193,14 +194,27 @@ createServer((req, res) => {
   }
   // the assistant's alerts (assistant-alerts.spec.ts): a company with something to look at, and one round of the server at a given time
   const round = /^\/assistant\/round\?at=([0-9TZ:.-]+)$/.exec(req.url ?? '');
-  if (req.method === 'POST' && (round || req.url === '/assistant/setup')) {
+  if (req.method === 'POST' && (round || req.url === '/assistant/setup' || req.url === '/assistant/night')) {
     (async () => {
       if (round)
         return makeAssistantRound({
-          pool: singleConnectionPool(t.db), keys: alertKeys(filesMasterKey)!, contact: 'https://mosaid.ma', now: () => new Date(round[1]!),
+          pool: singleConnectionPool(t.db), keys: alertKeys(filesMasterKey)!, contact: 'https://mosaid.ma', financeAgent: 'on', now: () => new Date(round[1]!),
           fetch: async (url) => (alertsSent.push(url), { status: 201 }),
         })();
+      // the night of the finance agent, for the companies that switched it on: 25 000 DH taken in cash the day before
+      if (req.url === '/assistant/night')
+        return t.asAdmin(async (q) => {
+          await q(`ALTER TABLE payments DISABLE TRIGGER payments_immutable`);
+          await q(`UPDATE payments p SET created_at = now() - interval '1 day' FROM companies c WHERE c.id = p.company_id AND c.name = 'Atlas Alertes E2E'`);
+          await q(`ALTER TABLE payments ENABLE TRIGGER payments_immutable`);
+          await q(`UPDATE finance_agent_settings SET enabled_at = now() - interval '2 days'`);
+          return q(`SELECT finance.run_alerts(s.company_id, app._casablanca_day(now()) - 1) AS r FROM finance_agent_settings s JOIN companies c ON c.id = s.company_id WHERE s.enabled AND c.name = 'Atlas Alertes E2E'`);
+        });
       const co = await seedCompany(t, 'Atlas Alertes E2E');
+      const { customer } = await seedPartners(t, co);
+      const as = { userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId };
+      const [box] = await t.asUser(as, (q) => q<{ id: string }>(`SELECT app.create_cash_register('Caisse', NULL)::text AS id`));
+      await t.asUser(as, (q) => q(`SELECT app.record_customer_payment($1, 'cash', 2500000, app.today() - 1, '{}'::jsonb, $2, '[]'::jsonb, NULL, NULL)`, [customer, box!.id]));
       const { wood } = await seedCatalog(t, co.companyId);
       await t.asAdmin(async (q) => {
         await q('UPDATE items SET min_qty_base = 5 WHERE id = $1', [wood]);
@@ -212,6 +226,91 @@ createServer((req, res) => {
       });
       const code = (who: 'owner' | 'worker') => adminEnrolment(t.db, { companyId: co.companyId, userId: co.userIds[who], isShop: false, label: `e2e alerts ${who}` });
       return { owner: await code('owner'), worker: await code('worker') };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
+  // the assistant's cards (assistant-cards.spec.ts): a site sold 10 000 DH HT with 7 500 DH of labour, 5 000 DH in the bank,
+  // 20 000 DH to pay in 20 days, last month's VAT; a second company without Finance
+  if (req.method === 'POST' && req.url === '/cards/setup') {
+    (async () => {
+      const c = await seedInvoicing(t, 'Atlas Cartes E2E');
+      const as = c.as('owner');
+      const one = async (sql: string, args: unknown[]) => (await t.asUser(as, (q) => q<{ v: string }>(sql, args)))[0]!.v;
+      await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'marches', weekly_money_brief = true, cost_basis = 'ht' WHERE id = $1`, [c.co.companyId]));
+      await one('SELECT app.set_cash_forecast(true)::text AS v', []);
+      await one('SELECT app.set_bank_balance(app.today(), 500000)::text AS v', []);
+      const [day] = await t.asAdmin((q) => q<{ month: string; sold: string; due: string }>(`SELECT (date_trunc('month', app.today()) - interval '1 month')::date::text AS month,
+        ((date_trunc('month', app.today()) - interval '1 month')::date + 9)::text AS sold, (app.today() + 40)::text AS due`));
+      await ledgerOn(t, c.co.companyId, day!.month);
+      await t.asAdmin((q) => q(`UPDATE ledger_settings SET vat_regime = 'debit', vat_period = 'monthly' WHERE company_id = $1`, [c.co.companyId]));
+      const site = await one(`SELECT app.create_chantier_once($1, NULL, 'Villa Anfa', NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS v`, [randomUUID()]);
+      await one(`SELECT app.create_chantier_once($1, NULL, 'Dépôt Salé', NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS v`, [randomUUID()]);
+      const invoice = await one('SELECT app.create_invoice_once($1, $2, $3::jsonb, $4, $5, NULL)::text AS v',
+        [randomUUID(), c.p.customer, JSON.stringify([serviceLine(1_200_000)]), day!.sold, day!.due]);
+      await approveInvoiceText(t, c, invoice);
+      await postInvoice(t, as, invoice);
+      await t.asAdmin(async (q) => {
+        await q('ALTER TABLE invoices DISABLE TRIGGER USER');
+        await q('UPDATE invoices SET project_id = $1 WHERE id = $2', [site, invoice]);
+        await q('ALTER TABLE invoices ENABLE TRIGGER USER');
+        await q(`INSERT INTO timesheet_lines (company_id, project_id, employee_id, work_date, minutes, hourly_cost_centimes, status, validated_by, validated_at, created_by)
+                 VALUES ($1, $2, $3, app.today(), 600, 75000, 'validated', $4, now(), $4)`, [c.co.companyId, site, c.prod.e1, as.userId]);
+      });
+      await one(`SELECT app.record_supplier_payment_once($1, $2, 'lcn', 2000000, app.today(), jsonb_build_object('number', 'LCN-7', 'bank_name', 'Test', 'due_date', app.today() + 20), NULL, '[]'::jsonb)::text AS v`,
+        [randomUUID(), c.p.supplier]);
+      const plain = await seedCompany(t, 'Sans Finance E2E');
+      await t.asAdmin((q) => q('UPDATE companies SET weekly_money_brief = false WHERE id = $1', [plain.companyId]));
+      const code = (companyId: string, userId: string) => adminEnrolment(t.db, { companyId, userId, isShop: false, label: 'e2e cards owner' });
+      return { owner: await code(c.co.companyId, as.userId), plain: await code(plain.companyId, plain.userIds.owner) };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
+  // learned habits (expense-habit.spec.ts): four receipts of one shop, two confirmed the same way; one of a shop never seen
+  if (req.method === 'POST' && req.url === '/habit/setup') {
+    (async () => {
+      const co = await seedCompany(t, 'Atlas Habitudes E2E');
+      const as = { userId: co.userIds.owner, companyId: co.companyId };
+      const one = async (sql: string, args: unknown[]) => (await t.asUser(as, (q) => q<{ v: string }>(sql, args)))[0]!.v;
+      await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'pro', weekly_money_brief = true WHERE id = $1`, [co.companyId]));
+      const category = await one(`SELECT app.create_expense_category('Carburant')::text AS v`, []);
+      await one(`SELECT app.create_expense_category('Repas')::text AS v`, []);
+      const till = await one(`SELECT app.create_cash_register_once($1, 'Caisse bureau')::text AS v`, [randomUUID()]);
+      await one(`SELECT app.post_cash_movement_once($1, $2, 'opening', 500000, app.today() - 20, NULL, NULL)::text AS v`, [randomUUID(), till]);
+      const receipt = async (shop: string, total: number) => {
+        const id = await one(`SELECT app.propose_expense($1, 'test/t.jpg', NULL, jsonb_build_object('total_centimes', $2::int, 'vat_centimes', 0, 'expense_date', app.today()::text))::text AS v`, [randomUUID(), total]);
+        // the reading itself (a photo, the AI) is tested in api/test/expense-receipt-confirm.test.ts
+        await t.asAdmin(async (q) => {
+          await q('SET LOCAL session_replication_role = replica');
+          await q(`INSERT INTO capture_results (company_id, item_id, mode, reading, status, target, approved, linked_expense_id, decided_by, decided_at)
+                   VALUES ($1, gen_random_uuid(), 'receipt', jsonb_build_object('mode', 'receipt', 'merchantName', $2::text), 'approved', 'expense', '{}'::jsonb, $3, $4, now())`, [co.companyId, shop, id, as.userId]);
+        });
+        return id;
+      };
+      for (const total of [30000, 28000]) {
+        await one('SELECT app.confirm_expense($1, $2::jsonb)::text AS v', [await receipt('STATION AFRIQUIA', total), JSON.stringify({ category_id: category, paid_from: 'cash', cash_register_id: till })]);
+      }
+      const known = await receipt('Station Afriquia', 25000);
+      const again = await receipt('station  afriquia', 26000);
+      const unknown = await receipt('Quincaillerie Atlas', 9000);
+      return { owner: await adminEnrolment(t.db, { companyId: co.companyId, userId: as.userId, isShop: false, label: 'e2e habit owner' }), known, again, unknown };
     })().then(
       (payload) => {
         res.setHeader('Content-Type', 'application/json');
@@ -352,6 +451,10 @@ const app = buildServer({
     webOrigins: [ORIGIN],
     // the installable app and the work without internet: only for their own spec (playwright.offline.config.ts)
     pwaMode: process.env.MOSAID_E2E_PWA === 'on' ? 'on' : 'off',
+    // the finance agent (0706, 1636): each company's owner still has to switch it on
+    financeAgent: 'on',
+    // the written assistant with its scripted model (nothing leaves this machine): each company still switches it on
+    textChat: 'fake',
     cookieSecure: false, // dev mode on loopback only (plain cookie names, still httpOnly + SameSite=Strict)
     // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
     filesMasterKey,

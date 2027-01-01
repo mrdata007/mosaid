@@ -8,9 +8,12 @@ import { phoneState } from '../pwa/push';
 import { ArrowRightIcon, ClockIcon, InvoiceIcon, LayersIcon, PaperclipIcon } from '../views/icons';
 import { BellIcon } from '../views/icons-shell';
 import { anyChoice } from './phone-alerts';
+import { WarnIcon } from './UsageMeter';
 
-/** The screens of the home tiles with the same figures (apps/accueil/logic.ts TARGETS; a test keeps them equal). */
+/** The screens of the home tiles with the same figures (apps/accueil/logic.ts TARGETS; a test keeps them equal), and the
+ *  finance agent's warnings (1636), first: they may be a mistake or a loss. */
 export const TODAY = [
+  ['warnings', '/a/comptabilite/alertes-finance', <WarnIcon key="i" />],
   ['late', '/a/comptabilite/factures?f=unpaid', <InvoiceIcon key="i" />],
   ['deadlines', '/a/marches/echeances', <ClockIcon key="i" />],
   ['stock', '/a/inventaire/reassort', <LayersIcon key="i" />],

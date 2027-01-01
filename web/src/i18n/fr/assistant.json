@@ -31,6 +31,7 @@
   "greeting": "Questions et analyses",
   "today": {
     "title": "À voir aujourd'hui",
+    "warnings": "Opérations à vérifier",
     "late": "Clients en retard de paiement",
     "stock": "Produits à commander",
     "papers": "Documents à renouveler",
@@ -42,7 +43,9 @@
     "debts": "Créances clients",
     "late": "Factures en retard",
     "lowStock": "Stock bas",
-    "monthSales": "Ventes de ce mois"
+    "monthSales": "Ventes de ce mois",
+    "futureCash": "Trésorerie à venir",
+    "vat": "TVA à déclarer"
   },
   "threadLabel": "Conversation avec Mosaid IA",
   "inputPlaceholder": "Écrivez votre question…",
@@ -163,5 +166,38 @@
     "manual": "La validation se fait dans la fiche de la facture.",
     "unavailable": "Cette proposition n’est plus disponible.",
     "new": "Autre demande"
+  },
+  "money": {
+    "title": {
+      "margins": "Marge",
+      "cash": "Trésorerie à venir",
+      "vat": "TVA de la période",
+      "report": "Rapport"
+    },
+    "open": "Voir le détail",
+    "closed": "Ces chiffres ne sont pas ouverts pour votre compte.",
+    "error": "Impossible de lire ces chiffres. Vérifiez votre connexion puis réessayez.",
+    "none": "Rien à afficher pour le moment.",
+    "pick": "Choisissez dans la liste.",
+    "notFound": "Nom introuvable. Choisissez dans la liste",
+    "more": "Le reste de la liste est dans le détail."
+  },
+  "report": {
+    "today": "Aujourd’hui",
+    "from": "Du",
+    "to": "au",
+    "since": "Depuis le",
+    "until": "Jusqu’au",
+    "always": "Depuis le début",
+    "by": "Regrouper par",
+    "unknown": "Non précisé",
+    "empty": "Rien sur cette période.",
+    "total": "Total TTC",
+    "ht": "Total HT",
+    "owed": "Total dû",
+    "late": "Dont en retard",
+    "more_one": "Et {{count}} autre ligne, dans le fichier.",
+    "more_many": "Et {{count}} autres lignes, dans le fichier.",
+    "more_other": "Et {{count}} autres lignes, dans le fichier."
   }
 }

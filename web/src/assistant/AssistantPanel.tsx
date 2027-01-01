@@ -7,7 +7,7 @@ import '../i18n/ns/assistant';
 import '../i18n/ns/accueil';
 import '../i18n/ns/views';
 
-import { agentThreadsList, aiCreditsStatus, TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
+import { agentThreadsList, aiCreditsStatus, moneyDirectorAccess, TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Fragment,
@@ -46,6 +46,7 @@ import { pageContext } from './page-context';
 import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
 import { useAiGate, useAiGateClosed } from '../terms/ai-gate';
 import { sectionHref } from '../apps/parametres/sections';
+import { MoneyCard } from './MoneyCard';
 import { Today } from './Today';
 import { UsageMeter } from './UsageMeter';
 import { showsUsage, textBlock } from './text-reason';
@@ -61,8 +62,10 @@ const COMPOSER_MAX_PX = 6 * 24;
 /** A visual viewport shorter than the layout one by more than this = the on-screen keyboard is open. */
 const KEYBOARD_MIN_PX = 80;
 
-const promptIcons = { debts: <InvoiceIcon />, late: <ClockIcon />, lowStock: <LayersIcon />, monthSales: <BarChartIcon /> };
+const promptIcons = { debts: <InvoiceIcon />, late: <ClockIcon />, lowStock: <LayersIcon />, monthSales: <BarChartIcon />, futureCash: <BarChartIcon />, vat: <InvoiceIcon /> };
 export const SUGGESTION_KEYS = ['debts', 'late', 'lowStock', 'monthSales'] as const;
+/** Offered only to a person whose Finance pages show these figures (money.director_access): the cards read the same ones. */
+const CARD_SUGGESTIONS = [['futureCash', 'cash'], ['vat', 'taxSocial']] as const;
 
 const VOICE_MASCOT: Record<Phase, MascotState> = {
   idle: 'idle',
@@ -468,6 +471,8 @@ export default function AssistantPanel({
   // reads 100 % at once, before the refreshed status arrives: the bar must match the wall people hit. It is never
   // drawn for another reason (AI text not accepted, switch off, role, unavailable): no false "100 %".
   const usage = textStatus?.usage;
+  // The shell's own read, from the cache (shell/context.tsx); the window is drawn outside the part that holds it.
+  const finance = useOp(moneyDirectorAccess, { includeTaxSocial: true }, { enabled: textEnabled && items.length === 0, retry: false }).data;
   const canReadCredits = Boolean(textStatus?.available && textStatus.on && textStatus.allowed) && showsUsage(block);
   const balance = useOp(aiCreditsStatus, {}, { enabled: canReadCredits, retry: false });
   const credits = canReadCredits ? balance.data : undefined;
@@ -603,6 +608,7 @@ export default function AssistantPanel({
             message,
             language: currentLanguage(),
             history,
+            cards: true,
             ...(page ? { page } : {}),
           }),
         TextChatMessageAnswer,
@@ -614,6 +620,7 @@ export default function AssistantPanel({
         role: 'assistant',
         text: answer.reply,
         links: answer.links,
+        ...(answer.cards ? { cards: answer.cards } : {}),
       });
     } catch (err) {
       if (err instanceof ApiFailure && err.status === 402 && err.code === 'AI_CREDITS_EXHAUSTED') {
@@ -765,7 +772,7 @@ export default function AssistantPanel({
             <p className="mo-asst-empty__hint">{t('welcome')}</p>
             {textEnabled && (
               <div className="mo-asst-suggestions" role="group" aria-label={t('suggestionsLabel')}>
-                {SUGGESTION_KEYS.map((k) => (
+                {[...SUGGESTION_KEYS, ...CARD_SUGGESTIONS.filter(([, page]) => finance?.enabled && finance[page]).map(([k]) => k)].map((k) => (
                   <button
                     key={k}
                     type="button"
@@ -814,6 +821,7 @@ export default function AssistantPanel({
                 <p className="mo-asst-msg__text">
                   <FormattedText text={item.text} rtl={currentLanguage() === 'ar'} />
                 </p>
+                {item.cards?.map((c, i) => <MoneyCard key={i} card={c} onLink={handleLinkClick} />)}
                 {item.links && item.links.length > 0 && (
                   <div className="mo-asst-msg__links">
                     {item.links.map((l) => (

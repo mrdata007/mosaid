@@ -23,6 +23,14 @@ on:
           - 'on'
           - 'off'
           - kill
+      warnings:
+        description: 'Nightly warnings on odd entries on the server (FINANCE_AGENT and its timer, no AI, docs/assistant-alerts.md). Each company still has its own switch'
+        type: choice
+        default: leave as it is
+        options:
+          - leave as it is
+          - 'on'
+          - 'off'
 
 concurrency:
   group: deploy-production
@@ -72,6 +80,7 @@ jobs:
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
           OFFLINE: ${{ inputs.offline }}
+          WARNINGS: ${{ inputs.warnings }}
         # The script goes up as a file and runs with stdin closed: fed through `bash -s`, the first
         # docker command read the rest of the script as its own input, so switch/install/checks never
         # ran and the step still passed (2026-11-22). The final marker line proves the script finished.
@@ -80,6 +89,7 @@ jobs:
           set -euo pipefail
           H="$1"
           OFFLINE="${2:-}"
+          WARNINGS="${3:-}"
           cd /opt/mosaid-src && bash deploy/mosaid.sh backup | tail -1
           mkdir -p /opt/_old
           mv /opt/mosaid-src "/opt/_old/mosaid-src-before-$H-$(date +%s)"
@@ -91,15 +101,23 @@ jobs:
               if grep -q '^PWA_MODE=' "$E"; then sed -i "s/^PWA_MODE=.*/PWA_MODE=$OFFLINE/" "$E"
               else [ -z "$(tail -c 1 "$E")" ] || echo >> "$E"; echo "PWA_MODE=$OFFLINE" >> "$E"; fi ;;
           esac
+          case "$WARNINGS" in
+            on|off)
+              E=/etc/mosaid/mosaid.env
+              if grep -q '^FINANCE_AGENT=' "$E"; then sed -i "s/^FINANCE_AGENT=.*/FINANCE_AGENT=$WARNINGS/" "$E"
+              else [ -z "$(tail -c 1 "$E")" ] || echo >> "$E"; echo "FINANCE_AGENT=$WARNINGS" >> "$E"; fi ;;
+          esac
           bash deploy/install.sh > "/root/install-$H.log" 2>&1 || { echo "install failed, see /root/install-$H.log"; tail -30 "/root/install-$H.log"; exit 1; }
           docker compose -p mosaid ps --format '{{.Service}} {{.Status}}'
           echo "Work without internet on the server: $(docker compose -p mosaid exec -T api printenv PWA_MODE < /dev/null)"
+          case "$WARNINGS" in on|off) bash deploy/mosaid.sh finance-agent-switch "$WARNINGS" ;; esac
+          echo "Warnings on odd entries on the server: $(docker compose -p mosaid exec -T api printenv FINANCE_AGENT < /dev/null)"
           MOSAID_ENV_FILE=/etc/mosaid/mosaid.env bash deploy/mosaid.sh smoke | tail -25
           bash deploy/mosaid.sh backup | tail -1
           echo "DEPLOY-FINISHED $H"
           REMOTE
           scp -i ~/.ssh/deploy -o BatchMode=yes "deploy-$H.sh" "root@$HOST:/opt/deploy-$H.sh"
-          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" bash "/opt/deploy-$H.sh" "$H" "${OFFLINE%% *}" < /dev/null | tee remote.log
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" bash "/opt/deploy-$H.sh" "$H" "${OFFLINE%% *}" "${WARNINGS%% *}" < /dev/null | tee remote.log
           grep -qx "DEPLOY-FINISHED $H" remote.log || { echo "The remote script did not finish."; exit 1; }
       - name: Clean up the key
         if: always()

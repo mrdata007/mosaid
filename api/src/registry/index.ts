@@ -12,6 +12,7 @@ import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
 import { AI_ENTRIES, AI_INTERNAL_ENTRIES } from './ai.js';
 import { ANALYSIS_ENTRIES } from './analysis.js';
+import { SENTENCE_REPORT_ENTRIES } from './sentence-reports.js';
 import { ATTENDANCE_ENTRIES } from './attendance.js';
 import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
 import { CATALOG_ENTRIES } from './catalog.js';
@@ -125,6 +126,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...SALES_ENTRIES,
   ...INVOICING_ENTRIES,
   ...ANALYSIS_ENTRIES,
+  ...SENTENCE_REPORT_ENTRIES,
   ...CHATTER_ENTRIES,
   ...ACCOUNTING_ENTRIES,
   ...MONEY_ENTRIES,

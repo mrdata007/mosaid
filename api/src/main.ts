@@ -141,7 +141,7 @@ console.log(`activation_sender: ${stopActivationSender ? 'on' : 'off'}`);
 
 // 1634: the assistant's alerts on the phones that asked for them (no key pair without the files master key: off).
 const assistantKeys = alertKeys(config.filesMasterKey ?? null);
-const stopAssistantAlerts = assistantKeys ? startAssistantAlerts({ pool: db, keys: assistantKeys, contact: 'https://mosaid.ma', log: app.log }) : null;
+const stopAssistantAlerts = assistantKeys ? startAssistantAlerts({ pool: db, keys: assistantKeys, financeAgent: config.financeAgent ?? 'off', contact: 'https://mosaid.ma', log: app.log }) : null;
 console.log(`assistant_alerts: ${stopAssistantAlerts ? 'on' : 'off'}`);
 
 // 1635: the Google contacts of the people who connected them (GOOGLE_CONTACTS; needs the files master key), and, always, the

@@ -273,8 +273,9 @@ test('375 px phone: header launcher only; small floating window over the page, F
   await walkStates(page, panel, 'phone-fr', FR);
   // The question carried the page (route ids only), nothing else from the screen.
   const sent = messageBodies(seen)[0]!;
+  // (`cards`: a fixed "this panel can draw cards", no figure.)
   expect(sent.page).toEqual({ app: 'ventes', action: 'devis' });
-  expect(Object.keys(sent).sort()).toEqual(['conversationId', 'history', 'language', 'message', 'page']);
+  expect(Object.keys(sent).sort()).toEqual(['cards', 'conversationId', 'history', 'language', 'message', 'page']);
 
   // Baseline: the conversation (answer + file card + voice line), composer back to text.
   await page.mouse.move(0, 0);
