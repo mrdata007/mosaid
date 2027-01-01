@@ -1467,15 +1467,25 @@ html[data-customer][dir='rtl'] {
   }
 }
 
-/* ---- Buttons are flat: one place, shared by every .o-btn and the round header controls. ---- */
+/* ---- Buttons are raised: a solid edge under the button, and a press pushes it down onto that edge (Boss, 2026-12-31).
+   One place, shared by every .o-btn, the sign-in and capture buttons and the header controls. A new variant only sets
+   --btn-edge. The edge is a shadow, so no button changes size. ---- */
 html[data-customer] {
   --btn-danger: #c81e3a;
   --btn-danger-hover: #a8152f;
+  --btn-lift: 3px;
+  --btn-edge: #b9bacb;
+  --btn-edge-primary: #1b1283;
+  --btn-edge-danger: #7d0f23;
   --btn-ease: 90ms ease-out;
 }
 html[data-customer][data-theme='dark'] {
   --btn-danger: #c4283f;
   --btn-danger-hover: #9f1a2f;
+  --btn-edge: #5f5e74;
+  /* on a dark page a darker edge disappears: the edge is the lit side */
+  --btn-edge-primary: #8d84f7;
+  --btn-edge-danger: #ef8a9b;
 }
 
 html[data-customer] .o-btn--primary,
@@ -1500,8 +1510,32 @@ html[data-customer] .o-btn--outline {
   border-color: var(--design-accent);
   color: var(--design-selected-ink);
 }
-html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button) {
-  transition: box-shadow var(--btn-ease), background-color var(--btn-ease);
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button, .mo-auth__submit, .mo-auth__secondary, .mo-cap__btn) {
+  transition: box-shadow var(--btn-ease), translate var(--btn-ease), background-color var(--btn-ease);
+}
+html[data-customer] :is(.o-btn--primary, .mo-auth__submit, .mo-cap__btn--primary) { --btn-edge: var(--btn-edge-primary); }
+html[data-customer] .o-btn--danger { --btn-edge: var(--btn-edge-danger); }
+html[data-customer] .o-btn--outline { --btn-edge: var(--design-accent); }
+html[data-customer] :is(.o-btn--primary, .o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .o-btn--danger, .o-cp__gear, .o-date__btn,
+    .o-bureau-filterbar__toggle[data-end], .design-header :is(.o-navbar__item, .o-assistant-shortcut),
+    .mo-auth__submit, .mo-auth__secondary, .mo-cap__btn):not(:disabled, [aria-disabled='true'], .o-switcher__btn) {
+  box-shadow: 0 var(--btn-lift) 0 var(--btn-edge);
+  &:active {
+    translate: 0 2px;
+    box-shadow: 0 1px 0 var(--btn-edge);
+  }
+  /* the strip the button leaves when it goes down still belongs to it: a press on its top edge is never lost */
+  &:active::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0 auto;
+    block-size: 4px;
+  }
+  /* an open menu button or a switched-on button stays down */
+  &:is([aria-expanded='true'], [aria-pressed='true']) {
+    translate: 0 2px;
+    box-shadow: 0 1px 0 var(--btn-edge);
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   html[data-customer] :is(.o-btn--primary, .o-btn--danger):hover:not(:disabled, [aria-disabled='true']) {
@@ -1515,13 +1549,19 @@ html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, 
     border-color: var(--design-edge);
   }
 }
-/* text links stay flat */
+/* on a phone the gear is a bare icon outside a list: nothing to raise */
+@media (width < 48em) {
+  html[data-customer] .o-cp__gear:not([data-bureau='list'] *) { --btn-edge: transparent; }
+}
+/* previous / next are one piece: the half with nowhere to go keeps a pale edge */
+html[data-customer] .o-pager__btn:disabled { box-shadow: 0 var(--btn-lift) 0 var(--design-rule); }
+/* text links have no edge */
 html[data-customer] .o-btn--link {
   background: none;
   border-color: transparent;
 }
 /* keep the visible keyboard ring */
-html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):focus-visible {
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button, .mo-auth__submit, .mo-auth__secondary, .mo-cap__btn):focus-visible:not(#_) {
   box-shadow: var(--o-focus);
 }
 
@@ -1538,7 +1578,7 @@ html[data-customer] .design-ranges button[aria-pressed='true'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button) {
+  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button, .mo-auth__submit, .mo-auth__secondary, .mo-cap__btn) {
     transition: none;
   }
 }

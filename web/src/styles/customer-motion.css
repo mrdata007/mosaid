@@ -46,8 +46,7 @@
   }
 
   [data-customer] :is(.design-destinations a, .design-rail-foot a, .design-rail-foot button,
-      .design-brand button, .o-menu__item, .o-notebook__tab, .mo-faces__tile, .mo-auth__submit,
-      .mo-auth__secondary, .o-list__row, .o-dragboard__column) {
+      .design-brand button, .o-menu__item, .o-notebook__tab, .mo-faces__tile, .o-list__row, .o-dragboard__column) {
     transition-property: background-color, border-color, color;
     transition-duration: var(--mo-fast);
     transition-timing-function: var(--mo-ease);
