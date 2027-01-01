@@ -111,7 +111,7 @@ beforeAll(async () => {
   payYear = y;
   payMonth = m;
   await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
-                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from IN ('2026-01-01', '2027-01-01')`);
 }, 180_000);
 
 afterAll(async () => {
