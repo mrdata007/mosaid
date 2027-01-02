@@ -1577,6 +1577,8 @@ const BODIES: Record<string, () => Promise<object>> = {
     clientEventId: randomUUID(), runId: randomUUID(), kind: 'wages', method: 'virement', paidOn: '2026-03-31',
     amountCentimes: 100000, bankAccountId: null, cashRegisterId: null, reference: null, note: null,
   }),
+  // 1641: an unknown payment answers not_found (owner only, PIN)
+  'payroll.run_payment_cancel': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), reason: 'Erreur fictive' }),
   'payroll.transfer_batches_list': async () => ({ runId: randomUUID() }),
   // 1171 (P1-12): an unknown file answers not_found (owner only, PIN)
   'payroll.transfer_batch_void': async () => ({ clientEventId: randomUUID(), batchId: randomUUID(), reason: 'Erreur fictive' }),

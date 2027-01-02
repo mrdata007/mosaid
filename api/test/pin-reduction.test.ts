@@ -36,7 +36,7 @@ const PIN_DECISIONS: Readonly<Record<string, Decision>> = {
   'payments.release_allocation': 'DROP', 'supplier_payments.release_allocation': 'DROP', 'expenses.confirm': 'AMOUNT', 'expenses.reject': 'DROP',
   'expenses.cancel': 'KEEP', 'company.set_construction_pack': 'DROP', 'checks.decide_company_legal': 'KEEP',
   'payroll.occasional_payee_rib_set': 'KEEP', 'payroll.occasional_confirm': 'KEEP', 'payroll.occasional_reverse': 'KEEP', 'payroll.rib_set': 'KEEP',
-  'payroll.run_post': 'KEEP', 'payroll.run_reverse': 'KEEP', 'payroll.advance_give': 'AMOUNT', 'payroll.run_pay': 'KEEP',
+  'payroll.run_post': 'KEEP', 'payroll.run_reverse': 'KEEP', 'payroll.advance_give': 'AMOUNT', 'payroll.run_pay': 'KEEP', 'payroll.run_payment_cancel': 'KEEP',
   'payroll.transfer_batch_void': 'KEEP', 'people.create': 'KEEP5m', 'people.create_shop': 'KEEP5m', 'people.set_active': 'KEEP5m',
   'people.set_role': 'KEEP5m', 'people.reset_pin': 'KEEP5m', 'people.unlock': 'KEEP5m', 'people.unlock_now': 'KEEP5m',
   'people.unlock_password': 'KEEP5m', 'recovery.set_channel': 'KEEP5m', 'recovery.set_email': 'KEEP5m', 'people.rename': 'DROP',
@@ -67,14 +67,14 @@ const names = (d: Decision | Decision[]) =>
   Object.entries(PIN_DECISIONS).filter(([, v]) => (Array.isArray(d) ? d.includes(v) : v === d)).map(([k]) => k).sort();
 
 describe('the PIN list (one table, both ways)', () => {
-  it('counts: 148 = KEEP 83 (80 always, 23 of them the 5-minute account PIN, + 3 WHEN) / DROP 44 / AMOUNT 18 / ONCE 3', () => {
+  it('counts: 149 = KEEP 84 (81 always, 23 of them the 5-minute account PIN, + 3 WHEN) / DROP 44 / AMOUNT 18 / ONCE 3', () => {
     const count = (d: Decision) => names(d).length;
-    expect(Object.keys(PIN_DECISIONS)).toHaveLength(148);
+    expect(Object.keys(PIN_DECISIONS)).toHaveLength(149);
     expect({ keep: count('KEEP') + count('KEEP5m') + count('WHEN'), always: count('KEEP') + count('KEEP5m'), fiveMin: count('KEEP5m'),
       when: count('WHEN'), drop: count('DROP'), amount: count('AMOUNT'), once: count('ONCE') })
-      .toEqual({ keep: 83, always: 80, fiveMin: 23, when: 3, drop: 44, amount: 18, once: 3 });
-    // the review's 142 (82 / 44 / 13 / 3) + ai_drafts.accept_transfer
-    expect(count('KEEP') + count('KEEP5m') + count('WHEN') - 1).toBe(82);
+      .toEqual({ keep: 84, always: 81, fiveMin: 23, when: 3, drop: 44, amount: 18, once: 3 });
+    // the review's 142 (82 / 44 / 13 / 3) + ai_drafts.accept_transfer, payroll.run_payment_cancel (1641)
+    expect(count('KEEP') + count('KEEP5m') + count('WHEN') - 2).toBe(82);
   });
 
   it('every registry op with a PIN (stepUp or pinGate) is on the list, and every op on the list exists', () => {

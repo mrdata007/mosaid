@@ -262,14 +262,14 @@ it('C7: the payslip op, table, function, PDF route and renderer are payroll name
 it('C8: the transfer/payment/advance ops, tables, functions, routes and receipt renderer are payroll names and not model files', () => {
   for (const text of [
     'payroll.payment_sources', 'payroll.advances_list', 'payroll.advance_get', 'payroll.advance_give',
-    'payroll.run_payments_list', 'payroll.run_pay', 'payroll.transfer_batches_list',
+    'payroll.run_payments_list', 'payroll.run_pay', 'payroll.run_payment_cancel', 'payroll.transfer_batches_list',
     'payroll._transfer_data', 'payroll._transfer_batch_record',
     'public.pay_run_payments', 'public.payroll_transfer_batches', 'public.salary_advances',
     'public.salary_advance_recoveries', 'public.ledger_payroll_settlement_events',
     'FROM pay_run_payments', 'FROM payroll_transfer_batches', 'FROM salary_advance_recoveries',
     'FROM ledger_payroll_settlement_events',
     'app.salary_advance_give_once($1)', 'app.salary_advances_list($1)', 'app.salary_advance_get($1)',
-    'app.payroll_run_pay_once($1)', 'app.payroll_run_payments_list($1)', 'app.payroll_payment_sources()',
+    'app.payroll_run_payment_cancel_once($1, $2, $3)', 'app.payroll_run_pay_once($1)', 'app.payroll_run_payments_list($1)', 'app.payroll_payment_sources()',
     'app._payroll_run_transfer_data($1, $2)', 'app._payroll_transfer_batch_record($1)', 'app.payroll_transfer_batches_list($1)',
     "'/v1/payroll/runs/:id/transfer-file'", "'/v1/payroll/advances/:id/pdf'", 'renderAdvanceReceiptPdf(a)',
     // 1171 (P1-12): the void of an exported transfer file

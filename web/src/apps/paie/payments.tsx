@@ -6,6 +6,7 @@ import {
   payrollAdvancesList,
   payrollPaymentSources,
   payrollRunPay,
+  payrollRunPaymentCancel,
   payrollRunPaymentsList,
   payrollTransferBatchesList,
   payrollTransferBatchVoid,
@@ -535,6 +536,51 @@ export function VoidTransferDialog({ batchId, onClose }: { batchId: string; onCl
   );
 }
 
+/** 1641: the owner cancels a wrong payment (a reason; the PIN comes with the op). */
+function CancelPaymentDialog({ payment, onClose }: { payment: PaymentsSummary['payments'][number]; onClose: () => void }) {
+  const { t } = useTranslation('paie');
+  const id = useId();
+  const client = useApiClient();
+  const eventFor = useEventFor();
+  const write = useWrite();
+  const [reason, setReason] = useState('');
+
+  function submit() {
+    const body = { paymentId: payment.id, reason: reason.trim() };
+    if (!body.reason) return;
+    void write.run(
+      () => client.callOp(payrollRunPaymentCancel, { ...body, clientEventId: eventFor(body) }),
+      t('payments.undone'),
+      onClose,
+    );
+  }
+
+  return (
+    <Dialog
+      title={t('payments.undo')}
+      onClose={onClose}
+      buttons={[
+        { label: t('payments.undo'), destructive: true, disabled: write.busy || reason.trim() === '', onClick: submit },
+        { label: t('payments.undoClose'), disabled: write.busy, onClick: onClose },
+      ]}
+    >
+      <div className="o-pa-form">
+        <p className="o-pa-chips">
+          <span>{t(`payments.kinds.${payment.kind}`)}</span>
+          <span>{formatDateValue(payment.paidOn)}</span>
+          <strong><Money centimes={payment.amountCentimes} /></strong>
+        </p>
+        <p className="o-pa-note" data-tone="warning">{t(payment.method === 'especes' ? 'payments.undoHelpCash' : 'payments.undoHelp')}</p>
+        <div className="o-pa-field">
+          <label className="o-field__label" htmlFor={`${id}-reason`}>{t('payments.undoReason')}</label>
+          <textarea id={`${id}-reason`} className="o-field__input" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+        <RefusalLine code={write.refusal} />
+      </div>
+    </Dialog>
+  );
+}
+
 export function PostedRunSettlements({ run }: { run: Run }) {
   const { t } = useTranslation('paie');
   const granted = usePermissions();
@@ -547,6 +593,7 @@ export function PostedRunSettlements({ run }: { run: Run }) {
   const [showTransfer, setShowTransfer] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
   const [voidBatch, setVoidBatch] = useState<string | null>(null);
+  const [undo, setUndo] = useState<PaymentsSummary['payments'][number] | null>(null);
 
   const summary = paymentsQ.data;
   const rows: PaymentKind[] = summary && summary.totals.cimr.dueCentimes > 0
@@ -594,7 +641,7 @@ export function PostedRunSettlements({ run }: { run: Run }) {
       {summary && (
         <section className="o-pa-card" aria-labelledby="pa-pay-history">
           <h3 id="pa-pay-history" className="o-pa-card__title">{t('payments.historyTitle')}</h3>
-          {summary.payments.length === 0 ? (
+          {summary.payments.length + summary.cancelled.length === 0 ? (
             <p className="o-pa-help">{t('payments.none')}</p>
           ) : (
             <ul className="o-pa-change-list">
@@ -609,11 +656,28 @@ export function PostedRunSettlements({ run }: { run: Run }) {
                         <span>{methodInfo}</span>
                       </span>
                       {sourceInfo && <span className="o-pa-row__detail">{sourceInfo}</span>}
+                      {isOwner && canPay && (
+                        <button type="button" className="o-btn o-btn--secondary" onClick={() => setUndo(p)}>
+                          {t('payments.undo')}
+                        </button>
+                      )}
                     </span>
                     <span className="o-pa-row__amount"><Money centimes={p.amountCentimes} /></span>
                   </li>
                 );
               })}
+              {summary.cancelled.map((p) => (
+                <li key={p.id} className="o-pa-row">
+                  <span className="o-pa-row__label">
+                    <span className="o-pa-chips">
+                      <Chip tone="neutral">{t('payments.undoneChip')}</Chip>
+                      <span>{[t(`payments.kinds.${p.kind}`), formatDateValue(p.paidOn), t(`payments.methods.${p.method}`)].join(' · ')}</span>
+                    </span>
+                    <span className="o-pa-row__detail">{t('payments.undoneLine', { reason: p.cancelReason })}</span>
+                  </span>
+                  <span className="o-pa-row__amount"><s><Money centimes={p.amountCentimes} /></s></span>
+                </li>
+              ))}
             </ul>
           )}
         </section>
@@ -654,6 +718,7 @@ export function PostedRunSettlements({ run }: { run: Run }) {
 
       {showTransfer && <TransferFileDialog runId={run.id} onClose={() => setShowTransfer(false)} />}
       {showPayment && <RecordPaymentDialog runId={run.id} summary={summary} onClose={() => setShowPayment(false)} />}
+      {undo && <CancelPaymentDialog payment={undo} onClose={() => setUndo(null)} />}
       {voidBatch && <VoidTransferDialog batchId={voidBatch} onClose={() => setVoidBatch(null)} />}
     </div>
   );

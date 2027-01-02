@@ -529,7 +529,9 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
   // Only public rule names and the payroll month belong in a support draft.
   const subject = t('controle.reviewSubject', { period });
   const body = t('controle.reviewMessage', { period, rules: rules.join('\n') });
-  const peopleBlocked = run.people.filter((p) => p.excludedReason === null && blockingOf(p.warnings).length > 0);
+  // A payslip of 0 DH blocks nothing, but it is said here too: this is where the run is approved.
+  const pointsOf = (p: Person) => [...blockingOf(p.warnings), ...p.warnings.filter((w) => !w.blocking && w.code === 'no_time_counted')];
+  const peopleWithPoints = run.people.filter((p) => p.excludedReason === null && pointsOf(p).length > 0);
   function check() {
     const body = { runId: run.id };
     void write.run(() => client.callOp(payrollRunCheck, { ...body, clientEventId: eventFor(body) }), t('controle.done'), () => undefined);
@@ -553,18 +555,18 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
           )}
         </section>
       )}
-      {(!unverified.length || otherWarnings.length > 0 || peopleBlocked.length > 0) && (
+      {(!unverified.length || otherWarnings.length > 0 || peopleWithPoints.length > 0) && (
       <section className="o-pa-card" aria-labelledby="pa-blocking">
         <h3 id="pa-blocking" className="o-pa-card__title">
           {t('controle.points')}
         </h3>
         {run.warnings.length === 0 ? <p className="o-pa-help">{t('controle.noPoints')}</p> : <WarningList warnings={otherWarnings} scope="run" />}
-        {peopleBlocked.length > 0 && (
+        {peopleWithPoints.length > 0 && (
           <ul className="o-pa-blocked-people">
-            {peopleBlocked.map((p) => (
+            {peopleWithPoints.map((p) => (
               <li key={p.id}>
                 <Link to={personTo(p)}>{p.displayName}</Link>
-                <WarningList warnings={blockingOf(p.warnings)} />
+                <WarningList warnings={pointsOf(p)} />
               </li>
             ))}
           </ul>
