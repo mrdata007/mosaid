@@ -51,6 +51,8 @@
   --mo-danger: #C81E3A;        /* shape fill + text on white = 5.67:1 */
   --mo-danger-ink: #9E1029;    /* text on danger-bg = 6.91:1 */
   --mo-danger-bg: #FDE6EA;
+  --mo-final-ink: #7B2468;     /* « Irréversible » mark (notes/fold-notes.css): text on final-bg = 7.7:1 */
+  --mo-final-bg: #F8EAF4;
   --mo-info: var(--mo-indigo);
   --mo-info-ink: var(--mo-indigo-press);
   --mo-info-bg: var(--mo-indigo-100);

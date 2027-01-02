@@ -192,6 +192,8 @@ html[data-customer][data-theme='dark'] {
   --mo-danger: #fb7185;
   --mo-danger-ink: #ffb4c0;
   --mo-danger-bg: #482432;
+  --mo-final-ink: #f0a8dd;
+  --mo-final-bg: #3c1f36;
   --mo-info: #a49dfb;
   /* indigo draft: ink on tint 6.95:1, on sheet 7.03, on inset 6.17; ink against the document fill 5.27 */
   --mo-draft: #2e2873;

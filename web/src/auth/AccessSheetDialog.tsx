@@ -165,11 +165,11 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
           <p>{t('accessSheet.until', { date: sheetUntil(sheet.expiresAt) })}</p>
           <p>{t('accessSheet.once')}</p>
         </div>
-        <p className="o-settings__desc mo-sheet__warn" role="note">
+        <p className="o-settings__desc mo-sheet__warn" role="note" data-written>
           {t('accessSheet.shownOnce')}
         </p>
         {copyFailed && (
-          <p className="o-field__error" role="alert">
+          <p className="o-field__error" role="alert" data-written>
             {t('accessSheet.copyByHandNote')}
           </p>
         )}

@@ -284,6 +284,19 @@ Component rules:
 
 ---
 
+### Folded messages (`web/src/notes`, owner 2027-01-02)
+
+Explanations, warnings and errors on signed-in screens sit behind a small mark that opens on tap. A script does it from the page, so a new screen gets it without any code. Write the sentence in the translations as usual.
+
+| Mark | When |
+|---|---|
+| « i » | a full sentence the app wrote that explains something |
+| « Attention » (orange) | a warning box, or why a button is switched off (`aria-describedby` on the button) |
+| « Irréversible » (plum) | it cannot be undone (French and Arabic wording lists in `fold-notes.ts`; check a new one with its test) |
+| « Erreur » (red) | an error box, or the text of a field marked wrong |
+
+Written out always: questions, anything a person typed, headings, buttons, labels, table cells, « nothing yet » and other state lines, the trial and offline strips, sign-in, consent. To keep one more message written out, put `data-written` on it. The screen tests build with `--mode written` (no marks).
+
 ## 6. Arabic and RTL
 
 ### 6.1 Mirroring

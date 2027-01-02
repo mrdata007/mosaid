@@ -33,6 +33,12 @@ if (!showStubs()) {
   document.documentElement.dataset.customer = '';
   startAppearance();
   captureInstallPrompt(); // the browser's install prompt can fire before the install guide is opened
+  // Explanations and warnings fold behind a small mark; loaded on its own so the first screen is not heavier.
+  // The « written » build of the screen tests leaves them written out, so the tests read the screens
+  // (a test that wants the marks there sets window.mosaidNotes = 'fold' before the app starts).
+  if (import.meta.env.MODE !== 'written' || (window as { mosaidNotes?: string }).mosaidNotes === 'fold') {
+    void import('./notes/fold-notes').then((m) => m.startFoldingNotes(i18n));
+  }
 }
 
 // On a direct dashboard link the static view can download while the session and permissions resolve.

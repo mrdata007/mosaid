@@ -1,0 +1,138 @@
+/* The small marks that folded messages hide behind (fold-notes.ts). Closed: only the mark. Open: the mark and the text
+   on a soft tinted panel. Explanations keep the app's « i » (InfoHint), warnings the orange triangle, errors the red
+   square (DESIGN.md 3.2), « can't be undone » a plum padlock. */
+html[data-customer] [data-fold] {
+  --note-ink: var(--mo-muted);
+  --note-tint: var(--mo-surface);
+  --note-line: color-mix(in srgb, var(--note-ink) 30%, transparent);
+}
+html[data-customer] [data-fold="warn"] { --note-ink: var(--mo-warn-ink); --note-tint: var(--mo-warn-bg); --note-line: color-mix(in srgb, var(--mo-warn-ink) 35%, transparent); }
+html[data-customer] [data-fold="final"] { --note-ink: var(--mo-final-ink); --note-tint: var(--mo-final-bg); --note-line: color-mix(in srgb, var(--mo-final-ink) 35%, transparent); }
+html[data-customer] [data-fold="error"] { --note-ink: var(--mo-danger-ink); --note-tint: var(--mo-danger-bg); --note-line: color-mix(in srgb, var(--mo-danger-ink) 35%, transparent); }
+
+/* ---------- closed: just the mark ---------- */
+html[data-customer] body [data-fold][data-fold-open="false"] {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  list-style: none;
+  box-sizing: border-box;
+  align-items: center;
+  justify-self: start;
+  align-self: flex-start;
+  inline-size: max-content !important;
+  max-inline-size: 100%;
+  min-inline-size: 0 !important;
+  flex-shrink: 0; /* a crowded column must not squash it out of sight */
+  min-block-size: 0 !important;
+  block-size: auto !important;
+  margin-block: var(--mo-s-2) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 0 !important;
+  line-height: 0;
+  cursor: pointer;
+}
+html[data-customer] body [data-fold][data-fold-open="false"] > * { display: none !important; }
+html[data-customer] body [data-fold][data-fold-open="false"][data-fold-more] { display: none !important; }
+/* easy to hit with a thumb although it looks small: 44 px or more (DESIGN.md) */
+html[data-customer] body [data-fold][data-fold-open="false"]::after { content: ''; position: absolute; inset: calc(50% - var(--mo-tap-min) / 2) calc(-1 * var(--mo-s-4)); }
+
+/* right beside the heading it explains, rather than alone on a line of its own */
+html[data-customer] body :is(h1, h2, h3, [class*="__title"], .o-settings__head):not([class*="o-state"]):has(+ [data-fold="info"][data-fold-open="false"]) {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: var(--mo-s-3) !important;
+}
+/* a page with nothing to show is centred, and so is its mark */
+html[data-customer] body .o-state [data-fold][data-fold-open="false"] { display: flex; align-self: center; justify-self: center; margin-inline: auto !important; }
+
+/* ---------- the mark ---------- */
+html[data-customer] body [data-fold]::before {
+  content: attr(data-fold-label) !important;
+  display: inline-flex !important;
+  box-sizing: border-box;
+  align-items: center;
+  flex: none;
+  block-size: var(--mo-s-7) !important;
+  inline-size: auto !important;
+  margin: 0 !important;
+  padding-block: 0;
+  padding-inline: calc(var(--mo-s-7) + var(--mo-s-2)) var(--mo-s-4);
+  border: var(--o-hairline) solid var(--note-line);
+  border-radius: 999px;
+  background: var(--note-tint) var(--note-icon) no-repeat;
+  background-position: left var(--mo-s-3) center;
+  background-size: 13px;
+  color: var(--note-ink);
+  font: 700 var(--mo-text-xs)/1 var(--mo-font-ui) !important;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+html[data-customer][dir="rtl"] body [data-fold]::before { background-position: right var(--mo-s-3) center; }
+/* an explanation needs no word: the same « i » in a circle as everywhere else */
+html[data-customer] body [data-fold="info"]::before {
+  content: '' !important;
+  inline-size: var(--mo-s-7) !important;
+  padding: 0;
+  border-color: transparent;
+  background-color: transparent;
+  background-position: center !important;
+  background-size: var(--o-icon);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-customer] body [data-fold]:hover::before { border-color: var(--note-ink); }
+}
+html[data-customer] body [data-fold]:focus-visible { outline: 2px solid var(--note-ink); outline-offset: 3px; border-radius: var(--mo-s-3); }
+html[data-customer] [data-fold="info"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A5C70' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 11v6M12 7.3v.1'/%3E%3C/svg%3E");
+}
+html[data-customer] [data-fold="warn"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a2b06' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 22 20.5H2Z'/%3E%3Cpath d='M12 10v4.5M12 17.6v.1'/%3E%3C/svg%3E");
+}
+html[data-customer] [data-fold="final"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b2468' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
+}
+html[data-customer] [data-fold="error"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239e1029' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='3'/%3E%3Cpath d='M12 8v5M12 16.4v.1'/%3E%3C/svg%3E");
+}
+html[data-customer][data-theme='dark'] [data-fold="info"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9bbcc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 11v6M12 7.3v.1'/%3E%3C/svg%3E");
+}
+html[data-customer][data-theme='dark'] [data-fold="warn"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb08a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 22 20.5H2Z'/%3E%3Cpath d='M12 10v4.5M12 17.6v.1'/%3E%3C/svg%3E");
+}
+html[data-customer][data-theme='dark'] [data-fold="final"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0a8dd' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
+}
+html[data-customer][data-theme='dark'] [data-fold="error"] {
+  --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb4c0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='3'/%3E%3Cpath d='M12 8v5M12 16.4v.1'/%3E%3C/svg%3E");
+}
+
+/* ---------- open: the text on a soft panel under its mark ---------- */
+html[data-customer] body [data-fold][data-fold-open="true"] {
+  display: block;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  max-inline-size: 44rem;
+  block-size: auto !important;
+  margin-block: var(--mo-s-2) !important;
+  padding: var(--mo-s-3) var(--mo-s-4) !important;
+  border: var(--o-hairline) solid var(--note-line) !important;
+  border-radius: var(--mo-s-4) !important;
+  background: var(--note-tint) !important;
+  box-shadow: none !important;
+  color: var(--mo-text) !important;
+  line-height: 1.55;
+  text-align: start;
+  cursor: pointer;
+}
+html[data-customer] body [data-fold][data-fold-open="true"]::before { margin-inline-end: var(--mo-s-3) !important; }
+html[data-customer] body [data-fold="info"][data-fold-open="true"] { --note-tint: var(--mo-surface); }
+/* what folded along with the message above reads as its next lines */
+html[data-customer] body [data-fold][data-fold-open="true"][data-fold-more] { margin-block-start: calc(-1 * var(--mo-s-2)) !important; }
+html[data-customer] body [data-fold][data-fold-open="true"][data-fold-more]::before { display: none !important; }
+html[data-customer] body :is(ul, ol)[data-fold][data-fold-open="true"] { padding-inline-start: var(--mo-s-7) !important; }
+html[data-customer] body :is(ul, ol)[data-fold][data-fold-open="true"]::before { margin-inline-start: calc(var(--mo-s-4) - var(--mo-s-7)) !important; margin-block-end: var(--mo-s-2) !important; }

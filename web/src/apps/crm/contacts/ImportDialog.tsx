@@ -125,7 +125,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           <li>{label(ck('found.import.iphone'))}</li>
           <li>{label(ck('found.import.android'))}</li>
         </ul>
-        <p className="o-crm-muted">{label(ck('found.import.privacy'))}</p>
+        <p className="o-crm-muted" data-written>{label(ck('found.import.privacy'))}</p>
       </div>
     </Dialog>
   );
