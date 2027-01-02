@@ -85,7 +85,8 @@ export function Dialog({ title, children, buttons, onClose, centered, compact, b
       const overlay = active?.closest<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]');
       if (overlay && overlay !== root && !stack.includes(overlay)) return;
       if (active instanceof HTMLElement && active !== root && root.contains(active) && available(active)) return;
-      const controls = tabStops(root).filter(el => !el.classList.contains('o-dialog__close'));
+      // never a folded note's mark (src/notes): the window opens on its field, or on the safe answer
+      const controls = tabStops(root).filter(el => !el.classList.contains('o-dialog__close') && !el.dataset.fold);
       const first = controls.find(el => el.matches('input, select, textarea')) ?? controls[0] ?? root;
       if (active !== first) first.focus();
     };
