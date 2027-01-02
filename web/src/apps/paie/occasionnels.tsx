@@ -584,7 +584,6 @@ function YearList() {
       <p className="o-pa-occ-rate">
         {t(occasionalRateKey(year), { year, rate: ratePercent(rate.data.rateBp) })}
         {!rate.data.verified && <Chip tone="warning">{t('occ.rateUnsigned')}</Chip>}
-        {rate.data.verified && <span className="o-pa-help">{t('occ.rateNotice')}</span>}
       </p>
     );
   }

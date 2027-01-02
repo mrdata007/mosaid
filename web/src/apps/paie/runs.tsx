@@ -553,10 +553,6 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
           )}
         </section>
       )}
-      {/* 1640: payroll is open without an accountant's signature. Say it until one has signed the rates. */}
-      {!unverified.length && (run.status === 'brouillon' || run.status === 'verifie') && (
-        <p className="o-pa-note" data-tone="info">{t('controle.ratesNotice')}</p>
-      )}
       {(!unverified.length || otherWarnings.length > 0 || peopleBlocked.length > 0) && (
       <section className="o-pa-card" aria-labelledby="pa-blocking">
         <h3 id="pa-blocking" className="o-pa-card__title">

@@ -277,7 +277,6 @@
   "controle": {
     "points": "Points à régler",
     "noPoints": "Aucun point bloquant.",
-    "ratesNotice": "Ces taux n’ont pas été contrôlés par un expert-comptable. Faites vérifier votre première paie avant de payer et de déclarer.",
     "ratesTitle": "Taux non validés par le comptable",
     "ratesText": "Le comptable de l’équipe Mosaid doit valider ces règles avant la vérification. Seule cette équipe peut les modifier.",
     "otherRate": "Autre règle de paie à valider",
@@ -555,7 +554,6 @@
     "nextSign": "›",
     "rate": "Retenue IR {{year}} : {{rate}} du brut (CGI, art. 73-II-G-1°).",
     "rate2027": "Retenue IR {{year}} : {{rate}} du brut (CGI, art. 73-II-G-1° et 247-XXXXVIII).",
-    "rateNotice": "Taux non contrôlé par un expert-comptable.",
     "rateUnsigned": "Taux pas encore validé par le comptable",
     "rateMissing": "Aucun taux légal pour {{year}} dans Mosaid : rien ne peut être enregistré pour cette année.",
     "empty": "Aucun paiement occasionnel cette année.",
