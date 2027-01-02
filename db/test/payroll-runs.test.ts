@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLDEN } from '../scripts/payroll-golden.js';
 import { seedCompany, seedProduction, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, payrollNoEarlierPay, payrollRatesUnsigned, type TestDb, type UserCtx } from '../src/testing.js';
 import { acceptPendingSteps } from './fixtures/steps.js';
 
 type Json = Record<string, any>;
@@ -118,6 +118,7 @@ const march = (day: number) => `2026-03-${String(day).padStart(2, '0')}`;
 
 beforeAll(async () => {
   t = await createTestDb();
+  await payrollRatesUnsigned(t); // the gate before any evidence; 1640 itself: db/test/payroll-open.test.ts
   a = await seedCompany(t, 'Paie runs fictive A');
   b = await seedCompany(t, 'Paie runs fictive B');
   off = await seedCompany(t, 'Paie runs éteinte');

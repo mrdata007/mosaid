@@ -441,6 +441,12 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(calls('payroll.run_check')).toHaveLength(0);
   });
 
+  it('open without an accountant: the page says the rates were not checked by one, never that they were', async () => {
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : run({ warnings: [] })) });
+    expect(await screen.findByText('Ces taux n’ont pas été contrôlés par un expert-comptable. Faites vérifier votre première paie avant de payer et de déclarer.', {}, T)).toBeInTheDocument();
+    expect(screen.queryByText('Taux non validés par le comptable')).toBeNull();
+  });
+
   it('combines all blocked rules, names the resolver and offers a draft with no employee data or technical keys', async () => {
     const blocked = () => run({ warnings: [
       { code: 'rate_unverified', blocking: true, detail: ['payroll.seniority', 'payroll.overtime'] },

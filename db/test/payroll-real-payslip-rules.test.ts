@@ -24,7 +24,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, payrollNoEarlierPay, type TestDb } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, payrollNoEarlierPay, payrollRatesUnsigned, type TestDb } from '../src/testing.js';
 
 type Json = Record<string, any>;
 interface Line {
@@ -38,6 +38,7 @@ let params2026: Json;
 
 beforeAll(async () => {
   t = await createTestDb();
+  await payrollRatesUnsigned(t); // the gate before any evidence; 1640 itself: db/test/payroll-open.test.ts
   await seedCompany(t, 'Atelier fictif bulletins');
   const [row] = await t.asAdmin((q) => q<{ p: Json }>(
     `SELECT jsonb_object_agg(code, value) AS p FROM legal_parameters

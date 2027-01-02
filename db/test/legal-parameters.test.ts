@@ -124,7 +124,8 @@ it('ships the unsigned cheque wording gate and exactly the 2026 payroll paramete
     });
     expect(row.value).toEqual({ ...value, source_status: sourceStatus });
   }
-  await expect(asApp("SELECT * FROM app.legal_parameter_verified('payroll.ir_brackets', '2026-12-31')")).rejects.toThrow('rate_unverified');
+  // No rate carries an accountant's signature; 1640 opened them by the owner's decision (payroll-open.test.ts).
+  expect(await t.asAdmin((q) => q("SELECT 1 FROM public.legal_parameter_signoffs WHERE kind = 'accountant'"))).toEqual([]);
   await expect(asApp("SELECT * FROM app.legal_parameter('payroll.ir_brackets', '2028-01-01')")).rejects.toThrow('parameter_missing');
 });
 

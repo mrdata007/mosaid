@@ -207,6 +207,17 @@ export async function createTestDb(migrationsDir = MIGRATIONS_DIR): Promise<Test
 // Ledger helpers (0230). Test data only.
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Takes back the owner's decision of 1640 in this test database only, so that the payroll rates have no evidence at all:
+ * the state of any future rate (2028, a corrected row). For the tests of the rate_unverified gate.
+ */
+export async function payrollRatesUnsigned(t: TestDb): Promise<void> {
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL session_replication_role = replica'); // the table is append-only in service
+    await q("DELETE FROM legal_parameter_signoffs WHERE kind = 'owner_decision'");
+  });
+}
+
 /** Switches a company's ledger on without the activation wizard (Task 8 adds it): books start + live. */
 /**
  * Payroll test staff and the opening year-to-date guard (1178, lead decision on #305): a run for a month after January

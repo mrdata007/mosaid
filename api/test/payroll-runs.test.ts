@@ -11,7 +11,7 @@ import {
   payrollRunsList,
 } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, payrollRatesUnsigned, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -30,6 +30,7 @@ const owner = () => ({ companyId: c.companyId, userId: c.userIds.owner, deviceId
 
 beforeAll(async () => {
   t = await createTestDb();
+  await payrollRatesUnsigned(t); // the gate before any evidence; 1640 itself: db/test/payroll-open.test.ts
   c = await seedCompany(t, 'Essai API runs de paie');
   pool = poolFor(t, 2);
   const ctx = (role: 'owner' | 'rh' | 'admin' | 'finance') => ({ userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId });

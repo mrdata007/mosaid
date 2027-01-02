@@ -8,7 +8,7 @@ import {
   PARAM_ROWS, PARAMS_SHEET, SENIORITY, SENIORITY_FIRST_ROW, WORKBOOK_PATH, workbookCells,
 } from '../scripts/payroll-golden.js';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb } from '../src/testing.js';
+import { createTestDb, payrollRatesUnsigned, type TestDb } from '../src/testing.js';
 
 type Json = Record<string, any>;
 interface Line {
@@ -23,6 +23,7 @@ let params2026: Json;
 
 beforeAll(async () => {
   t = await createTestDb();
+  await payrollRatesUnsigned(t); // the gate before any evidence; 1640 itself: db/test/payroll-open.test.ts
   company = await seedCompany(t, 'Atelier fictif paie');
   const [row] = await t.asAdmin((q) => q<{ p: Json }>(
     `SELECT jsonb_object_agg(code, value) AS p FROM legal_parameters

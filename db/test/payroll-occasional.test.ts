@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, payrollRatesUnsigned, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -59,6 +59,7 @@ const linesOf = (entry: string) => admin<{ code: string; debit: string; credit: 
 
 beforeAll(async () => {
   t = await createTestDb();
+  await payrollRatesUnsigned(t); // the gate before any evidence; 1640 itself: db/test/payroll-open.test.ts
   a = await seedCompany(t, 'Occasionnels fictifs A');
   off = await seedCompany(t, 'Occasionnels fictifs sans compta');
   for (const co of [a, off]) await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');

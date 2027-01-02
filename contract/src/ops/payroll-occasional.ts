@@ -92,7 +92,8 @@ export const OccasionalRate = z.strictObject({
   validTo: z.string().nullable(),
   sourceUrl: z.string(),
   sourceDate: z.string(),
-  /** Signed by the accountant (legal_parameter_signoffs): confirming needs it (rate_unverified otherwise). */
+  /** Opened by evidence in legal_parameter_signoffs (an accountant's signature, or the owner's decision of 1640):
+   *  confirming needs it (rate_unverified otherwise). */
   verified: z.boolean(),
 });
 export const payrollOccasionalRate = defineOp({
