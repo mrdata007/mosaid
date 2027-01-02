@@ -346,9 +346,9 @@ describe('C8 HTTP endpoints and executor integration', () => {
   });
 
   it('registers all C8 ops in the payroll.* wall namespace', () => {
-    expect(PAYROLL_C8_OPS.length).toBe(8);
+    expect(PAYROLL_C8_OPS.length).toBe(9);
     expect(PAYROLL_C8_OPS.filter((op) => op.stepUp).map((op) => op.name)).toEqual([
-      'payroll.run_pay', 'payroll.transfer_batch_void',
+      'payroll.run_pay', 'payroll.run_payment_cancel', 'payroll.transfer_batch_void',
     ]);
     // PIN reduction 2026-12-04: an advance asks the PIN in the database above 2 000 DH (pinGate amount)
     expect(PAYROLL_C8_OPS.filter((op) => op.pinGate).map((op) => [op.name, op.pinGate])).toEqual([['payroll.advance_give', 'amount']]);

@@ -158,3 +158,18 @@ for (const width of [894, 375]) {
     });
   });
 }
+
+test('phone: the calendar button of a new payment stays whole inside its window, in French and Arabic', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone only');
+  for (const lang of ['fr', 'ar']) {
+    await open(page, `/a/paie/occasionnels?y=2026&lang=${lang}`);
+    await page.getByRole('button', { name: lang === 'fr' ? 'Nouveau paiement' : 'أداء جديد' }).first().click();
+    const dialog = page.getByRole('dialog');
+    const button = dialog.locator('.o-date__btn');
+    await button.scrollIntoViewIfNeeded();
+    const [b, form] = [(await button.boundingBox())!, (await dialog.locator('.o-pa-occ-form').boundingBox())!];
+    expect(b.x).toBeGreaterThanOrEqual(form.x - 1);
+    expect(b.x + b.width).toBeLessThanOrEqual(form.x + form.width + 1);
+    await page.screenshot({ path: test.info().outputPath(`occ-new-phone-${lang}.png`) });
+  }
+});

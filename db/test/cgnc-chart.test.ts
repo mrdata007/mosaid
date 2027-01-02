@@ -159,6 +159,10 @@ describe('a company\'s chart', () => {
       '1621_known_problems_2.sql',
       // 1622 patches the same functions as 1621: applied after it.
       '1622_known_problems_3.sql',
+      // 1637 (income tax paid rounded up) restates app.payroll_run_pay_once of 1165: applied after it.
+      '1637_ir_payment_rounded_up.sql',
+      // 1641 (cancel a salary payment) patches 1189's app._ledger_from_pay_run, 1601's cash entry and 1637: applied after them.
+      '1641_payroll_payment_cancel.sql',
     ];
     let previous: TestDb | undefined;
     try {
@@ -228,7 +232,7 @@ describe('a company\'s chart', () => {
       for (const next of holdBack) {
         copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
       }
-      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320', '1593', '1596', '1601', '1604', '1606', '1607', '1621', '1622']);
+      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320', '1593', '1596', '1601', '1604', '1606', '1607', '1621', '1622', '1637', '1641']);
       expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();

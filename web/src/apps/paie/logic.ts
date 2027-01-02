@@ -528,6 +528,8 @@ export const WARNING_CODES = [
   'partial_month_and_absence', 'declared_days_override',
   // 1178: the opening year to date of a mid-year start: missing for someone hired earlier this year; too many months
   'opening_ytd_missing', 'opening_ytd_months_over',
+  // 1641: paid by the day or the hour and nothing counted: a payslip of 0 DH
+  'no_time_counted',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
   // 1625: the employer's share of the group pension is above what the law exempts (2027)
