@@ -230,7 +230,7 @@ html[data-customer] [data-bureau="journal"]:is(.mo-rel-page, .mo-cf-page, .mo-fi
   :is(.mo-fin-card, .mo-rel-card) { background: var(--bureau-card); }
   .mo-rel-card {
     gap: var(--bureau-gap);
-    padding: var(--bureau-pad);
+    padding: var(--bureau-inset);
     &:not([data-tone='red']) { border-color: transparent; }
     /* A border or a hairline shadow, never both. */
     &[data-tone='red'] { box-shadow: none; }

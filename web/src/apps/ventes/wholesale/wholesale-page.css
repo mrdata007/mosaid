@@ -1,12 +1,12 @@
 /* Only the four rep and sales settings views use this frame. The shell owns scrolling. */
 .mo-ws {
   --ws-rule: var(--bureau-border);
-  --ws-pad: var(--bureau-pad);
+  --ws-pad: var(--bureau-inset);
   --ws-field: color-mix(in srgb, var(--mo-text) 52%, var(--bureau-card));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--bureau-gap);
-  padding: var(--ws-pad);
+  padding: var(--bureau-pad);
   min-inline-size: 0;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;

@@ -1,5 +1,5 @@
 /* One page header on every customer screen (UI audit 2026-12-25): the same title font, size and place, and the
-   create button at the end of the title row. Phones keep their own headers (phone-header.css, the apps' files). */
+   create button at the end of the title row. Phones: the last block of this file. */
 @media (width >= 48em) {
   html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) {
     background: transparent;
@@ -157,20 +157,18 @@ html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
 
 /* One empty state, everywhere: two quiet lines on the page. An empty list never looks more important than a full one;
    an error keeps its card (bureau.css). */
-@media (width >= 48em) {
-  html[data-customer] :is(.o-content, .o-docs) :is(.o-list-empty, .o-state--empty:not(.o-list-empty > *, .o-calc-panel *, .mo-ws-panel *)) {
-    box-sizing: border-box;
-    inline-size: min(100%, calc(10 * var(--mo-s-11)));
-    margin: var(--mo-s-5) auto;
-    padding: var(--mo-s-8) var(--mo-s-5);
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  html[data-customer] :is(.o-content, .o-docs) .o-list-empty > .o-state--empty { padding: 0; }
-  html[data-customer] :is(.o-content, .o-docs) .o-state--empty .o-state__title.o-state__title { font: 600 var(--mo-text-lg)/1.3 var(--mo-font-ui); letter-spacing: normal; }
+html[data-customer] :is(.o-content, .o-docs, .o-inbox__main) :is(.o-list-empty, .o-state--empty:not(.o-list-empty > *, .o-calc-panel *, .mo-ws-panel *)) {
+  box-sizing: border-box;
+  inline-size: min(100%, calc(10 * var(--mo-s-11)));
+  margin: var(--mo-s-5) auto;
+  padding: var(--mo-s-8) var(--mo-s-5);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
+html[data-customer] :is(.o-content, .o-docs, .o-inbox__main) .o-list-empty > .o-state--empty { padding: 0; }
+html[data-customer] :is(.o-content, .o-docs, .o-inbox__main) .o-state--empty .o-state__title.o-state__title { font: 600 var(--mo-text-lg)/1.3 var(--mo-font-ui); letter-spacing: normal; }
 
 /* Rule 21: a link is never told by its colour alone, and it is at least 24 px to click. Here, not in base.css: the
    first load has no room left, and every screen that draws one of these loads this header's styles. */
@@ -222,4 +220,73 @@ html[data-customer] .o-list__expand {
   html[data-customer] .o-inbox__panel:not(#_) { padding-inline-start: var(--mo-s-7); }
   html[data-customer] .o-list-view[data-bureau][data-panel] > .o-content:not(#_) { padding-inline-start: var(--mo-s-3); }
   html[data-customer] .o-list-view > .o-content:has(> .o-list):not(#_) { padding-inline: var(--mo-s-7); }
+}
+
+/* Phones (2027-01-01): every page top is the same too. The title first, 20 px, 16 px from the edge, and what the page puts
+   beside it at the end of its line; a long title takes two lines, never cut. No white bar behind it, as on a computer.
+   The id matches nothing and only puts this above the apps' own files. */
+@media (width < 48em) {
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title):not(#_) {
+    padding: var(--mo-s-3);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    .o-breadcrumbs, .o-breadcrumbs__item, .o-breadcrumbs__title { overflow: visible; white-space: normal; }
+    .o-breadcrumbs { margin-block: 0; }
+    .o-breadcrumbs__title {
+      font: var(--design-heading-weight) var(--mo-text-xl)/1.2 var(--mo-font-display);
+      letter-spacing: -.02em;
+      color: var(--mo-text);
+      overflow-wrap: break-word;
+    }
+  }
+  html[data-customer][dir="rtl"] .o-cp:not(#_) h1.o-breadcrumbs__title { letter-spacing: normal; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title):not(#_, .o-list-view[data-std] > *) > .o-cp__start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mo-s-3);
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    min-block-size: var(--design-hit);
+    > .o-breadcrumbs { order: -1; flex: 1 1 8rem; min-inline-size: 0; margin-inline: 0 auto; }
+    > .o-btn--primary:has(~ .o-crm-config-count) { order: 1; }
+  }
+  /* nothing at the end of the line: what the page puts beside the title reaches the edge */
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title):has(> .o-cp__end:empty):not(#_, .o-list-view[data-std] > *) > .o-cp__start { grid-column: 1 / -1; }
+  /* a list: the title, Nouveau, the actions, the views */
+  html[data-customer] .o-list-view[data-std] > .o-cp:has(h1.o-breadcrumbs__title):not(#_) {
+    grid-template-columns: minmax(min-content, 1fr) auto auto auto;
+    .o-cp__start { display: contents; }
+    .o-breadcrumbs { grid-area: 1 / 1; }
+    .o-cp__middle { contain: inline-size; } /* the search takes the width there is: it never widens the title's line */
+    .o-cp__start > .o-btn { grid-area: 1 / 2; white-space: normal; } /* a long name takes two lines before the title is split */
+  }
+  /* no search between them: what ends the header shares the title's line, or goes under it when it does not fit */
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title):has(> .o-cp__middle:empty):not(#_, .o-list-view[data-std] > *) {
+    display: flex;
+    flex-wrap: wrap;
+    > .o-cp__start { min-inline-size: min-content; }
+    > .o-cp__end { flex: 0 1 auto; flex-wrap: wrap; margin-inline-start: auto; }
+  }
+  /* a page opened from another one: its title first, the way back after it, as on a computer */
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title):not(#_) .o-breadcrumbs:has(> li + li) {
+    align-items: baseline;
+    column-gap: var(--mo-s-3);
+    > .o-breadcrumbs__item:last-child { order: -1; }
+    > .o-breadcrumbs__item:last-child > .o-breadcrumbs__sep { display: none; }
+  }
+  /* filter tags on several lines: the arrow is as high as the box beside it */
+  html[data-customer] .o-cp:not(#_) .o-searchview > .o-dropdown { display: flex; align-self: stretch; }
+  html[data-customer] .o-cp:not(#_) .o-searchview .o-searchview__toggle { block-size: auto; }
+}
+/* a narrow phone: the view button keeps its drawing (its name is on the button), the title keeps its words whole */
+@media (width < 24em) {
+  html[data-customer] .o-list-view[data-std] > .o-cp .o-switcher__current > span { display: none; }
+}
+
+/* Phones: what follows a page's title starts on the title's own edge. */
+@media (width < 48em) {
+  html[data-customer] .o-analysis__toolbar, html[data-customer] .o-kanban:not(.o-kanban--grouped) { padding-inline: var(--mo-s-3); }
+  html[data-customer] .o-content > .o-list-related { margin-inline: var(--mo-s-3); }
 }

@@ -96,13 +96,13 @@ test.describe('G6 Comptabilité', () => {
     await page.goto('/a/comptabilite/comptes-bancaires');
     const button = page.getByRole('button', { name: 'Nouveau compte bancaire' });
     await expect(button).toBeVisible();
-    // DESIGN.md "Page header": title first, Nouveau at the far end; on a phone Nouveau stays first
+    // DESIGN.md "Page header": title first, Nouveau at the far end; on a phone Nouveau stays first in the DOM only
     const title = page.locator('.o-cp').getByText('Comptes bancaires', { exact: true }).first();
     const place = page.locator(isMobile ? '.o-cp__start' : '.o-cp__actions');
     await expect(place.locator('> *').first()).toContainText('Nouveau compte bancaire');
     const b = (await button.boundingBox())!;
     const t = (await title.boundingBox())!;
-    if (isMobile) expect(b.x).toBeLessThan(t.x);
+    if (isMobile) expect(t.x < b.x || t.y < b.y).toBe(true); // beside the title, or under a long one
     else {
       expect(b.x).toBeGreaterThan(t.x + t.width);
       expect(Math.abs(b.y + b.height / 2 - (t.y + t.height / 2))).toBeLessThanOrEqual(2);

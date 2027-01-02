@@ -124,7 +124,7 @@ html[data-customer] .o-home .o-app .o-finance-name { flex-wrap: wrap; row-gap: v
   .mo-launch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mo-launch h2 { grid-column: 1 / -1; margin-block: var(--mo-s-2); }
   .mo-launch a { justify-content: start; font-size: var(--mo-text-md); min-block-size: var(--mo-s-10); padding-inline: var(--mo-s-3); block-size: 100%; }
-  .mo-launch__title { font-size: var(--mo-text-title-mobile); margin-block-start: var(--mo-s-5); }
+  .mo-launch__title { font-size: var(--mo-text-xl); margin-block-start: var(--mo-s-5); }
   html[data-customer] .o-home .o-apps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-3); }
   html[data-customer] .o-home .o-apps .o-app { grid-template-columns: 1fr auto; gap: var(--mo-s-3); padding: var(--mo-s-4); }
   html[data-customer] .o-home .o-app .o-app__caption { grid-area: 2 / 1 / auto / -1; }

@@ -474,7 +474,7 @@ html[data-customer] .mo-docs[data-bureau] .mo-docs__ai {
   gap: var(--mo-s-3);
   margin: 0 0 var(--bureau-gap);
   border: 0;
-  padding: var(--mo-s-3) var(--bureau-pad);
+  padding: var(--mo-s-3) var(--bureau-inset);
   background: var(--bureau-wash);
   color: var(--mo-text);
 }
@@ -803,7 +803,7 @@ html[data-customer] .mo-general[data-bureau] .mo-setnav__item:focus-visible { ou
 }
 
 :is(.mo-general, .mo-docs)[data-bureau] .o-settings__section {
-  padding: var(--bureau-gap) var(--bureau-pad);
+  padding: var(--bureau-gap) var(--bureau-inset);
   margin-block-end: var(--bureau-gap);
   border-radius: var(--bureau-radius);
   box-shadow: var(--bureau-shadow);

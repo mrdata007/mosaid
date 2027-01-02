@@ -216,7 +216,7 @@ html[data-customer] .o-jdash-view[data-bureau] {
     svg:dir(rtl) { transform: scaleX(-1); }
   }
   [data-journal="sales"] [data-featured] { background: var(--bureau-wash); }
-  .o-jcard:not([data-journal]) { padding: var(--journal-inset); min-block-size: calc(4 * var(--mo-s-11)); }
+  .o-jcard:not([data-journal]) { padding: var(--bureau-inset); min-block-size: calc(4 * var(--mo-s-11)); }
   @container (width < 27em) {
     .o-jcard__head { padding: var(--mo-s-3) var(--mo-s-5); gap: 0 var(--mo-s-3); }
     .o-jcard__stat { margin-inline: var(--mo-s-5); }

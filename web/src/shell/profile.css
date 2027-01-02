@@ -191,3 +191,8 @@
   block-size: var(--mo-s-7);
   margin: 0;
 }
+
+/* on a phone, the one page title of every screen (views/controlpanel.css) */
+@media (width < 48em) {
+  html[data-customer] .mo-profile .mo-profile__title { font: var(--design-heading-weight) var(--mo-text-xl)/1.2 var(--mo-font-display); }
+}

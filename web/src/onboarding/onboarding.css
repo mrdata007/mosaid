@@ -421,3 +421,8 @@ html[data-theme='dark'] .mo-industry__tick {
   html[data-customer] .mo-onboarding__intro > h1 { grid-column: 1; }
   html[data-customer] .mo-onboarding__intro > .mo-lang { grid-column: 2; }
 }
+
+/* on a phone, the one page title of every screen (views/controlpanel.css) */
+@media (width < 48em) {
+  html[data-customer] .mo-onboarding .mo-onboarding__intro h1 { font: var(--design-heading-weight) var(--mo-text-xl)/1.2 var(--mo-font-display); }
+}
