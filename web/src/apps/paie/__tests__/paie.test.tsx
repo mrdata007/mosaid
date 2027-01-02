@@ -443,6 +443,16 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(calls('payroll.run_check')).toHaveLength(0);
   });
 
+  it('says at the check, by name, who has no day nor hour this month; the run can still be approved', async () => {
+    const none = { ...amina(), warnings: [{ code: 'no_time_counted', blocking: false }] };
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : run({ warnings: [], people: [none] })) });
+    const points = within(await screen.findByRole('region', { name: 'Points à régler' }, T));
+    expect(points.getByRole('link', { name: none.displayName })).toBeInTheDocument();
+    expect(points.getByText(/Aucun jour ni heure ce mois/)).toBeInTheDocument();
+    expect(points.queryByText('Bloquant')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Marquer comme vérifiée' })).toBeEnabled();
+  });
+
   it('open on the decision of the owner: the page shows no note about the rates, and never says an accountant checked them', async () => {
     renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : run({ warnings: [] })) });
     expect(await screen.findByText('Aucun point bloquant.', {}, T)).toBeInTheDocument();
