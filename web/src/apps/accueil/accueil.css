@@ -672,7 +672,7 @@ html[data-customer] .o-accueil:has(.o-homepage) { padding-block-start: var(--mo-
 
 @media (width < 48em) {
   html[data-customer] .o-accueil:has(.o-homepage) { padding: var(--mo-s-4); }
-  html[data-customer] .o-homepage .o-home-title { font-size: var(--mo-text-2xl); }
+  html[data-customer] .o-homepage .o-home-title { font-size: var(--mo-text-xl); }
   .o-homepage { gap: var(--mo-s-6); }
   .o-homepage .o-accueil__grid { gap: var(--mo-s-3); }
 

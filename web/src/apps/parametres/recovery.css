@@ -22,7 +22,7 @@ html[data-customer] .mo-general[data-bureau] [data-section="recovery"] {
   }
   .o-settings__left { display: none; }
   .o-settings__right {
-    padding: var(--bureau-pad);
+    padding: var(--bureau-inset);
     border-radius: var(--bureau-radius);
     box-shadow: var(--bureau-shadow);
     background: var(--bureau-card);

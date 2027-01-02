@@ -226,9 +226,10 @@ html[data-customer] .o-pt[data-bureau="attendance"] {
     > .o-cp {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--mo-s-3);
+      gap: var(--mo-s-2); /* the first worker stays in the top half */
       padding: var(--pt-pad);
     }
+    > .o-cp:not(#_):not(#_) { padding-block-end: var(--mo-s-2); }
     > .o-cp > .o-cp__start { grid-area: 1 / 1; }
     > .o-cp > .o-cp__middle { grid-area: 2 / 1 / auto / -1; }
     > .o-cp > .o-cp__end { grid-area: 1 / 2; }

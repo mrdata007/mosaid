@@ -1005,7 +1005,7 @@ html[data-customer] .o-pj-page[data-bureau="list"] {
   }
 
   .o-pj-analyse > section {
-    padding: var(--bureau-pad);
+    padding: var(--bureau-inset);
     border-radius: var(--bureau-radius);
     background: var(--bureau-card);
     box-shadow: var(--bureau-shadow);

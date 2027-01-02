@@ -1213,3 +1213,12 @@ html[data-customer] .design-header .o-menu__header {
     gap: var(--mo-s-1);
   }
 }
+
+/* A low window (a laptop): the same groups and names, closer together, so more of the apps show without scrolling. */
+@media (width >= 64em) and (height < 65rem) and (pointer: fine) {
+  html[data-customer] .design-rail :is(.design-destinations, .design-rail-foot) {
+    gap: 0;
+    > a, > button, .design-rail-group > a { min-block-size: 1.875rem; padding-block: 0; }
+  }
+  .design-rail-group > span { padding-block: var(--mo-s-1) 0; line-height: 1.3; }
+}
