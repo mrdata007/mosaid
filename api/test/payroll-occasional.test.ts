@@ -9,7 +9,7 @@ import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALL_OPS, isPayrollOp, OCCASIONAL_OPS, occasionalWithholding, payrollOccasionalCreate, payrollOccasionalPayeeRibSet } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollRatesUnsigned, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -36,6 +36,7 @@ const masterKey = { id: 'test-occasional', key: Buffer.alloc(32, 7) };
 
 beforeAll(async () => {
   t = await createTestDb();
+  await payrollRatesUnsigned(t); // the gate before any evidence; 1640 itself: db/test/payroll-open.test.ts
   c = await seedCompany(t, 'Essai API occasionnels');
   other = await seedCompany(t, 'Autre société occasionnels');
   pool = poolFor(t, 2);

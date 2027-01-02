@@ -49,8 +49,7 @@ beforeAll(async () => {
     `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, cnss_number, cnss_state, hired_on)
      VALUES ($1, 'Salariée fictive validation', 'p/f.jpg', 0, 'TAPIP001', 'immatricule', '2019-01-01') RETURNING id::text AS id`, [c.companyId]));
   employee = row!.id;
-  await t.asAdmin((q) => q(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
-                              FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`));
+  // No accountant signs here: the owner's decision of 1640 alone is enough to check and post.
   await t.asUser({ companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, async (q) => {
     await q('SELECT app.set_payroll_enabled(true)');
     await q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'mois', 500000, 'manual', NULL, false, 'cdi')`, [randomUUID(), employee]);

@@ -125,9 +125,7 @@ beforeAll(async () => {
     `INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by, kind)
      VALUES ($1, 'Connecteur de test', $2, $2, 'connector') RETURNING id::text AS id`, [a.companyId, a.userIds.owner]);
   connector = device!.id;
-  // The accountant signs the 2026 rates (a check and a posting need them signed).
-  await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
-                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+  // No accountant signs here: the owner's decision of 1640 alone is enough to check and post.
   for (const g of GOLDEN) gold.set(g.id, await goldenPerson(a, g.id));
   for (const id of ['G1', 'G7', 'G10']) goldC.set(id, await goldenPerson(c, id));
 }, 300_000);
