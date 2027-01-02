@@ -39,6 +39,11 @@
   gap: 10px;
 }
 
+/* One column: a field as wide as the form (.o-field lines up on the text, so a date grew past the window in Arabic). */
+.o-pa-occ-form .o-pa-field {
+  align-items: stretch;
+}
+
 .o-pa-occ-method {
   margin: 0;
   font-weight: var(--o-font-weight-bold);

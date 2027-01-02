@@ -28,7 +28,7 @@ export const PIN_OPS_FROZEN: ReadonlySet<string> = new Set([
   'payments.release_allocation', 'supplier_payments.release_allocation',
   'expenses.confirm', 'expenses.reject', 'expenses.cancel', 'company.set_construction_pack', 'checks.decide_company_legal',
   'payroll.occasional_payee_rib_set', 'payroll.occasional_confirm', 'payroll.occasional_reverse', 'payroll.rib_set',
-  'payroll.run_post', 'payroll.run_reverse', 'payroll.advance_give', 'payroll.run_pay', 'payroll.transfer_batch_void',
+  'payroll.run_post', 'payroll.run_reverse', 'payroll.advance_give', 'payroll.run_pay', 'payroll.run_payment_cancel', 'payroll.transfer_batch_void',
   'people.create', 'people.create_shop', 'people.set_active', 'people.set_role', 'people.reset_pin', 'people.unlock',
   'people.unlock_now', 'people.unlock_password', 'recovery.set_channel', 'recovery.set_email', 'people.rename', 'people.set_face',
   'company.owner_transfer_request', 'company.owner_transfer_confirm', 'company.owner_transfer_cancel',

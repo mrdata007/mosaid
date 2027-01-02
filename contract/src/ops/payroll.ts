@@ -747,6 +747,16 @@ export const PayRunPaymentsSummary = z.strictObject({
     ledgerEntryId: Id.nullable(),
     createdAt: z.string(),
   })),
+  /** 1641: the payments the owner cancelled, with the reason; never counted in the totals. */
+  cancelled: z.array(z.strictObject({
+    id: Id,
+    kind: PayRunPaymentKind,
+    method: PayMethod,
+    paidOn: z.iso.date(),
+    amountCentimes: z.number().int().positive(),
+    cancelledAt: z.string(),
+    cancelReason: z.string(),
+  })),
 });
 
 export const payrollRunPaymentsList = defineOp({
@@ -772,6 +782,14 @@ export const payrollRunPay = defineOp({
   }).refine((v) => v.kind === 'wages' || v.method !== 'especes', { message: 'tax_not_cash' })
     .refine((v) => (v.method === 'especes') === (v.cashRegisterId !== null), { message: 'cash_register_required' })
     .refine((v) => v.method !== 'especes' || v.bankAccountId === null, { message: 'bank_not_cash' }),
+  output: IdAnswer,
+});
+
+// 1641: a wrong payment is cancelled by the owner (PIN, a reason), never changed: its entry is reversed, cash goes back in.
+export const payrollRunPaymentCancel = defineOp({
+  name: 'payroll.run_payment_cancel',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, paymentId: Id, reason: z.string().trim().min(1).max(300) }),
   output: IdAnswer,
 });
 
@@ -812,6 +830,7 @@ export const PAYROLL_C8_OPS = [
   payrollAdvanceGive,
   payrollRunPaymentsList,
   payrollRunPay,
+  payrollRunPaymentCancel,
   payrollTransferBatchesList,
   payrollTransferBatchVoid,
 ] as const;

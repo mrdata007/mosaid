@@ -2,7 +2,7 @@
 // Every op name starts with "payroll.": the executor calls app.require_payroll_enabled() (AI wall + company
 // switch) before the statement, and every database function starts with app._payroll_guard. None of these
 // ops is a model tool (api/test/payroll-ai-wall.test.ts). The PIN: payroll.rib_set, payroll.run_post, payroll.run_reverse,
-// payroll.transfer_batch_void (1171).
+// payroll.transfer_batch_void (1171), payroll.run_payment_cancel (1641).
 import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import {
   defineOp,
@@ -26,6 +26,7 @@ import {
   payrollRunGet,
   payrollRunOpen,
   payrollRunPay,
+  payrollRunPaymentCancel,
   payrollRunPaymentsList,
   payrollRunPost,
   payrollRunReverse,
@@ -511,8 +512,24 @@ export const PAYROLL_ENTRIES = [
           ledgerEntryId: strOrNull(p.ledger_entry_id),
           createdAt: iso(p.created_at),
         })),
+        cancelled: list(d.cancelled).map((p) => ({
+          id: str(p.id),
+          kind: str(p.kind) as never,
+          method: str(p.method) as never,
+          paidOn: day(p.paid_on),
+          amountCentimes: int(p.amount_centimes),
+          cancelledAt: iso(p.cancelled_at),
+          cancelReason: str(p.cancel_reason),
+        })),
       };
     },
+  }),
+  // 1641: cancel a wrong payment (owner only in the database, PIN, a reason).
+  registerOp(payrollRunPaymentCancel, {
+    guard: 'owner',
+    sql: 'SELECT app.payroll_run_payment_cancel_once($1, $2, $3)::text AS id',
+    params: (i) => [i.clientEventId, i.paymentId, i.reason],
+    map: idOf,
   }),
   registerOp(payrollRunPay, {
     guard: pay,

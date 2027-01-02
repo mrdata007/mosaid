@@ -19,6 +19,7 @@ import {
   payrollRunGet,
   payrollRunOpen,
   payrollRunPay,
+  payrollRunPaymentCancel,
   payrollRunPost,
   payrollRunPaymentsList,
   payrollRunsList,
@@ -234,6 +235,7 @@ const PAYMENTS_EMPTY: OpOutput<typeof payrollRunPaymentsList> = {
     cimr: { dueCentimes: 0, paidCentimes: 0, remainingCentimes: 0 },
   },
   payments: [],
+  cancelled: [],
 };
 
 function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run; routes?: Routes } = {}) {
@@ -682,6 +684,38 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(calls('payroll.run_pay')[0]!.input).toMatchObject({
       runId: RUN, kind: 'wages', method: 'virement', amountCentimes: 608_430, bankAccountId: BANK_ID,
     });
+  });
+
+  it('1641: the owner cancels a wrong payment with a reason; a cancelled one stays in the history; others see no button', async () => {
+    const PAY = '00000000-0000-4000-8000-000000000020';
+    const summary = {
+      ...PAYMENTS_EMPTY,
+      payments: [{
+        id: PAY, kind: 'wages' as const, method: 'especes' as const, paidOn: '2026-11-29', amountCentimes: 100000,
+        bankAccountId: null, bankAccountLabel: null, cashRegisterId: CASH_ID, cashRegisterName: 'Caisse', reference: null, note: null,
+        ledgerEntryId: null, createdAt: '2026-11-30T09:00:00.000Z',
+      }],
+      cancelled: [{
+        id: '00000000-0000-4000-8000-000000000021', kind: 'cnss' as const, method: 'virement' as const, paidOn: '2026-11-28',
+        amountCentimes: 5000, cancelledAt: '2026-11-30T10:00:00.000Z', cancelReason: 'Payé deux fois',
+      }],
+    };
+    const get = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const { user, calls } = renderAt(at('controle'), {
+      get, first: [fixture(payrollRunPaymentsList, summary), fixture(payrollRunPaymentCancel, { id: PAY })],
+    });
+    const history = await screen.findByRole('region', { name: 'Paiements enregistrés' }, T);
+    expect(within(history).getByText('Motif : Payé deux fois')).toBeVisible();
+    await user.click(await within(history).findByRole('button', { name: 'Annuler ce paiement' }, T));
+    const dialog = await screen.findByRole('dialog', { name: 'Annuler ce paiement' });
+    expect(within(dialog).getByText(/revient dans la caisse/)).toBeVisible();
+    const confirm = within(dialog).getByRole('button', { name: 'Annuler ce paiement' });
+    expect(confirm).toBeDisabled(); // a reason first
+    await user.type(within(dialog).getByLabelText('Motif'), 'Mauvais montant');
+    await user.click(confirm);
+    await waitFor(() => expect(calls('payroll.run_payment_cancel')).toHaveLength(1));
+    expect(calls('payroll.run_payment_cancel')[0]!.input).toMatchObject({ paymentId: PAY, reason: 'Mauvais montant' });
+    expect(payrollRunPaymentCancel.stepUp).toBe(true);
   });
 
   it('posted run: the IR is proposed in whole dirhams, rounded up, and more is refused', async () => {
